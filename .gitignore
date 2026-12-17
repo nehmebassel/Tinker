@@ -13,6 +13,9 @@ tools/*
 !tools/android_prepare.py
 !tools/web_audio_check.js
 !tools/setup.sh
+!tools/build_aab.sh
+!tools/play_upload.py
+!tools/release_cloudshell.sh
 # OS
 .DS_Store
 # Secrets never enter the repo

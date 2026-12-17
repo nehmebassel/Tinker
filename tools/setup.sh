@@ -20,7 +20,7 @@ if ! command -v godot >/dev/null || ! godot --version | grep -q "${V%%-*}"; then
 fi
 godot --version
 
-TPL=$HOME/.local/share/godot/export_templates/${V/-stable/.stable}
+TPL=${XDG_DATA_HOME:-$HOME/.local/share}/godot/export_templates/${V/-stable/.stable}
 if [ ! -f "$TPL/android_debug.apk" ]; then
   echo "== export templates"
   curl -sSL -o "$TOOLS/tpz.zip" "https://github.com/godotengine/godot/releases/download/$V/Godot_v${V}_export_templates.tpz"
@@ -37,8 +37,9 @@ yes | sdkmanager --licenses >/dev/null 2>&1 || true
 sdkmanager "platform-tools" "build-tools;36.0.0" "platforms;android-36" >/dev/null
 
 JDK=${JAVA_HOME:-$(ls -d /usr/lib/jvm/java-*-openjdk-amd64 2>/dev/null | sort | tail -1)}
-mkdir -p "$HOME/.config/godot"
-cat > "$HOME/.config/godot/editor_settings-4.5.tres" <<EOT
+GCFG=${XDG_CONFIG_HOME:-$HOME/.config}/godot
+mkdir -p "$GCFG"
+cat > "$GCFG/editor_settings-4.5.tres" <<EOT
 [gd_resource type="EditorSettings" format=3]
 
 [resource]

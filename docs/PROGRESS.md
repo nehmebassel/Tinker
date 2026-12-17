@@ -188,6 +188,24 @@ Google Play (now) and the App Store (later); publish to Google Play on the perso
 - [x] Local regression: game suite 336/336 with determinism hashes unchanged, smokes 1/31/34, web audio check, server tests + full day cycle
 - [ ] **Deploy to Cloud Run**: blocked in this session (no GCP credentials in this VM; CI has no deploy job). Once authenticated: `bash server/deploy.sh` (server/README.md). After deploy, live check: `/board/2026-11-04?device_id=test-user-0001` must be 200.
 
+### Release 0.3.0 for production (2026-12-17, Bassel: "submit it to play store so that it can be downloaded by anyone") — branch `release-0.3.0`
+Context: the developer account is now the **Otonomy organisation** account, so production is open without the 12-tester closed test.
+Play Console showed for 1441916 (0.2.0): DEX code optimisation **Low**, obfuscation **1%**, "R8 config: -" → the bundle was built without R8.
+- [x] Bug: `tools/build_aab.sh` and `tools/play_upload.py` were referenced in these docs but never committed: `.gitignore` ignores `tools/*` and only listed the CI scripts → whitelisted, scripts restored
+- [x] R8 (minify + obfuscation) **on by default** for release bundles in `tools/android_prepare.py` (`TINKER_R8=0` turns it off); fails loudly if the Godot template's release block changes instead of silently shipping without R8
+- [x] `tools/build_aab.sh`: upload key from Secret Manager (`PROJECT=`), from a keystore file, or a throwaway key for CI; checks the `upload` alias; requires `mapping.txt` when R8 is on and copies it next to the bundle; verifies the signature
+- [x] `tools/play_upload.py`: bundle + R8 mapping (deobfuscation file) + release notes to a track through the Android Publisher API; production releases default to **draft** (nothing goes live without a person pressing Send for review)
+- [x] `tools/release_cloudshell.sh`: one command from Google Cloud Shell (no local Android SDK needed)
+- [x] `setup.sh` / `build_clients.sh` honour `XDG_DATA_HOME` / `XDG_CONFIG_HOME` (Cloud Shell's home is 5 GB)
+- [x] CI android job builds the R8 release bundle with a throwaway key and checks the mapping shows real renaming
+- [x] Version 0.3.0 (includes the 2026-11-05 hotfix from PR #10)
+- [ ] CI green on this PR
+- [ ] Signed 0.3.0 bundle built with the real upload key and uploaded to internal testing (needs Cloud Shell in Bassel's browser)
+- [ ] Play Console: 0.3.0 shows DEX optimisation and obfuscation no longer flagged; pre-launch report checked
+- [ ] Production release prepared (178 countries, release notes); **Send for review** by Bassel's yes
+- [ ] Deploy the PR #10 server fix to Cloud Run (`bash server/deploy.sh`)
+- [ ] Later: Play suggests AGP 9; the Godot 4.5.1 template pins AGP 8.6.1, so this waits for a Godot template update
+
 ### M7 Store (not started)
 
 ## Decisions
@@ -210,6 +228,7 @@ Google Play (now) and the App Store (later); publish to Google Play on the perso
 
 ## Session log
 
+- **2026-12-17 (session 1l)** Production release prep on the Otonomy organisation account: found the release scripts were never committed (gitignored), restored them; R8 on by default with mapping upload; one-command Cloud Shell release; CI builds the R8 bundle. Build/upload not run here: this VM can't reach dl.google.com (Android SDK) and has no GCP credentials.
 - **2026-11-05 (session 1k)** Hotfix from Bassel's phone video: placed parts re-selectable at fit zoom (finger-sized hit test), Daily board 500 for players with a score (rank count needed a missing index; the same failure lost Daily coins on /score), background music on the iPhone PWA (page suspends Web Audio when hidden) + Android mute on pause. Not deployed: no GCP credentials in this VM.
 - **2026-11-03 (session 1j)** M7 economy + admin + Google Play: phone heat fix (paced redraws, DPR cap), real leaderboards (drawer on the map, test users), tries per level and counted on RUN, coins/hints/skips/extra tries/rewarded ads/no-ads passes/referrals, admin console (players, push campaigns with received/opened, grants, ledger, switches, prices, ads, store), Play Billing 8.3, target API 36, AAB + upload key, Play Console app + listing text. Codex PR #9: 7 rounds, all findings fixed. Merged + deployed (revision 00014).
 - **2026-11-02 (session 1i)** M5 Sandbox (editor, setup, solve-to-publish, links, community, remix), engineering map screen + map music, World 4 "Rigging" (31-40) via the new design harness. Codex PR #8: 5 findings, all fixed (editor start states, goal sync, moved-part state, 64-part limit). Merged + deployed (revision 00013). Hashes: only c031-c040 added.

@@ -1,8 +1,12 @@
 # Google Play listing — Tinker: Contraption Puzzles
 
 App: **Tinker: Contraption Puzzles** · package `my.otono.tinker` · Play Console app id 4973318101926770067
-(Techmatters personal account). Build: `PROJECT=gen-lang-client-0293187856 bash tools/build_aab.sh` after
-`tools/build_clients.sh` → `build/play/tinker-<versionCode>.aab`. Upload key: Secret Manager
+(Otonomy organisation developer account, id 9015318976983954488; moved from the Techmatters personal account,
+so the 12-tester / 14-day closed test no longer applies). One-command release from Google Cloud Shell:
+`curl -fsSL https://raw.githubusercontent.com/nehmebassel/tinker/main/tools/release_cloudshell.sh | bash`
+(setup → clients → signed R8 bundle → upload to internal testing as `tinker-api`). By hand:
+`PROJECT=gen-lang-client-0293187856 bash tools/build_aab.sh` after `tools/build_clients.sh` →
+`build/play/tinker-<versionCode>.aab` + `build/play/mapping-<versionCode>.txt` (upload the mapping with the bundle). Upload key: Secret Manager
 `tinker-upload-keystore` (+ `-password`), alias `upload`. Play App Signing holds the app signing key.
 
 ## Store listing (Grow users → Store presence → Main store listing)
@@ -91,7 +95,7 @@ Play Console → Users and permissions → Invite new users → the Cloud Run ru
 information; View financial data, orders and cancellation survey responses; Manage orders and
 subscriptions; Release to testing tracks. Then switch the admin console Store → Mode to **live**.
 
-## Closed testing (personal account rule)
+## Closed testing (old personal-account rule, no longer needed on the organisation account)
 
 At least **12 testers opted in for 14 continuous days** before applying for production access.
 Testing → Closed testing → create track "Closed testing - Alpha" → Testers: an email list (Google
