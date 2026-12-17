@@ -199,10 +199,11 @@ Play Console showed for 1441916 (0.2.0): DEX code optimisation **Low**, obfuscat
 - [x] `setup.sh` / `build_clients.sh` honour `XDG_DATA_HOME` / `XDG_CONFIG_HOME` (Cloud Shell's home is 5 GB)
 - [x] CI android job builds the R8 release bundle with a throwaway key and checks the mapping shows real renaming
 - [x] Version 0.3.0 (includes the 2026-11-05 hotfix from PR #10)
-- [ ] CI green on this PR
-- [ ] Signed 0.3.0 bundle built with the real upload key and uploaded to internal testing (needs Cloud Shell in Bassel's browser)
-- [ ] Play Console: 0.3.0 shows DEX optimisation and obfuscation no longer flagged; pre-launch report checked
-- [ ] Production release prepared (178 countries, release notes); **Send for review** by Bassel's yes
+- [x] CI green on PR #11 (test, smoke, daily, android); merged
+- [x] Signed 0.3.0 bundle (1504348) built in Cloud Shell with the real upload key and uploaded to internal testing with its R8 mapping. The upload needed `roles/iam.serviceAccountTokenCreator` for Bassel's account on `tinker-api` (granted 2026-12-17)
+- [x] Play Console for 1504348: DEX code optimisation **High** (was Low), obfuscation **88%** (was 1%), target SDK 36, 16 KB pages supported. Release preview warns only that native debug symbols are not uploaded (Godot engine libraries)
+- [ ] Pre-launch report not checked yet
+- [x] Production release 0.3.0 prepared (full rollout, all countries plus rest of world, release notes); **sent for review by Bassel on 2026-12-17**. Managed publishing is off, so it goes live when Google approves
 - [ ] Deploy the PR #10 server fix to Cloud Run (`bash server/deploy.sh`)
 - [ ] Later: Play suggests AGP 9; the Godot 4.5.1 template pins AGP 8.6.1, so this waits for a Godot template update
 
@@ -228,6 +229,7 @@ Play Console showed for 1441916 (0.2.0): DEX code optimisation **Low**, obfuscat
 
 ## Session log
 
+- **2026-12-17 (session 1m)** Built 0.3.0 (1504348) in Cloud Shell from Bassel's Chrome with the upload key from Secret Manager, uploaded to internal with the R8 mapping, checked Play (DEX High, obfuscation 88%), prepared the production release for all countries; Bassel sent it for review. Open: pre-launch report, Cloud Run deploy of the PR #10 server fix, AGP 9 later. Bassel has since added a Play service account (admin) as a repo secret, which a later CI upload job can use.
 - **2026-12-17 (session 1l)** Production release prep on the Otonomy organisation account: found the release scripts were never committed (gitignored), restored them; R8 on by default with mapping upload; one-command Cloud Shell release; CI builds the R8 bundle. Build/upload not run here: this VM can't reach dl.google.com (Android SDK) and has no GCP credentials.
 - **2026-11-05 (session 1k)** Hotfix from Bassel's phone video: placed parts re-selectable at fit zoom (finger-sized hit test), Daily board 500 for players with a score (rank count needed a missing index; the same failure lost Daily coins on /score), background music on the iPhone PWA (page suspends Web Audio when hidden) + Android mute on pause. Not deployed: no GCP credentials in this VM.
 - **2026-11-03 (session 1j)** M7 economy + admin + Google Play: phone heat fix (paced redraws, DPR cap), real leaderboards (drawer on the map, test users), tries per level and counted on RUN, coins/hints/skips/extra tries/rewarded ads/no-ads passes/referrals, admin console (players, push campaigns with received/opened, grants, ledger, switches, prices, ads, store), Play Billing 8.3, target API 36, AAB + upload key, Play Console app + listing text. Codex PR #9: 7 rounds, all findings fixed. Merged + deployed (revision 00014).
