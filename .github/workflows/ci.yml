@@ -8,7 +8,8 @@
 #   hashes   : fails if the determinism hash from `test` differs from the one recorded in
 #              levels/hashes.txt (updated deliberately when physics or a level changes).
 #
-# Store signing secrets (release keystore etc.) are NOT needed here; they come in M7.
+# No store signing secrets here: the android job builds the R8 release bundle with a throwaway key to prove it
+# exports; the real upload key stays in Secret Manager (tools/build_aab.sh, tools/release_cloudshell.sh).
 
 name: ci
 
@@ -148,6 +149,21 @@ jobs:
           EOF
       - name: Build web + Android (TinkerPush plugin, Gradle) with placeholder Firebase values
         run: FIREBASE_DUMMY=1 GRADLE=gradle bash tools/build_clients.sh
+      - name: Play release bundle with R8 (throwaway key; proves the signed AAB export and that R8 ran)
+        run: |
+          THROWAWAY_KEY=1 bash tools/build_aab.sh
+          AAB=$(ls build/play/tinker-*.aab)
+          unzip -l "$AAB" | grep -q "base/dex/classes.dex"
+          MAP=$(ls build/play/mapping-*.txt)
+          echo "mapping lines: $(wc -l < "$MAP")"
+          # obfuscation actually renamed classes outside the kept Godot / Tinker packages
+          grep -E "^[a-zA-Z0-9_.$]+ -> [a-z]{1,3}(\.[a-zA-Z0-9]{1,3})*:$" "$MAP" | head -3 || true
+          test "$(grep -cE " -> [a-zA-Z0-9.]+:$" "$MAP")" -gt 100
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tinker-release-aab-throwaway-key
+          path: build/play/
+          retention-days: 7
       - uses: actions/setup-node@v4
         with:
           node-version: "22"

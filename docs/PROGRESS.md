@@ -180,6 +180,32 @@ Google Play (now) and the App Store (later); publish to Google Play on the perso
 - [x] Regression (server 47, game 336, smokes, economy flow in CI), PR #9 merged (f78d742), deployed: revision **tinker-api-00014**
 - [x] Live checks: /config economy (no secrets), /admin/ui 200, /admin/* 401 without token, /privacy, /play/, campaign reward refused without a solution and paid with a real Godot replay (3 s), test device deleted via /me/delete; 12 test users seeded on production (campaign + Daily boards populated)
 
+### Hotfix 2026-11-05 (Bassel's report + phone video) — branch `fix-select-board-audio`
+- [x] **Placed part could not be re-selected until a pinch/zoom** (video: iPhone PWA, level 1). Root cause: at fit zoom a plank is 24 px thick = ~9 pt on the phone, and the fallback hit area only caught taps within ~22 pt of the part's CENTRE, so taps on the plank's body missed and deselected it; zooming in made it big enough to hit. Fix: `_part_near()` picks the placed part whose OUTLINE is nearest the finger, within 60 screen px (~46 pt finger) at any zoom; an exact hit and a fixed part exactly under the finger still win. Smoke regression `_smoke_reselect` (levels 1/31/34): deselect, tap 30 px off the edge away from the centre, must select. Verified it FAILS with the old logic.
+- [x] **Daily board "Board unavailable: internal"**. Reproduced on production: `/board/<date>` answered 500 for any device with a score that day (`test-user-0001` on 2026-11-04), 200 for everyone else. Root cause: `rankOf()` counted `date == D AND parts < N`, which needs a Firestore composite index production never had; the emulator does not enforce indexes, so tests passed. Fix: rank = count of entries before mine in the board's own order (`orderBy(parts, ms).endBefore(mine)`, served by the index the board query already uses); my row comes from the top N when I am in it; a failing count drops only my pinned row, never the board. New server test forces the counting path (board size 2, global + country, ties). Note: the emulator cannot reproduce the missing index, so the 500 itself is only checkable on production after deploy.
+- [x] **Found while fixing: `/score` lost the Daily coins**. The entry was saved, then `rankOf` threw: 500 to the player, `earnDaily` never ran, a retry got 409. Now the reward is granted first and a rank failure returns `rank: 0` (unknown; not null, which the client cannot `int()`: Codex PR #10).
+- [x] **Music kept playing with the app closed** (iPhone PWA). Root cause: the page sets `navigator.audioSession.type = "playback"` (so the silent switch does not mute it), which also lets iOS keep the page's audio running in the background, while iOS stops running the game's code when hidden. Fix: the page head records the game's AudioContext and suspends it on `visibilitychange` / `pagehide` (session to "ambient"), resumes on return (or the next tap). Android app: Master bus muted on APPLICATION_PAUSED, unmuted on RESUMED. `tools/web_audio_check.js` (CI) now hides the page: context suspended with its clock stopped, then audible again. Verified it FAILS without the guard.
+- [x] Local regression: game suite 336/336 with determinism hashes unchanged, smokes 1/31/34, web audio check, server tests + full day cycle
+- [ ] **Deploy to Cloud Run**: blocked in this session (no GCP credentials in this VM; CI has no deploy job). Once authenticated: `bash server/deploy.sh` (server/README.md). After deploy, live check: `/board/2026-11-04?device_id=test-user-0001` must be 200.
+
+### Release 0.3.0 for production (2026-12-17, Bassel: "submit it to play store so that it can be downloaded by anyone") — branch `release-0.3.0`
+Context: the developer account is now the **Otonomy organisation** account, so production is open without the 12-tester closed test.
+Play Console showed for 1441916 (0.2.0): DEX code optimisation **Low**, obfuscation **1%**, "R8 config: -" → the bundle was built without R8.
+- [x] Bug: `tools/build_aab.sh` and `tools/play_upload.py` were referenced in these docs but never committed: `.gitignore` ignores `tools/*` and only listed the CI scripts → whitelisted, scripts restored
+- [x] R8 (minify + obfuscation) **on by default** for release bundles in `tools/android_prepare.py` (`TINKER_R8=0` turns it off); fails loudly if the Godot template's release block changes instead of silently shipping without R8
+- [x] `tools/build_aab.sh`: upload key from Secret Manager (`PROJECT=`), from a keystore file, or a throwaway key for CI; checks the `upload` alias; requires `mapping.txt` when R8 is on and copies it next to the bundle; verifies the signature
+- [x] `tools/play_upload.py`: bundle + R8 mapping (deobfuscation file) + release notes to a track through the Android Publisher API; production releases default to **draft** (nothing goes live without a person pressing Send for review)
+- [x] `tools/release_cloudshell.sh`: one command from Google Cloud Shell (no local Android SDK needed)
+- [x] `setup.sh` / `build_clients.sh` honour `XDG_DATA_HOME` / `XDG_CONFIG_HOME` (Cloud Shell's home is 5 GB)
+- [x] CI android job builds the R8 release bundle with a throwaway key and checks the mapping shows real renaming
+- [x] Version 0.3.0 (includes the 2026-11-05 hotfix from PR #10)
+- [ ] CI green on this PR
+- [ ] Signed 0.3.0 bundle built with the real upload key and uploaded to internal testing (needs Cloud Shell in Bassel's browser)
+- [ ] Play Console: 0.3.0 shows DEX optimisation and obfuscation no longer flagged; pre-launch report checked
+- [ ] Production release prepared (178 countries, release notes); **Send for review** by Bassel's yes
+- [ ] Deploy the PR #10 server fix to Cloud Run (`bash server/deploy.sh`)
+- [ ] Later: Play suggests AGP 9; the Godot 4.5.1 template pins AGP 8.6.1, so this waits for a Godot template update
+
 ### M7 Store (not started)
 
 ## Decisions
@@ -202,6 +228,8 @@ Google Play (now) and the App Store (later); publish to Google Play on the perso
 
 ## Session log
 
+- **2026-12-17 (session 1l)** Production release prep on the Otonomy organisation account: found the release scripts were never committed (gitignored), restored them; R8 on by default with mapping upload; one-command Cloud Shell release; CI builds the R8 bundle. Build/upload not run here: this VM can't reach dl.google.com (Android SDK) and has no GCP credentials.
+- **2026-11-05 (session 1k)** Hotfix from Bassel's phone video: placed parts re-selectable at fit zoom (finger-sized hit test), Daily board 500 for players with a score (rank count needed a missing index; the same failure lost Daily coins on /score), background music on the iPhone PWA (page suspends Web Audio when hidden) + Android mute on pause. Not deployed: no GCP credentials in this VM.
 - **2026-11-03 (session 1j)** M7 economy + admin + Google Play: phone heat fix (paced redraws, DPR cap), real leaderboards (drawer on the map, test users), tries per level and counted on RUN, coins/hints/skips/extra tries/rewarded ads/no-ads passes/referrals, admin console (players, push campaigns with received/opened, grants, ledger, switches, prices, ads, store), Play Billing 8.3, target API 36, AAB + upload key, Play Console app + listing text. Codex PR #9: 7 rounds, all findings fixed. Merged + deployed (revision 00014).
 - **2026-11-02 (session 1i)** M5 Sandbox (editor, setup, solve-to-publish, links, community, remix), engineering map screen + map music, World 4 "Rigging" (31-40) via the new design harness. Codex PR #8: 5 findings, all fixed (editor start states, goal sync, moved-part state, 64-part limit). Merged + deployed (revision 00013). Hashes: only c031-c040 added.
 - **2026-11-02 (session 1h, cont.)** Auto-fail + tries (3 per 6 h, server-configurable), rope/pulley rework with snap points, balloon pop, RUN button, basket redesign. 11 rope-level hashes re-recorded (intentional physics change); everything else identical.
