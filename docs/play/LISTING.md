@@ -9,6 +9,16 @@ so the 12-tester / 14-day closed test no longer applies). One-command release fr
 `build/play/tinker-<versionCode>.aab` + `build/play/mapping-<versionCode>.txt` (upload the mapping with the bundle). Upload key: Secret Manager
 `tinker-upload-keystore` (+ `-password`), alias `upload`. Play App Signing holds the app signing key.
 
+**From GitHub (internal testing only):** Actions → `play-upload` → Run workflow builds the signed R8 bundle and
+uploads it with its mapping to the **internal** track. It cannot reach production: the track is fixed and
+`tools/play_upload.py` refuses any track outside `PLAY_ALLOWED_TRACKS=internal`. Promote to production in Play
+Console. Repository secrets it reads (values only in GitHub, never in the repo):
+`PLAY_SERVICE_ACCOUNT_JSON` (service account JSON key; the account must have release rights for Tinker in Play
+Console; also read under `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`, `PLAY_STORE_SERVICE_ACCOUNT_JSON`,
+`GOOGLE_SERVICE_ACCOUNT_JSON`, `SERVICE_ACCOUNT_JSON` or `GCP_SA_KEY`), `TINKER_UPLOAD_KEYSTORE_B64` (upload
+keystore, base64), `TINKER_UPLOAD_KEYSTORE_PASSWORD`, `TINKER_GOOGLE_SERVICES_JSON` (Firebase config). Optional
+variable `TINKER_KEY_ALIAS` (default `upload`). The job stops with the names of any missing secrets.
+
 ## Store listing (Grow users → Store presence → Main store listing)
 
 **App name (30):** Tinker: Contraption Puzzles
