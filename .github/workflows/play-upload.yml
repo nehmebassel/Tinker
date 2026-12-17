@@ -1,0 +1,123 @@
+name: play-upload
+
+# Builds the signed R8 release bundle and uploads it to Google Play's INTERNAL testing track.
+# It never touches production: the track is fixed to internal and tools/play_upload.py refuses any other track
+# (PLAY_ALLOWED_TRACKS). Promoting a build to production stays a person's step in Play Console.
+#
+# Run it from GitHub: Actions → play-upload → Run workflow (works from the GitHub phone app too).
+#
+# Repository secrets it reads (Settings → Secrets and variables → Actions; values never live in the repo):
+#   PLAY_SERVICE_ACCOUNT_JSON         the service account's JSON key; that account must be a Play Console user with
+#                                     release rights for Tinker. Also accepted under the names
+#                                     GOOGLE_PLAY_SERVICE_ACCOUNT_JSON, PLAY_STORE_SERVICE_ACCOUNT_JSON,
+#                                     GOOGLE_SERVICE_ACCOUNT_JSON, SERVICE_ACCOUNT_JSON or GCP_SA_KEY.
+#   TINKER_UPLOAD_KEYSTORE_B64        the upload keystore (alias "upload"), base64 encoded
+#   TINKER_UPLOAD_KEYSTORE_PASSWORD   its password
+#   TINKER_GOOGLE_SERVICES_JSON       Tinker's Firebase google-services.json (push notifications)
+# Optional repository variable: TINKER_KEY_ALIAS (default "upload").
+
+on:
+  workflow_dispatch:
+    inputs:
+      notes:
+        description: "What's new text for testers (optional)"
+        required: false
+        default: ""
+
+concurrency:
+  group: play-upload
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  GODOT_VERSION: 4.5.1-stable
+
+jobs:
+  upload:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check the secrets are set (names only, never values)
+        env:
+          SA: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON || secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON || secrets.PLAY_STORE_SERVICE_ACCOUNT_JSON || secrets.GOOGLE_SERVICE_ACCOUNT_JSON || secrets.SERVICE_ACCOUNT_JSON || secrets.GCP_SA_KEY }}
+          KS: ${{ secrets.TINKER_UPLOAD_KEYSTORE_B64 }}
+          KSP: ${{ secrets.TINKER_UPLOAD_KEYSTORE_PASSWORD }}
+          GS: ${{ secrets.TINKER_GOOGLE_SERVICES_JSON }}
+        run: |
+          missing=""
+          [ -n "$SA" ]  || missing="$missing PLAY_SERVICE_ACCOUNT_JSON"
+          [ -n "$KS" ]  || missing="$missing TINKER_UPLOAD_KEYSTORE_B64"
+          [ -n "$KSP" ] || missing="$missing TINKER_UPLOAD_KEYSTORE_PASSWORD"
+          [ -n "$GS" ]  || missing="$missing TINKER_GOOGLE_SERVICES_JSON"
+          if [ -n "$missing" ]; then echo "::error::Missing repository secrets:$missing"; exit 1; fi
+          echo "all four secrets are set"
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools build-tools;36.0.0 platforms;android-36"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.14.3"
+      - name: Install Godot + export templates
+        run: |
+          curl -sSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          unzip -q godot.zip && sudo mv Godot_v${GODOT_VERSION}_linux.x86_64 /usr/local/bin/godot
+          curl -sSL -o tpz.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_export_templates.tpz"
+          mkdir -p ~/.local/share/godot/export_templates
+          unzip -q tpz.zip -d tpz && mv tpz/templates ~/.local/share/godot/export_templates/${GODOT_VERSION/-stable/.stable}
+      - name: Point Godot at the SDK and JDK
+        run: |
+          mkdir -p ~/.config/godot
+          cat > ~/.config/godot/editor_settings-4.5.tres <<EOF
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/android_sdk_path = "${ANDROID_HOME}"
+          export/android/java_sdk_path = "${JAVA_HOME}"
+          EOF
+      - name: Write the secrets to a private temp dir (deleted at the end)
+        env:
+          SA: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON || secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON || secrets.PLAY_STORE_SERVICE_ACCOUNT_JSON || secrets.GOOGLE_SERVICE_ACCOUNT_JSON || secrets.SERVICE_ACCOUNT_JSON || secrets.GCP_SA_KEY }}
+          KS: ${{ secrets.TINKER_UPLOAD_KEYSTORE_B64 }}
+          GS: ${{ secrets.TINKER_GOOGLE_SERVICES_JSON }}
+        run: |
+          umask 077
+          S=$RUNNER_TEMP/play-secrets && mkdir -p "$S"
+          printf '%s' "$SA" > "$S/sa.json"
+          printf '%s' "$KS" | base64 -d > "$S/upload.jks"
+          mkdir -p build/firebase && printf '%s' "$GS" > build/firebase/google-services.json
+          python3 -c "import json,sys; json.load(open(sys.argv[1])); json.load(open(sys.argv[2]))" "$S/sa.json" build/firebase/google-services.json \
+            || { echo "::error::a JSON secret is not valid JSON"; exit 1; }
+      - name: Build the TinkerPush plugin, web and Android clients (real Firebase config)
+        run: GRADLE=gradle bash tools/build_clients.sh
+      - name: Signed release bundle with R8
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.TINKER_UPLOAD_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ vars.TINKER_KEY_ALIAS || 'upload' }}
+        run: KEYSTORE=$RUNNER_TEMP/play-secrets/upload.jks bash tools/build_aab.sh
+      - name: Upload to the internal testing track (production is refused)
+        env:
+          PLAY_SERVICE_ACCOUNT_KEY_FILE: ${{ runner.temp }}/play-secrets/sa.json
+          PLAY_ALLOWED_TRACKS: internal
+          NOTES: ${{ inputs.notes }}
+        run: |
+          AAB=$(ls -t build/play/tinker-*.aab | head -1)
+          CODE=$(basename "$AAB" .aab | cut -d- -f2)
+          NAME=$(sed -nE 's/^config\/version="([^"]+)"/\1/p' game/project.godot)
+          args=("$AAB" --track internal --mapping "build/play/mapping-$CODE.txt" --name "$NAME")
+          [ -n "$NOTES" ] && args+=(--notes "$NOTES")
+          python3 tools/play_upload.py "${args[@]}"
+          echo "### Tinker $NAME ($CODE) uploaded to internal testing" >> "$GITHUB_STEP_SUMMARY"
+      - name: Remove the secret files
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/play-secrets" build/firebase/google-services.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tinker-play-bundle
+          path: build/play/
+          retention-days: 14

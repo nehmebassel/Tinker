@@ -34,6 +34,13 @@ jobs:
           godot --version
       - name: Import project
         run: godot --headless --path game --import || true
+      - name: Play upload job can never reach production
+        run: |
+          touch /tmp/x.aab
+          if PLAY_ALLOWED_TRACKS=internal PLAY_ACCESS_TOKEN=x python3 tools/play_upload.py /tmp/x.aab --track production; then
+            echo "guard let production through"; exit 1; fi
+          grep -q "PLAY_ALLOWED_TRACKS: internal" .github/workflows/play-upload.yml
+          test "$(grep -c -- "--track" .github/workflows/play-upload.yml)" = "$(grep -c -- "--track internal" .github/workflows/play-upload.yml)"
       - name: Headless tests (100 replays)
         run: godot --headless --fixed-fps 60 --path game -s res://tests/run_tests.gd -- --replays=100
       - name: Determinism hash must match the recorded one
