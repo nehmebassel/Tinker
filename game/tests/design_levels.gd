@@ -8,7 +8,8 @@ extends SceneTree
 ## For each design: is it solved with no parts placed (must not be), how many placements of the
 ## searched part solve it, and the "robust" ones (>= 3 of 4 neighbouring cells also solve). A rope
 ## is aimed the way the editor does (Rope.best_rot), so searched ropes behave like a player's.
-## Prints one JSON line per design: {"name", "empty", "hits", "tries", "robust": [placement...]}.
+## Prints one JSON line per design: {"name", "empty", "hits", "tries", "robust": [placement...],
+## "some": [up to 12 hits, robust or not]}.
 
 const Rope := preload("res://scripts/parts/rope.gd")
 
@@ -86,7 +87,12 @@ func _go() -> void:
 					n += 1
 			if n >= 3:
 				robust.append({"part": part, "x": k.x, "y": k.y, "rot": k.z})
-		var line := JSON.stringify({"name": d["name"], "empty": empty, "hits": ok.size(), "tries": tries, "robust": robust.slice(0, 12)})
+		var some := []
+		for k in ok:
+			if some.size() < 12:
+				some.append({"part": part, "x": k.x, "y": k.y, "rot": k.z})
+		var line := JSON.stringify({"name": d["name"], "empty": empty, "hits": ok.size(), "tries": tries,
+			"robust": robust.slice(0, 12), "some": some})
 		print(line)
 		var f := FileAccess.open(path + ".out", FileAccess.READ_WRITE if FileAccess.file_exists(path + ".out") else FileAccess.WRITE)
 		f.seek_end()
