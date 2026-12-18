@@ -62,6 +62,13 @@ func _ready() -> void:
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	desc.custom_minimum_size.x = VIEW.x
 	v.add_child(desc)
+	# The science behind it (physics parts carry a "science" line in their JSON).
+	var sci := str(def.get("science", ""))
+	if sci != "":
+		var sl := UiKit.label(sci, 26, Color(UiKit.PANEL_TXT, 0.75))
+		sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		sl.custom_minimum_size.x = VIEW.x
+		v.add_child(sl)
 
 	# Live demo.
 	var frame := PanelContainer.new()

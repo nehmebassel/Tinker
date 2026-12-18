@@ -61,6 +61,7 @@ DEMOS = {
     "tablet": ("t_fizz_tablet_drop", 4),
     "tone_box": ("t_tone_shatter", 4),
     "wine_glass": ("t_tone_shatter", 4),
+    "pulley_block": ("t_block_lift", 6),
 }
 
 for part, (src, secs) in DEMOS.items():

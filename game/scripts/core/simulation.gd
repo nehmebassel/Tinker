@@ -185,6 +185,12 @@ func _physics_process(_delta: float) -> void:
 		pneumatics.step()
 	for rl in rope_lines:
 		rl.enforce()
+	# Lines that meet at a moving pulley block pull against each other through a light body:
+	# a few extra relaxation passes (only for those lines, so older machines replay unchanged).
+	if _block_lines.size() > 0:
+		for _k in BLOCK_PASSES:
+			for rl in _block_lines:
+				rl.enforce(false, true)
 	# Goal check.
 	if _goal_hit_tick < 0 and _goal_reached():
 		_goal_hit_tick = ticks
@@ -417,8 +423,13 @@ func register_rope(rope: Node2D, a: Node2D, b: Node2D, oa: Vector2 = Vector2.ZER
 	_rope_regs.append({"rope": rope, "a": a, "b": b, "oa": oa, "ob": ob})
 
 
+const BLOCK_PASSES := 6
+var _block_lines: Array = []  # lines touching a pulley block (relaxed together each tick)
+
+
 func _build_rope_lines() -> void:
 	rope_lines.clear()
+	_block_lines.clear()
 	var used := {}
 	for i in _rope_regs.size():
 		if used.has(i):
@@ -437,7 +448,8 @@ func _build_rope_lines() -> void:
 			var grew := false
 			for side in [0, 1]:
 				var end: Node2D = chain[0] if side == 0 else chain[-1]
-				if end.get_meta("part_id") != "pulley":
+				var end_off: Vector2 = offs[0] if side == 0 else offs[-1]
+				if not is_wheel(end, end_off):
 					continue
 				for j in _rope_regs.size():
 					if used.has(j):
@@ -447,10 +459,10 @@ func _build_rope_lines() -> void:
 						continue
 					var other: Node2D = null
 					var other_off := Vector2.ZERO
-					if r2["a"] == end:
+					if r2["a"] == end and r2["oa"] == end_off:
 						other = r2["b"]
 						other_off = r2["ob"]
-					elif r2["b"] == end:
+					elif r2["b"] == end and r2["ob"] == end_off:
 						other = r2["a"]
 						other_off = r2["oa"]
 					if other == null:
@@ -470,9 +482,22 @@ func _build_rope_lines() -> void:
 				break
 		var line := RopeLine.new(chain, offs, length, ropes)
 		rope_lines.append(line)
+		for nd in chain:
+			if nd.get_meta("part_id") == "pulley_block":
+				_block_lines.append(line)
+				break
 		for r in ropes:
 			r.line = line
 	_rope_regs.clear()
+
+
+## A rope passes THROUGH a wheel (and is merged with the rope on its other side) when it meets a
+## fixed pulley or the wheel of a moving pulley block. A rope tied to the block's hook does not.
+const WHEELS := ["pulley", "pulley_block"]
+
+
+static func is_wheel(n: Node2D, off: Vector2) -> bool:
+	return str(n.get_meta("part_id", "")) in WHEELS and off == Vector2.ZERO
 
 
 ## One inextensible line through zero or more pulleys. Enforced as a one-sided distance
@@ -486,6 +511,8 @@ class RopeLine:
 	var start_length: float
 	var burnt: bool = false  # cut by focused light (see Optics)
 	var winch: Node2D = null  # motor, if any pulley on the line has one
+	var moving_wheels := false  # a pulley block on the line: solved as a whole (mechanical advantage)
+	var tension := 0.0  # last tick's pull along the line (display only, never hashed)
 	const BETA := 12.0  # position correction per second
 	const MIN_LENGTH := 24.0
 
@@ -498,6 +525,17 @@ class RopeLine:
 		for n in chain:
 			if n.get_meta("part_id") == "pulley" and n.winch != null:
 				winch = n.winch
+		for i in range(1, chain.size() - 1):
+			if chain[i].get_meta("part_id") == "pulley_block":
+				moving_wheels = true
+
+	## Mechanical advantage at chain node i: how many times the line's tension it is pulled with
+	## (|sum of the unit pulls of both rope segments|). 2 for a block hanging in a loop of rope.
+	func advantage_at(i: int) -> float:
+		if i <= 0 or i >= chain.size() - 1:
+			return 1.0
+		var p := pt(i)
+		return ((pt(i - 1) - p).normalized() + (pt(i + 1) - p).normalized()).length()
 
 	func on_start() -> void:
 		length = start_length
@@ -541,14 +579,20 @@ class RopeLine:
 	func is_slack() -> bool:
 		return burnt or _gone(chain[0]) or _gone(chain[-1])
 
-	func enforce() -> void:
+	## `relax`: an extra pass in the same tick. Velocity only: it pulls just enough that the line
+	## is no longer stretching faster than the position correction allows (never pushes).
+	func enforce(step_winch: bool = true, relax: bool = false) -> void:
 		if is_slack():
 			return
-		if winch != null and winch.on:
+		if step_winch and winch != null and winch.on:
 			length = clampf(length - winch.direction * winch.winch_speed / 60.0, MIN_LENGTH, start_length * 2.0)
 		var d := current_length()
 		var excess := d - length
 		if excess <= 0.0:
+			tension = 0.0
+			return
+		if moving_wheels:
+			_enforce_all(excess, relax)
 			return
 		var a: Node2D = chain[0]
 		var b: Node2D = chain[-1]
@@ -567,17 +611,73 @@ class RopeLine:
 		# Rate at which the line is stretching (positive = getting longer).
 		var v_sep := 0.0
 		# Velocity of the snap point itself (includes spin when it is off-centre).
-		if wa > 0.0:
-			v_sep += -(a.linear_velocity + _spin_vel(a, pa)).dot(dir_a)
-		if wb > 0.0:
-			v_sep += -(b.linear_velocity + _spin_vel(b, pb)).dot(dir_b)
-		var dv: float = excess * BETA + maxf(0.0, v_sep)
+		if relax:
+			# Same tick as an earlier pass: read the server's live velocity (the node's copy is stale).
+			if wa > 0.0:
+				v_sep += -_live_vel(a, pa).dot(dir_a)
+			if wb > 0.0:
+				v_sep += -_live_vel(b, pb).dot(dir_b)
+		else:
+			if wa > 0.0:
+				v_sep += -(a.linear_velocity + _spin_vel(a, pa)).dot(dir_a)
+			if wb > 0.0:
+				v_sep += -(b.linear_velocity + _spin_vel(b, pb)).dot(dir_b)
+		var dv: float = excess * BETA + (v_sep if relax else maxf(0.0, v_sep))
+		if relax and dv <= 0.0:
+			return
 		var j: float = dv / wsum
+		tension = j * 60.0
 		# Pull at the snap point: an off-centre pull also turns the part (a bucket swings on its handle).
 		if wa > 0.0:
 			a.apply_impulse(dir_a * j, pa - a.global_position)
 		if wb > 0.0:
 			b.apply_impulse(dir_b * j, pb - b.global_position)
+
+	## Lines with a moving pulley block: one impulse along the gradient of the total length, applied
+	## to every dynamic node. A block in the bight of the rope is pulled by both segments at once,
+	## so it gets twice the tension: that is the mechanical advantage.
+	func _enforce_all(excess: float, relax: bool = false) -> void:
+		var n := chain.size()
+		var grads: Array = []
+		var w := []
+		var wsum := 0.0
+		var rate := 0.0
+		for i in n:
+			var node: Node2D = chain[i]
+			var p := pt(i)
+			var g := Vector2.ZERO
+			if i > 0:
+				g += (pt(i - 1) - p).normalized()
+			if i < n - 1:
+				g += (pt(i + 1) - p).normalized()
+			grads.append(g)
+			var wi := 0.0
+			if _dynamic(node) and g.length() > 0.0001:
+				var gl := g.length()
+				wi = _eff_inv_mass(node, p - node.global_position, g / gl) * gl * gl
+				rate += -_live_vel(node, p).dot(g)
+			w.append(wi)
+			wsum += wi
+		if wsum <= 0.0:
+			return
+		var dv: float = excess * BETA + (rate if relax else maxf(0.0, rate))
+		if relax and dv <= 0.0:
+			return
+		var j: float = dv / wsum
+		tension = j * 60.0
+		for i in n:
+			if w[i] > 0.0:
+				var node: Node2D = chain[i]
+				node.apply_impulse(grads[i] * j, pt(i) - node.global_position)
+
+	## Velocity of point p on a body as the physics server has it right now (impulses applied
+	## earlier this tick included).
+	static func _live_vel(body: RigidBody2D, p: Vector2) -> Vector2:
+		var st := PhysicsServer2D.body_get_direct_state(body.get_rid())
+		if st == null:
+			return body.linear_velocity + _spin_vel(body, p)
+		var r := p - body.global_position
+		return st.linear_velocity + Vector2(-r.y, r.x) * st.angular_velocity
 
 	static func _eff_inv_mass(body: RigidBody2D, r: Vector2, d: Vector2) -> float:
 		var inv_i := 0.0

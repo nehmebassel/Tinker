@@ -27,10 +27,13 @@ Debug helper: `godot --headless --fixed-fps 60 --path game -s res://tests/trace_
 - [x] 12 Syringe (Boyle: P·V constant, paired syringes by hose; goal "at_least")
 - [x] 40 Fizz bottle (tablet + water → pressure → cork launch)
 - [x] 41 Tone box + wine glass (pitch match shatters, off by one only wobbles)
-- [ ] 25 Rope drawing (rope_drawer.gd + hook)
+- [x] 25 Rope drawing: rope_drawer.gd (path → rope placements, length + lift readout), pulley block (moving pulley, mechanical advantage ×2, rope under the wheel), tension on lines; all 32 old rope lines redrawable, no level needs redesign; hook in docs/PHYSICS_HOOKS.md
 
 ## Tests
 - Group A: 9 new test levels, all pass; existing hashes unchanged.
 - Group B: 18 new test levels (circuits, button/timer, magnets, electromagnet, gears, motor speed), all pass; existing hashes unchanged (441 passed with --replays=5).
 - Group C: 12 new optics test levels, all pass; existing hashes unchanged (477 passed with --replays=5).
 - Group D: 15 new test levels (pendulum ×3, water ×3, syringe ×3, fizz ×3, tone ×3); 522 passed with --replays=5, existing hashes unchanged.
+- Group E: rope drawer + pulley block; 2 new test levels (t_block_lift, t_block_none); run_tests checks every old rope line can be drawn. Info cards show a "science" line for every player part. PartRegistry.player_ids() hides internal parts.
+- Hooks for other files (level_screen, sandbox_setup, server validator, sound cues): docs/PHYSICS_HOOKS.md.
+- levels/hashes.txt: 56 new test-level hashes appended; the 76 existing lines unchanged.

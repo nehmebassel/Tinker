@@ -366,6 +366,16 @@ level("t_switch_tone", "A ball on the switch starts the tone and the glass break
       floor(4, 40, 3) + [P("tone_box", 10, 30, 4, on=False), P("wine_glass", 16, 30, 0, pitch=5), P("switch", 10, 36), P("ball", 10, 33)],
       {"type": "state", "index": 4, "key": "shattered", "value": True}, note="ball -> switch -> tone -> glass")
 
+# ---------------------------------------------------------------- pulley block (25: mechanical advantage)
+level("t_block_lift", "A 10 kg ball lifts an 18 kg steel ball with a moving pulley",
+      [P("pulley", 16, 8), P("pulley", 24, 8), P("pulley_block", 20, 22), P("ball", 24, 18), P("steel_ball", 20, 30),
+       P("rope", 16, 8, 5), P("rope", 20, 22, 19), P("rope", 24, 18, 18), P("rope", 20, 30, 18)] + floor(4, 40, 3),
+      {"type": "displaced", "index": 4, "min_dy": -48}, note="ball -> rope -> pulley -> block (x2) -> hook -> steel ball")
+level("t_block_none", "Without the moving pulley the 18 kg ball wins",
+      [P("pulley", 24, 8), P("ball", 24, 18), P("steel_ball", 20, 30),
+       P("rope", 24, 18, 18), P("rope", 20, 30, 19)] + floor(4, 40, 3),
+      {"type": "displaced", "index": 2, "min_dy": -48}, expect="timeout", note="one fixed pulley: no advantage (the steel ball sinks and swings on its rope)")
+
 for l in levels:
     with open(os.path.join(OUT, l["id"] + ".json"), "w") as f:
         json.dump(l, f, indent=2)

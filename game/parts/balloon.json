@@ -26,5 +26,6 @@
       49
     ]
   ],
-  "density": 0.05
+  "density": 0.05,
+  "science": "Buoyancy in air: the balloon weighs less than the air it pushes aside, so the air lifts it."
 }

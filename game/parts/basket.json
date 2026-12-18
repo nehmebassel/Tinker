@@ -28,5 +28,6 @@
     "cannonball",
     "cart",
     "heavy_cart"
-  ]
+  ],
+  "science": "A goal catcher: once a ball rests inside, its walls stop it rolling away."
 }
