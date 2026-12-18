@@ -10,6 +10,10 @@ extends RefCounted
 ##   music_volume / sfx_volume : 0..1 sliders on the Settings screen (0 = off).
 ##   haptics      : short vibrations on pick / place / solve (phones; ignored elsewhere).
 ##   tutorial_done: the level-1 walkthrough has been completed (Settings can show it again).
+##   screen_shake : the board shakes on big hits during a run (visual only).
+##   reduced_motion: calmer effects for players who get dizzy: no shake, no camera push, soft flashes.
+##   after_end_seconds: how long the pieces keep tumbling after a win or loss before the result panel
+##                  (0 = show it at once). Presentation only: the result is decided before.
 
 const PATH := "user://settings.json"
 
@@ -21,6 +25,10 @@ var music_volume: float = 0.6
 var sfx_volume: float = 0.8
 var haptics: bool = true
 var tutorial_done: bool = false
+var screen_shake: bool = true
+var reduced_motion: bool = false
+var after_end_seconds: float = 3.0
+const AFTER_END_MAX := 6.0
 var battery_saver: bool = true  # FramePacer idle rate + web canvas pixel cap (see apply_battery_saver)
 var _path := PATH
 var _saved_url := false  # true when the player saved a server URL in Settings
@@ -46,6 +54,9 @@ static func load_or_new(path: String = PATH) -> Settings:
 			s.haptics = bool(d.get("haptics", true))
 			s.tutorial_done = bool(d.get("tutorial_done", false))
 			s.battery_saver = bool(d.get("battery_saver", true))
+			s.screen_shake = bool(d.get("screen_shake", true))
+			s.reduced_motion = bool(d.get("reduced_motion", false))
+			s.after_end_seconds = clampf(float(d.get("after_end_seconds", s.after_end_seconds)), 0.0, AFTER_END_MAX)
 	# In the browser build the game is served by the backend itself (/play/), so the page's own origin
 	# is the server: zero setup for testers. A value typed in Settings still wins.
 	if OS.has_feature("web") and not s._saved_url:
@@ -69,7 +80,8 @@ func save() -> void:
 	if f:
 		f.store_string(JSON.stringify({"server_url": server_url, "device_id": device_id, "name": name, "push_enabled": push_enabled,
 			"music_volume": music_volume, "sfx_volume": sfx_volume,
-			"haptics": haptics, "tutorial_done": tutorial_done, "battery_saver": battery_saver}, "  "))
+			"haptics": haptics, "tutorial_done": tutorial_done, "battery_saver": battery_saver,
+			"screen_shake": screen_shake, "reduced_motion": reduced_motion, "after_end_seconds": after_end_seconds}, "  "))
 
 
 ## Battery saver: slower idle animation, and in the browser a canvas capped at 2x pixel density

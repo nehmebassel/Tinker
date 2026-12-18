@@ -123,6 +123,17 @@ var smoke_mode: bool = false
 var _shot_cards_dir: String = ""  # --shot-cards=dir: one PNG per part info card (docs / review)
 var shot_path: String = ""  # --shot=path: render the level, save a PNG, quit (for docs/CI)
 
+## Presentation events for anything that reacts to the run (crowd, hero/villain, music stingers):
+## start, near_miss, chain, win, lose, idle. Observer-only: nothing listening may touch the simulation.
+signal presentation_event(ev: String)
+const IDLE_AFTER_S := 25.0  # no touch for this long while building: "idle" (the cast can fidget)
+var fx: RunFx  # sparks, streaks, shake, combo, crowd (ui/run_fx.gd)
+var view_shake := Vector2.ZERO  # screen-space offset added by _apply_view (RunFx shake)
+var view_punch := 1.0  # zoom multiplier added by _apply_view (RunFx push-in on big moments)
+var _panel_due := -1.0  # seconds until the after-the-end tumble stops; < 0 = not tumbling
+var _panel_pending := false  # the result panel waits for the tumble to end
+var _idle_s := 0.0
+
 
 func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
@@ -207,6 +218,10 @@ func _build_scene() -> void:
 	hud = CanvasLayer.new()
 	hud.name = "HUD"
 	add_child(hud)
+	fx = RunFx.new()
+	world.add_child(fx)
+	fx.setup(self, hud, sim, sounds)
+	fx.presentation.connect(_present)
 
 	# Top bar: title, counter, undo, redo.
 	# Top bar: two rows. Row 1: back, title, counter. Row 2: Undo Redo Turn 90 Fit (132 px targets).
@@ -468,6 +483,7 @@ func _button(text: String, min_h: float) -> Button:
 	b.add_theme_stylebox_override("hover", _round_style(Color("4a4670")))
 	b.add_theme_stylebox_override("pressed", _round_style(Color("6d68a0")))
 	b.add_theme_stylebox_override("disabled", _round_style(Color("3a3758")))
+	_press_feel(b)
 	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	b.focus_mode = Control.FOCUS_NONE
 	return b
@@ -687,8 +703,8 @@ func _clamp_camera() -> void:
 
 ## screen = (world - camera.position) * zoom + viewport_size / 2, set only when it actually changes.
 func _apply_view() -> void:
-	var z := camera.zoom.x
-	var xf := Transform2D(0.0, Vector2(z, z), 0.0, get_viewport_rect().size / 2.0 - camera.position * z)
+	var z := camera.zoom.x * view_punch
+	var xf := Transform2D(0.0, Vector2(z, z), 0.0, get_viewport_rect().size / 2.0 - camera.position * z + view_shake)
 	if not get_viewport().canvas_transform.is_equal_approx(xf):
 		get_viewport().canvas_transform = xf
 
@@ -715,6 +731,10 @@ func _input(event: InputEvent) -> void:
 			or (has_node("/root/App") and App.modal_open > 0):
 		return  # modal overlays (part card, sandbox setup, shop, ads) get the touches
 	if event is InputEventScreenTouch:
+		_idle_s = 0.0
+		if event.pressed and _panel_due >= 0.0:
+			_end_tumble()  # a tap skips the after-the-end tumble
+			return
 		if event.pressed:
 			if _on_hud_button(event.position):
 				return
@@ -1291,12 +1311,16 @@ func _start_run() -> void:
 	selected = -1
 	run_ended = false
 	result_panel.visible = false
+	_panel_due = -1.0
+	_panel_pending = false
 	sim.set_player_parts(placements)
 	sounds.reset()
+	fx.run_started()
 	last_result = ""
 	sim.start()
 	_snd("play")
 	_music("run")
+	_present("start")
 	_refresh_hud()
 
 
@@ -1304,11 +1328,15 @@ func _stop_run() -> void:
 	run_ended = false
 	result_panel.visible = false
 	var was_live := sim.running or run_ended
+	_panel_due = -1.0
+	_panel_pending = false
+	fx.reset()  # ends the after-the-end tumble before the world is rebuilt
 	sim.stop()
 	sim.rebuild()
 	sounds.reset()
 	if was_live:
 		_snd("rewind")
+		_present("idle")
 	_music("build")
 	_refresh_hud()
 
@@ -1318,10 +1346,13 @@ func _on_run_finished(outcome: Dictionary) -> void:
 	last_result = str(outcome["result"])
 	sounds.reset()
 	_snd("goal" if outcome["result"] == "goal" else "fail")
+	fx.run_ended(last_result)
+	_present("win" if last_result == "goal" else "lose")
 	if outcome["result"] == "goal":
 		_confetti()
 	if mode == "edit":
 		_toast("Test run: goal reached!" if outcome["result"] == "goal" else "Test run: the machine stopped. Press STOP to edit.")
+		_tumble(false)
 		_refresh_hud()
 		return
 	for b in [publish_btn, copy_btn, remix_btn, edit_btn]:
@@ -1359,7 +1390,62 @@ func _on_run_finished(outcome: Dictionary) -> void:
 			result_panel.visible = true
 		"stalled", "timeout":
 			_show_failure(str(outcome["result"]))
+	_tumble(result_panel.visible)
 	_refresh_hud()
+
+
+## After the end: everything that was moving keeps tumbling for Settings.after_end_seconds, then the
+## result panel slides in. All state (buttons, rewards, saves) was set above at once; only the panel
+## waits. A tap skips the wait. The outcome and its hash were computed before (simulation._end).
+func _tumble(with_panel: bool) -> void:
+	var secs: float = App.settings.after_end_seconds if _has_app() else 0.0
+	if secs <= 0.0:
+		if with_panel:
+			_show_result_panel()
+		return
+	if with_panel:
+		result_panel.visible = false
+	_panel_pending = with_panel
+	_panel_due = secs
+	fx.coast()
+
+
+func _end_tumble() -> void:
+	_panel_due = -1.0
+	fx.end_coast()
+	if _panel_pending:
+		_panel_pending = false
+		_show_result_panel()
+
+
+## The result panel arrives with a little bounce and a sound (item 33).
+func _show_result_panel() -> void:
+	result_panel.visible = true
+	result_panel.pivot_offset = result_panel.size / 2.0
+	_snd("panel_in", -4.0)
+	FramePacer.busy(600)
+	var calm: bool = _has_app() and App.settings.reduced_motion
+	result_panel.modulate.a = 0.0
+	result_panel.scale = Vector2.ONE if calm else Vector2(0.82, 0.82)
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(result_panel, "modulate:a", 1.0, 0.2)
+	if not calm:
+		tw.tween_property(result_panel, "scale", Vector2.ONE, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _present(ev: String) -> void:
+	_idle_s = 0.0
+	presentation_event.emit(ev)
+	_cast_react(ev)
+
+
+## INTEGRATION POINT (ART fork): the hero, villain and crowd visuals. A node named "Cast" anywhere
+## under this screen gets react(ev) for every presentation event: start, near_miss, chain, win, lose,
+## idle. Without such a node this does nothing. The Cast must never touch the simulation or parts.
+func _cast_react(ev: String) -> void:
+	var cast := find_child("Cast", true, false)
+	if cast != null and cast.has_method("react"):
+		cast.react(ev)
 
 
 ## The machine stopped (or ran out of time) without reaching the goal: say so (the try was spent on RUN).
@@ -1676,6 +1762,15 @@ func _process(delta: float) -> void:
 	if sim.running or confetti_left > 0.0:
 		FramePacer.busy(200)
 	confetti_left = maxf(0.0, confetti_left - delta)
+	if _panel_due >= 0.0:
+		FramePacer.busy(200)
+		_panel_due -= delta
+		if _panel_due < 0.0:
+			_end_tumble()
+	if not sim.running and not run_ended:
+		_idle_s += delta
+		if _idle_s >= IDLE_AFTER_S:
+			_present("idle")
 	if FramePacer.anim():
 		overlay.queue_redraw()
 	# RUN breathes gently once there is something to run, so the next step is obvious.
@@ -1931,6 +2026,20 @@ func _confetti() -> void:
 		get_tree().create_timer(3.5).timeout.connect(p.queue_free)
 
 
+## Every board button squashes a little under the finger and springs back (item 33). Visual only.
+func _press_feel(b: Button) -> void:
+	b.button_down.connect(func() -> void:
+		if b == play_btn:
+			return  # RUN has its own breathing scale (_process)
+		b.pivot_offset = b.size / 2.0
+		create_tween().tween_property(b, "scale", Vector2(0.92, 0.92), 0.06)
+		FramePacer.busy(300))
+	b.button_up.connect(func() -> void:
+		if b == play_btn:
+			return
+		create_tween().tween_property(b, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT))
+
+
 ## Sounds go through App.audio; level scenes opened without App (tools, shots) stay silent.
 func _snd(sound: String, gain_db: float = 0.0) -> void:
 	if has_node("/root/App") and App.audio:
@@ -2125,6 +2234,12 @@ func run_smoke_steps() -> Dictionary:
 		await get_tree().process_frame
 	var outcome: Dictionary = outcome_box["o"]
 	await get_tree().create_timer(0.5).timeout
+	_assert(not result_panel.visible or not _has_app() or App.settings.after_end_seconds <= 0.0, "pieces tumble before the result panel")
+	_shot(shots_dir + "/05_tumble.png")
+	var wait_until := Time.get_ticks_msec() + int((Settings.AFTER_END_MAX + 3.0) * 1000.0)
+	while not result_panel.visible and Time.get_ticks_msec() < wait_until:
+		await get_tree().process_frame
+	await get_tree().create_timer(0.4).timeout  # the panel's bounce
 	_shot(shots_dir + "/05_result.png")
 	_assert(outcome["result"] == "goal", "level solved through the UI (result=%s)" % outcome["result"])
 	_assert(result_panel.visible, "result panel shown")
