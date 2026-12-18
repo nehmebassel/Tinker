@@ -1299,14 +1299,17 @@ func _start_run() -> void:
 	if placements.is_empty() and level.slots > 0:
 		_toast("Place a part first")
 		return
-	if _has_app() and App.tries.left(_now()) <= 0:
+	var try_key := "c%d" % level_number if mode == "campaign" else mode
+	if _has_app() and App.tries.left(_now()) <= 0 and App.tries.free_test_left(try_key) <= 0:
 		_show_out_of_tries()
 		return
 	_cancel_drag()
 	# A try is spent when RUN is pressed (Bassel 2026-11-03: stopping a run early used to cost nothing,
 	# because only a failed run was counted). A solve refills them (economy switch), see _reward_solve.
 	if _has_app():
-		App.tries.use(_now())
+		# Free test runs (admin switch, off by default): use_free_test answers false when off.
+		if not App.tries.use_free_test(try_key):
+			App.tries.use(_now())
 		tries_badge.queue_redraw()
 	selected = -1
 	run_ended = false
@@ -1361,13 +1364,18 @@ func _on_run_finished(outcome: Dictionary) -> void:
 		"goal":
 			offers.visible = false
 			_clear_hint()
+			solved_msec = Time.get_ticks_msec()
+			var secs := (solved_msec - first_touch_msec) / 1000.0 if first_touch_msec >= 0 else 0.0
+			_solve_ms = int(secs * 1000.0)  # the Daily replaces it with its own clock below
 			_reward_solve()
 			result_face.visible = false
 			again_btn.disabled = false
 			_out_of_tries = false
-			solved_msec = Time.get_ticks_msec()
-			var secs := (solved_msec - first_touch_msec) / 1000.0 if first_touch_msec >= 0 else 0.0
 			result_lbl.text = "Solved!\n%d part%s · %.1f s" % [outcome["parts_used"], "" if outcome["parts_used"] == 1 else "s", secs]
+			if mode == "campaign" and level_number > 0:
+				var stars := Stars.for_level(level_number, placements.size())  # same rule as the server
+				if stars > 0:
+					result_lbl.text = "★".repeat(stars) + "☆".repeat(3 - stars) + "\n" + result_lbl.text
 			if level_number > 0:
 				var new_best := App.save.record_solve(level_number, int(outcome["parts_used"]), int(secs * 1000.0), placements)
 				if new_best:
@@ -1514,15 +1522,29 @@ func _hint_available() -> bool:
 ## Solving: a new level starts with full tries (admin switch), and the first solve of a campaign
 ## level pays coins.
 func _reward_solve() -> void:
+	# Every campaign solve goes to the server (boards rank verified progress), coins on or off
+	# (server-work hook 2). Offline, earn_campaign answers ok=false and nothing is shown.
+	if has_node("/root/App") and mode == "campaign" and level_number > 0 and App.settings.base_url() != "":
+		_send_solve()
 	if not _eco():
 		return
 	if App.economy.on("refill_tries_on_new_level"):
 		App.tries.refill()
 		tries_badge.queue_redraw()
-	if mode == "campaign" and level_number > 0 and App.economy.on("coins"):
-		var r: Dictionary = await App.wallet.earn_campaign(level_number, placements.duplicate())
-		if r["ok"]:
-			_toast("+%d coins" % int(r.get("coins_added", 0)))
+
+
+func _send_solve() -> void:
+	var r: Dictionary = await App.wallet.earn_campaign(level_number, placements.duplicate(), _solve_ms)
+	if not r["ok"] or not is_inside_tree():
+		return
+	var bits: Array[String] = []
+	if int(r.get("stars", 0)) > 0:
+		bits.append("%d★" % int(r["stars"]))
+	if int(r.get("coins_added", 0)) > 0:
+		bits.append("+%d coins" % int(r["coins_added"]))
+	if not bits.is_empty():
+		_toast("  ".join(bits))
+		_snd("star_%d" % clampi(int(r.get("stars", 1)), 1, 3))
 
 
 func _build_offers() -> void:
@@ -1543,7 +1565,12 @@ func _build_offers() -> void:
 			rows.append(_offer("OfferRefill", "Refill all tries", eco.num("refill_cost"), _offer_spend.bind("refill")))
 	if mode == "campaign" and level_number > 0:
 		if _hint_available() and _hint_shown < 0:
-			rows.append(_offer("OfferHint", "Hint: where a part goes", eco.num("hint_cost"), _offer_hint))
+			if App.wallet.free_hints > 0:
+				rows.append(_offer("OfferHint", "Hint", -1, _offer_hint))  # an ad gave one: the server spends it first
+			else:
+				rows.append(_offer("OfferHint", "Hint: where a part goes", eco.num("hint_cost"), _offer_hint))
+			if eco.num("ad_reward_hints") > 0 and _ads_left():
+				rows.append(_offer("OfferHintAd", "Watch an ad for a hint", -1, _offer_hint_ad))
 		if eco.on("skip") and App.has_next(level_number):
 			rows.append(_offer("OfferSkip", "Skip this level", eco.num("skip_cost"), _offer_skip))
 	for r in rows:
@@ -1584,7 +1611,7 @@ func _offer_ad() -> void:
 		_build_offers()
 		return
 	if not await App.ads.show_rewarded("try"):
-		_toast("No reward: the ad was closed early")
+		_toast(App.ads.blocked if App.ads.blocked != "" else "No reward: the ad was closed early")
 		return
 	var r: Dictionary = await App.ad_for_try()  # tries added by App, even if this screen is gone
 	if not is_inside_tree():
@@ -1629,6 +1656,22 @@ func _offer_hint() -> void:
 	result_panel.visible = false
 	_stop_run()
 	await _buy_hint()
+
+
+## Rewarded ad -> the server keeps a free hint -> the hint is bought with it (server-work hook 4).
+func _offer_hint_ad() -> void:
+	if not await App.ads.show_rewarded("hint"):
+		_toast(App.ads.blocked if App.ads.blocked != "" else "No reward: the ad was closed early")
+		return
+	var r: Dictionary = await App.ad_for_hint(level_number)
+	if not is_inside_tree():
+		return
+	if not r["ok"]:
+		_toast(str(r["error"]), true)
+		return
+	result_panel.visible = false
+	_stop_run()
+	_show_hint()
 
 
 func _offer_skip() -> void:

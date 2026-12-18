@@ -6,6 +6,10 @@ extends Node
 ##   h5    : Google H5 Games Ads in the browser build (adBreak API, AdSense "ca-pub-" id from config).
 ##   admob : Google AdMob in the Android app. Needs the AdMob plugin + ad units (not bundled yet:
 ##           falls back to house until it is).
+##   networks: the console's Ads tab (several networks behind AdMob mediation). Same as admob on the
+##           device: no SDK plugin -> house.
+## Per placement (console Ads tab -> economy.ads.placements): on/off, min level, cooldown, per-session
+## and per-day caps. The per-day counts live in user://ads.json. The server also caps rewarded ads.
 ## show_rewarded() returns true only if the player watched to the end (then the server grants).
 
 var levels_since_interstitial := 0
@@ -13,18 +17,27 @@ var levels_since_interstitial := 0
 ## back to the house ad, which must be booked as house (no revenue), not as the network (Codex PR #9).
 var last_provider := "house"
 var _h5_loaded := false
+var blocked := ""  # why the last show_rewarded() showed nothing ("" = it ran), for the caller's toast
+var _session := {}  # placement -> shown this session
+var _last_at := {}  # placement -> unix seconds
+const DAY_FILE := "user://ads.json"
 
 
 func provider() -> String:
 	var p := str(App.economy.ads().get("provider", "house"))
 	if p == "h5" and not OS.has_feature("web"):
 		return "house"
-	if p == "admob" and not Engine.has_singleton("PoingGodotAdMob"):
+	if p in ["admob", "networks"] and not Engine.has_singleton("PoingGodotAdMob"):
 		return "house"
 	return p
 
 
 func show_rewarded(what: String) -> bool:
+	blocked = ""
+	if not _allowed("rewarded"):
+		blocked = "No more ads right now. Try again later."
+		return false
+	_shown("rewarded")
 	match provider():
 		"h5":
 			var r := await _h5_break("reward", what)
@@ -42,14 +55,61 @@ func maybe_interstitial() -> void:
 		return
 	if levels_since_interstitial < maxi(1, int(App.economy.ads().get("interstitial_every_levels", 4))):
 		return
+	if not _allowed("interstitial"):
+		return
 	levels_since_interstitial = 0
+	_shown("interstitial")
 	var p := provider()
 	var shown := false
 	if p == "h5":
 		shown = (await _h5_break("next", "")) == "viewed"
 	if not shown:
 		await AdOverlay.play(get_tree().root, false, "")
-	App.wallet.post("/ads/impression", {"provider": p if shown else "house"})
+	App.wallet.post("/ads/impression", {"provider": p if shown else "house", "format": "interstitial"})
+
+
+## Console caps for one placement (rewarded | interstitial | banner | app_open). An older server sends
+## no placements: then only the old switches apply.
+func _allowed(placement: String) -> bool:
+	var pls: Variant = App.economy.ads().get("placements", {})
+	var pl: Dictionary = pls.get(placement, {}) if pls is Dictionary and pls.get(placement) is Dictionary else {}
+	if pl.is_empty():
+		return true
+	if not bool(pl.get("enabled", true)):
+		return false
+	if App.save.solved_count() + 1 < int(pl.get("min_level", 1)):
+		return false
+	var now := int(Time.get_unix_time_from_system())
+	if now - int(_last_at.get(placement, 0)) < int(pl.get("cooldown_seconds", 0)):
+		return false
+	var cap := int(pl.get("per_session_max", 0))
+	if cap > 0 and int(_session.get(placement, 0)) >= cap:
+		return false
+	var day_cap := int(pl.get("per_day_max", 0))
+	if day_cap > 0 and int(_day().get("counts", {}).get(placement, 0)) >= day_cap:
+		return false
+	return true
+
+
+func _shown(placement: String) -> void:
+	_session[placement] = int(_session.get(placement, 0)) + 1
+	_last_at[placement] = int(Time.get_unix_time_from_system())
+	var d := _day()
+	d["counts"][placement] = int(d["counts"].get(placement, 0)) + 1
+	var f := FileAccess.open(DAY_FILE, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(d))
+
+
+## Today's per-placement counts (local date); a new day starts from zero.
+func _day() -> Dictionary:
+	var today := Time.get_date_string_from_system()
+	var d: Variant = null
+	if FileAccess.file_exists(DAY_FILE):
+		d = JSON.parse_string(FileAccess.get_file_as_string(DAY_FILE))
+	if not (d is Dictionary) or str(d.get("date", "")) != today or not (d.get("counts") is Dictionary):
+		d = {"date": today, "counts": {}}
+	return d
 
 
 ## H5 Games Ads: inject the adsbygoogle script once, then adBreak(); the JS side writes the outcome

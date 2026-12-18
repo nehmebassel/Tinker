@@ -360,6 +360,15 @@ func ad_for_try() -> Dictionary:
 	return r
 
 
+## Rewarded ad for a hint (console: economy.ad_reward_hints). The server keeps the earned hint and
+## spends it before coins, so the buy_hint that follows is free.
+func ad_for_hint(number: int) -> Dictionary:
+	var r: Dictionary = await wallet.ad_reward("hint", ads.last_provider)
+	if r["ok"]:
+		r = await buy_hint(number)
+	return r
+
+
 ## A hint for a campaign level, remembered in the save: shown again (free) whenever the level opens.
 func buy_hint(number: int) -> Dictionary:
 	var r: Dictionary = await wallet.spend("hint", "c%d" % number)
