@@ -483,6 +483,16 @@ func _flow_assert(cond: bool, what: String) -> void:
 
 
 func _tap(control: Control) -> void:
+	# A finger can only press what is on screen: scroll a long panel (e.g. the sandbox setup, which
+	# lists every part now) to the control first, like a player would.
+	var n: Node = control.get_parent() if control else null
+	while n != null:
+		if n is ScrollContainer:
+			(n as ScrollContainer).ensure_control_visible(control)
+			await get_tree().process_frame
+			await get_tree().process_frame
+			break
+		n = n.get_parent()
 	var xf := get_viewport().get_final_transform()
 	var p := xf * control.get_global_rect().get_center()
 	for pressed in [true, false]:
