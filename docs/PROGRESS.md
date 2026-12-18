@@ -282,6 +282,6 @@ Bassel's "Build everything" (2026-12-18), the server and online half: items 32, 
 - [x] Hardcoded server values moved to the console: online window, admin lockout, invite window, push text, board size
 - [x] Server tests: 63 pass (new test/backend.test.js covers all of the above)
 - [x] Admin console page: email and password sign-in (shared token as fallback), new tabs Server & boards, Tries, Friends & sign-in, Alerts, Admins (accounts, security switches, change log); products gain kind, coin price and grants; key source shown; saves carry the version; grants and pushes carry an op id. Checked by driving the page in jsdom against the emulator (every tab, save, stale save, products, add owner, email sign-in, change log)
-- [ ] Game client: remote server URL, tries pool, day offset, stars/world/friends boards, friends screen, shop items
-- [ ] 35 VM stack prep: docker-compose, reverse proxy, docs/VM_MOVE.md (no deploy)
+- [x] Game client: remote server URL (console, https only, Settings address still wins), tries pool, day offset, stars/world/friends boards, friends screen, shop items. Checked: 360 headless tests pass; tools/ci_daily.sh passes end to end (DAILY, SANDBOX, ECON, SOCIAL PASS) against the emulator
+- [x] 35 VM stack prep: deploy/vm (docker-compose on 127.0.0.1:8095, Caddy and nginx snippets, secrets from Secret Manager into /etc/tinker/tinker.env), at most `REPLAY_CONCURRENCY` Godot replays at once, docs/VM_MOVE.md. Nothing deployed
 - [ ] docs/SERVER_WORK_HOOKS.md for the files the main session owns

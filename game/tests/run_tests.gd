@@ -47,6 +47,7 @@ func _run_all() -> void:
 	_test_registry()
 	_test_bus_layout()
 	_test_tries()
+	_test_server_work()
 	_test_skip_then_solve()
 	await _test_rope_snap()
 	await _test_editor_state()
@@ -154,22 +155,93 @@ func _test_tries() -> void:
 	var path := "user://tries_test.json"
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	var t := Tries.load_or_new(path)
-	t.set_rules(3, 6.0)
+	t.follow_app = false
+	t.set_pool_rules({"start": 3, "wait_hours": 6, "bonus_per_pass": 3, "max_pool": 10, "free_test_runs": false, "free_test_runs_per_level": 2})
 	var t0 := 1_800_000_000
 	_check("tries: full at start", t.left(t0) == 3 and t.seconds_to_refill(t0) == 0)
 	t.use(t0)
-	_check("tries: a failure costs one", t.left(t0 + 10) == 2)
+	_check("tries: a run costs one", t.left(t0 + 10) == 2)
 	t.use(t0 + 3600)
 	t.use(t0 + 7200)
 	_check("tries: none left after three", t.left(t0 + 7300) == 0)
-	_check("tries: window counts from the FIRST failure", t.seconds_to_refill(t0 + 7300) == 6 * 3600 - 7300)
-	_check("tries: still none 1 s before the window ends", t.left(t0 + 6 * 3600 - 1) == 0)
-	_check("tries: all refilled when the window ends", t.left(t0 + 6 * 3600) == 3)
+	_check("tries: the wait counts from when the pool ran out", t.seconds_to_refill(t0 + 7300) == 6 * 3600 - 100)
+	_check("tries: still none 1 s before the wait ends", t.left(t0 + 7200 + 6 * 3600 - 1) == 0)
+	_check("tries: refilled to the start when the wait ends", t.left(t0 + 7200 + 6 * 3600) == 3)
 	var t2 := Tries.load_or_new(path)
-	_check("tries: state persists", t2.limit == 3 and t2.left(t0 + 6 * 3600) == 3)
-	t2.use(t0 + 7 * 3600)
-	_check("tries: a new window starts at the next failure", t2.seconds_to_refill(t0 + 7 * 3600) == 6 * 3600)
+	t2.follow_app = false
+	_check("tries: state persists", t2.limit == 3 and t2.left(t0 + 9 * 3600) == 3 and t2.max_pool == 10)
+	t2.refill()
+	_check("tries: passing a level adds bonus_per_pass", t2.left(t0 + 9 * 3600) == 6 and t2.limit == 6)
+	t2.refill()
+	t2.refill()
+	_check("tries: the pool stops at max_pool", t2.left(t0 + 9 * 3600) == 10)
+	t2.add(5, t0 + 9 * 3600)
+	_check("tries: bought tries stop at max_pool too", t2.left(t0 + 9 * 3600) == 10)
+	_check("tries: free test runs are off by default", t2.free_test_left("1") == 0 and not t2.use_free_test("1"))
+	t2.set_pool_rules({"free_test_runs": true})
+	_check("tries: free test runs per level when switched on", t2.free_test_left("1") == 2)
+	t2.use_free_test("1")
+	t2.use_free_test("1")
+	_check("tries: free test runs run out per level and spare the pool", t2.free_test_left("1") == 0 and not t2.use_free_test("1") and t2.free_test_left("2") == 2 and t2.left(t0 + 9 * 3600) == 10)
+	t2.set_pool_rules({"enabled": false})
+	t2.use(t0 + 9 * 3600)
+	_check("tries: switched off, a run costs nothing", t2.left(t0 + 9 * 3600) == 10)
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string(JSON.stringify({"limit": 3, "used": 3, "window_start": t0, "window_hours": 6.0}))
+	f = null
+	var t3 := Tries.load_or_new(path)
+	t3.follow_app = false
+	_check("tries: an old empty window save keeps its wait", t3.left(t0 + 100) == 0 and t3.seconds_to_refill(t0 + 100) == 6 * 3600 - 100)
+	f = FileAccess.open(path, FileAccess.WRITE)
+	f.store_string(JSON.stringify({"limit": 3, "used": 1, "window_start": t0, "window_hours": 6.0}))
+	f = null
+	var t4 := Tries.load_or_new(path)
+	t4.follow_app = false
+	_check("tries: an old save keeps the tries it had left", t4.left(t0 + 100) == 2)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+
+## Client side of the server work (items 32, 35, 37, 38, 43): rules that must match the server.
+func _test_server_work() -> void:
+	# Stars: the same rule as server/src/campaign.js starsFor.
+	var lv := {"reference_solution": [{}, {}, {}]}
+	_check("stars: at the reference count = 3", Stars.for_level_json(lv, 3, 1) == 3)
+	_check("stars: one over = 2 with slack 1", Stars.for_level_json(lv, 4, 1) == 2)
+	_check("stars: more = 1", Stars.for_level_json(lv, 5, 1) == 1)
+	_check("stars: level thresholds win", Stars.for_level_json({"stars": {"three": 2.0, "two": 6.0}, "reference_solution": [{}]}, 6, 1) == 2)
+	_check("words: 1 level, 2 levels, 0 stars", Words.count(1, "level") == "1 level" and Words.count(2, "level") == "2 levels" and Words.count(0, "star") == "0 stars")
+	_check("stars: a real campaign level gives 3 for its reference", Stars.for_level(1, Campaign.load_level(1).reference_solution.size()) == 3)
+	# Board size and header text.
+	# Loaded at run time: board_view.gd uses the App autoload, which a test script can't name at compile time.
+	var bv: GDScript = load("res://scripts/ui/board_view.gd")
+	_check("board: header shows the console's size", bv.status_text(100, 100) == "Top 100" and bv.status_text(50, 50) == "Top 50")
+	_check("board: fewer rows count players", bv.status_text(7, 100) == "7 players" and bv.status_text(1, 100) == "1 player")
+	var eco := Economy.new()
+	_check("economy: board size defaults to 100", eco.board_size() == 100)
+	eco.set_config({"server": {"board_size": 25}, "social": {"friends": true}, "products": [{"id": "a", "kind": "skin"}, {"id": "b", "kind": "coins"}]})
+	_check("economy: board size and switches from the console", eco.board_size() == 25 and eco.social_on("friends") and not eco.social_on("share_facebook"))
+	_check("economy: products by kind", eco.products_of("skin").size() == 1 and eco.products_of("skin")[0]["id"] == "a")
+	# The API address the console may set (item 35): https only.
+	_check("api: an https address is accepted", Api.clean_base("https://api.example.org/") == "https://api.example.org")
+	_check("api: http and junk are ignored", Api.clean_base("http://x.org") == "" and Api.clean_base("https://a b") == "" and Api.clean_base("javascript:alert(1)") == "")
+	var sp := "user://settings_sw_test.json"
+	var ap := "user://api_base_sw_test.json"
+	for f in [sp, ap]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(f))
+	var st := Settings.load_or_new(sp)
+	st.server_url = "https://built-in.example"
+	var fa := FileAccess.open(ap, FileAccess.WRITE)
+	fa.store_string(JSON.stringify({"api_base_url": "https://vm.example/"}))
+	fa = null
+	var api := Api.new(st, ap)
+	_check("api: a stored console address is used", api.remote_base == "https://vm.example" and (api.base_url() == "https://vm.example" or OS.has_feature("web")))
+	st._saved_url = true
+	_check("api: an address typed in Settings still wins", api.base_url() == "https://built-in.example")
+	api.free()
+	for f in [sp, ap]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(f))
+	# Game date: no console offset = the UTC date.
+	_check("daily: the game date is the UTC date without an offset", DailyStore.today_utc() == Time.get_date_string_from_unix_time(int(Time.get_unix_time_from_system())) or DailyStore.day_offset_s() != 0)
 
 
 ## The web build only routes buses that exist at startup (see audio.gd): they must come from the layout.

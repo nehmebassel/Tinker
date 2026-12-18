@@ -3,15 +3,23 @@ extends VBoxContainer
 ## BoardView — the leaderboard itself, used by the map's slide-in drawer and the after-Daily board
 ## screen (2026-11-03, Bassel: "make the board a real board"). Tabs: Today / Yesterday (the Daily,
 ## fewest parts then fastest) and Campaign (most levels solved, then fewest parts). World / country
-## scope for the Daily. Podium colours for the top 3, the player's own row highlighted and, when
+## scope on every tab. Podium colours for the top 3, the player's own row highlighted and, when
 ## outside the visible top, pinned at the bottom.
+## 2026-12-18 (items 32, 43): the Campaign tab ranks by stars, then levels, then fewest parts, and can
+## show one world's total (All / 1 / 2 …); friends are always shown with their rank on the board you
+## are looking at (or their world rank when they play from another country); the board size comes
+## from the admin console.
 
 const C_CARD := Color("fffdf7")
 const C_ME := Color("ffe9a8")
 const MEDALS := [Color("f2c94c"), Color("c9d1d9"), Color("d9915a")]
+const C_FRIEND := Color("dff3e4")
+const C_STAR := Color("f2a93b")
 
 var tab := "today"
 var scope := "global"
+var world := 0  # campaign tab: 0 = all worlds
+var friends_shown := 0
 var loaded := false
 var me_rank := 0
 var _list: VBoxContainer
@@ -19,6 +27,8 @@ var _status: Label
 var _pinned: Control
 var _tabs: Dictionary = {}
 var _scopes: Dictionary = {}
+var _worlds: Dictionary = {}
+var _world_row: HBoxContainer
 var _gen := 0
 
 
@@ -38,13 +48,39 @@ func _ready() -> void:
 	var sc := HBoxContainer.new()
 	sc.add_theme_constant_override("separation", 12)
 	add_child(sc)
-	for s in [["global", "World"], ["country", Settings.country()]]:
+	# No country chip when the device doesn't say where it is (locale without a region: "ZZ").
+	var scopes := [["global", "World"]]
+	if Settings.country() != "ZZ":
+		scopes.append(["country", Settings.country()])
+	for s in scopes:
 		var b := UiKit.button(s[1], UiKit.MUTED, UiKit.PANEL_TXT, 64)
 		b.add_theme_font_size_override("font_size", 26)
 		b.custom_minimum_size.x = 160
 		b.pressed.connect(func() -> void: load_tab(tab, s[0]))
 		sc.add_child(b)
 		_scopes[s[0]] = b
+	# One choice is no choice: with no country the row would hold a lone "World" chip.
+	sc.visible = scopes.size() > 1
+	var wscroll := ScrollContainer.new()
+	wscroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	wscroll.custom_minimum_size.y = 76
+	add_child(wscroll)
+	_world_row = HBoxContainer.new()
+	_world_row.name = "WorldChips"
+	_world_row.add_theme_constant_override("separation", 10)
+	wscroll.add_child(_world_row)
+	var chips := [[0, "All worlds"]]
+	for w in Campaign.worlds():
+		chips.append([int(w.get("number", 0)), "World %d" % int(w.get("number", 0))])
+	for c in chips:
+		var b := UiKit.button(c[1], UiKit.MUTED, UiKit.PANEL_TXT, 60)
+		b.name = "World_%d" % c[0]
+		b.add_theme_font_size_override("font_size", 24)
+		b.pressed.connect(func() -> void:
+			world = c[0]
+			load_tab("campaign", scope))
+		_world_row.add_child(b)
+		_worlds[c[0]] = b
 	_status = UiKit.label("", 28, Color(UiKit.PANEL_TXT, 0.75))
 	add_child(_status)
 	var scroll := ScrollContainer.new()
@@ -64,7 +100,9 @@ func _paint() -> void:
 		_paint_btn(_tabs[k], k == tab)
 	for k in _scopes:
 		_paint_btn(_scopes[k], k == scope)
-		_scopes[k].visible = tab != "campaign"
+	for k in _worlds:
+		_paint_btn(_worlds[k], k == world)
+	_world_row.get_parent().visible = tab == "campaign"
 
 
 static func _paint_btn(b: Button, on: bool) -> void:
@@ -87,11 +125,15 @@ func load_tab(t: String, s: String = "global") -> void:
 	var my_gen := _gen
 	var q := ""
 	if t == "campaign":
-		q = "/board-campaign?device_id=" + App.settings.device_id
+		q = "/board-campaign?scope=%s&device_id=%s" % [s, App.settings.device_id]
+		if world > 0:
+			q += "&world=%d" % world
+		if s == "country":
+			q += "&country=" + Settings.country()
 	else:
 		var date := DailyStore.today_utc()
 		if t == "yesterday":
-			date = Time.get_date_string_from_unix_time(Time.get_unix_time_from_system() - 86400)
+			date = DailyStore.add_days(date, -1)
 		if t.begins_with("date:"):
 			date = t.trim_prefix("date:")
 		q = "/board/%s?scope=%s&device_id=%s" % [date, s, App.settings.device_id]
@@ -106,25 +148,50 @@ func load_tab(t: String, s: String = "global") -> void:
 		return
 	var b: Dictionary = r["body"]
 	var rows: Array = b.get("rows", [])
-	if rows.is_empty():
-		_status.text = "No one on this board yet. Be the first!"
-	else:
-		_status.text = "%d player%s" % [rows.size(), "" if rows.size() == 1 else "s"] if rows.size() < 100 else "Top 100"
+	var size := int(b.get("board_size", App.economy.board_size()))
+	_status.text = status_text(rows.size(), size)
+	var friends: Array = b.get("friends", [])
+	var friend_ids := {}
+	for f in friends:
+		friend_ids[str(f.get("player", ""))] = true
 	var me_in := false
 	for row in rows:
 		me_in = me_in or bool(row.get("is_me", false))
-		_list.add_child(_row(row))
+		_list.add_child(_row(row, friend_ids.has(str(row.get("player", "")))))
+	# Friends below the visible top (or on another country's board) stay on screen with their rank.
+	friends_shown = 0
+	var listed := {}
+	for row in rows:
+		listed[str(row.get("player", ""))] = true
+	var rest := friends.filter(func(f: Dictionary) -> bool: return not listed.has(str(f.get("player", ""))))
+	if not rest.is_empty():
+		var head := UiKit.label("Your friends", 28, Color(UiKit.PANEL_TXT, 0.85))
+		head.name = "FriendsHeader"
+		_list.add_child(head)
+		for f in rest:
+			_list.add_child(_row(f, true))
+			friends_shown += 1
 	var me: Variant = b.get("me")
 	me_rank = int(me["rank"]) if me is Dictionary else 0
 	if me is Dictionary and not me_in:
 		_pinned.add_child(_row(me))
 
 
-func _row(row: Dictionary) -> Control:
+static func status_text(n: int, board_size: int) -> String:
+	if n == 0:
+		return "No one on this board yet. Be the first!"
+	if n >= board_size:
+		return "Top %d" % board_size
+	return "%d player%s" % [n, "" if n == 1 else "s"]
+
+
+func _row(row: Dictionary, is_friend: bool = false) -> Control:
 	var is_me := bool(row.get("is_me", false))
 	var rank := int(row.get("rank", 0))
 	var p := PanelContainer.new()
-	var st := UiKit.style(C_ME if is_me else C_CARD, 22)
+	if is_friend:
+		p.name = "Friend_" + str(row.get("player", ""))
+	var st := UiKit.style(C_ME if is_me else (C_FRIEND if is_friend else C_CARD), 22)
 	st.content_margin_top = 10
 	st.content_margin_bottom = 10
 	st.content_margin_left = 14
@@ -145,8 +212,8 @@ func _row(row: Dictionary) -> Control:
 			badge.draw_circle(c, 29, MEDALS[rank - 1])
 			badge.draw_arc(c, 22, 0, TAU, 32, Color(1, 1, 1, 0.5), 3.0)
 		var f := ThemeDB.fallback_font
-		var s := str(rank)
-		var fs := 34 if rank < 100 else 26
+		var s := str(rank) if rank > 0 else "-"
+		var fs := 34 if rank < 100 else (26 if rank < 10000 else 20)
 		var w := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		badge.draw_string(f, c + Vector2(-w / 2.0, fs * 0.36), s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UiKit.INK))
 	h.add_child(badge)
@@ -155,6 +222,8 @@ func _row(row: Dictionary) -> Control:
 		who = "Player " + str(row.get("player", "")).substr(0, 4)
 	if is_me:
 		who += " (you)"
+	elif is_friend:
+		who += " · friend"
 	var col := VBoxContainer.new()
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.add_theme_constant_override("separation", 0)
@@ -164,14 +233,19 @@ func _row(row: Dictionary) -> Control:
 	n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	col.add_child(n)
 	var cc := str(row.get("country", ""))
-	var sub := UiKit.label(cc if cc != "ZZ" else "", 24, Color(UiKit.INK, 0.6))
+	var sub_t := cc if cc != "ZZ" else ""
+	if row.has("in_scope") and not bool(row["in_scope"]):
+		sub_t = (sub_t + " · " if sub_t != "" else "") + "world rank"
+	var sub := UiKit.label(sub_t, 24, Color(UiKit.INK, 0.6))
 	col.add_child(sub)
 	var stat := VBoxContainer.new()
 	stat.add_theme_constant_override("separation", 0)
 	h.add_child(stat)
 	if row.has("solved"):
-		stat.add_child(_stat_label("%d levels" % int(row["solved"]), 32))
-		stat.add_child(_stat_label("%d parts" % int(row.get("parts", 0)), 24))
+		var stars := _stat_label(Words.count(int(row.get("stars", 0)), "star"), 32)
+		stars.add_theme_color_override("font_color", C_STAR)
+		stat.add_child(stars)
+		stat.add_child(_stat_label("%s · %s" % [Words.count(int(row["solved"]), "level"), Words.count(int(row.get("parts", 0)), "part")], 24))
 	else:
 		var parts := int(row.get("parts", 0))
 		stat.add_child(_stat_label("%d part%s" % [parts, "" if parts == 1 else "s"], 32))

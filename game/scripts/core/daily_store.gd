@@ -2,7 +2,7 @@ class_name DailyStore
 extends RefCounted
 ## DailyStore — user://daily.json: per date, when the clock started (first touch, unix seconds, so a
 ## restart cannot reset it), whether the one submission happened and its result; plus the streak.
-## Streak = consecutive UTC days with a submission, ending today or yesterday. No reward attached.
+## Streak = consecutive game days with a submission, ending today or yesterday. No reward attached.
 
 const PATH := "user://daily.json"
 
@@ -58,8 +58,15 @@ func record_submission(date: String, parts: int, ms: int, rank: int) -> void:
 	save()
 
 
+## The game's date. The day resets at the time zone and hour set in the admin console (Server & boards);
+## the server sends the shift as economy.server.day_offset_s (0 = midnight UTC, the old rule), so the
+## name stays for the callers written before the setting existed.
 static func today_utc() -> String:
-	return Time.get_date_string_from_unix_time(int(Time.get_unix_time_from_system()))
+	return Time.get_date_string_from_unix_time(int(Time.get_unix_time_from_system()) + day_offset_s())
+
+
+static func day_offset_s() -> int:
+	return int(Economy.current().server().get("day_offset_s", 0))
 
 
 static func add_days(date: String, n: int) -> String:

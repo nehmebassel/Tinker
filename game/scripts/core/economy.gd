@@ -39,3 +39,39 @@ func product(id: String) -> Dictionary:
 		if str(p.get("id", "")) == id:
 			return p
 	return {}
+
+
+## Server facts sent with the economy (GET /config → economy.server): the game's date, the board size
+## and the address the API may move to (item 35). Empty before the first fetch.
+func server() -> Dictionary:
+	var s: Variant = cfg.get("server", {})
+	return s if s is Dictionary else {}
+
+
+## Rows on a board, set in the admin console (Server & boards). 100 until the server says otherwise.
+func board_size() -> int:
+	return int(server().get("board_size", 100))
+
+
+## Friends, sharing and sign-in switches (admin console: Friends & sign-in).
+func social() -> Dictionary:
+	var s: Variant = cfg.get("social", {})
+	return s if s is Dictionary else {}
+
+
+func social_on(key: String) -> bool:
+	return bool(social().get(key, false))
+
+
+## Products of one kind (coins, no_ads, skin, world_pack, entitlement…).
+func products_of(kind: String) -> Array:
+	return products().filter(func(p: Dictionary) -> bool: return str(p.get("kind", "coins")) == kind)
+
+
+## The running app's economy, or an empty one (tests, tools).
+static func current() -> Economy:
+	var tree := Engine.get_main_loop() as SceneTree
+	var app: Node = tree.root.get_node_or_null("App") if tree and tree.root else null
+	if app and app.get("economy") is Economy:
+		return app.economy
+	return Economy.new()

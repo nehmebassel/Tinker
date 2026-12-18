@@ -105,8 +105,10 @@ export function mountSocial(app, { rateLimited, publicId, fetchFn = fetch, ensur
     if (other === d) return bad(res, 400, "that's your own code");
     const r = await makeFriends(d, other, cfg.social.max_friends);
     if (r === "full") return bad(res, 409, "friend list is full");
-    const dv = await db.collection("devices").doc(other).get();
-    res.json({ ok: true, result: r, friend: { player: publicId(other), name: dv.exists ? dv.data().name || "" : "" } });
+    // Same name rule as GET /friends: the device's name, else the name on its campaign progress.
+    const [dv, pg] = await Promise.all([db.collection("devices").doc(other).get(), db.collection("progress").doc(other).get()]);
+    const name = (dv.exists && dv.data().name) || (pg.exists && pg.data().name) || "";
+    res.json({ ok: true, result: r, friend: { player: publicId(other), name } });
   });
 
   app.post("/friends/remove", async (req, res) => {

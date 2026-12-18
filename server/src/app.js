@@ -53,6 +53,10 @@ export function createApp({ replayFn = replay, generateFn = generateDaily, fcm =
     try {
       const cfg = await getEconomy();
       const eco = publicEconomy(cfg);
+      // The same facts inside economy too: the game stores economy as a whole, so new fields reach
+      // the board, the daily date and the API address with no other change to the app.
+      eco.server = { today: gameToday(), day_offset_s: dayShiftSeconds(), board_size: app.locals.boardSize || cfg.server.board_size,
+        api_base_url: cfg.server.api_base_url, public_base_url: cfg.server.public_base_url };
       res.set("Cache-Control", "public, max-age=60");
       res.json({
         // tries_limit / tries_window_hours: read by installed apps (0.3.x); newer ones use economy.tries.

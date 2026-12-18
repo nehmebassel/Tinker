@@ -19,6 +19,12 @@ func _ready() -> void:
 	UiKit.background(self)
 	var h := UiKit.top_bar(self, "Daily · " + date, func() -> void: App.open_world_select())
 	h.add_child(CoinChip.make(112))
+	if App.economy.social_on("friends"):
+		var fr := UiKit.button("Friends", UiKit.GO, UiKit.INK, 96)
+		fr.name = "FriendsButton"
+		fr.add_theme_font_size_override("font_size", 28)
+		fr.pressed.connect(func() -> void: FriendsPanel.open(self))
+		h.add_child(fr)
 
 	var body := VBoxContainer.new()
 	body.set_anchors_preset(Control.PRESET_FULL_RECT)

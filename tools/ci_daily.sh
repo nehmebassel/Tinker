@@ -14,6 +14,15 @@ echo "== staging server"
 (cd server && PORT=8090 node src/index.js >/tmp/srv.log 2>&1) &
 SRV=$!
 until curl -s -m 2 http://127.0.0.1:8090/health >/dev/null; do sleep 1; done
+echo "== staging settings: robot players are fast and the demo players must show (admin console values)"
+# The live defaults reject a Daily solved faster than a person can (Server & boards: elapsed checks) and
+# hide the demo players from boards; the scripted clients below are robots playing next to demo players.
+curl -fsS -H "x-admin-token: ci-admin" http://127.0.0.1:8090/admin/economy | python3 -c "
+import json,sys
+d=json.load(sys.stdin); c=d['config']
+c['server'].update(elapsed_min_ms=0, elapsed_ms_per_part=0, elapsed_sim_factor=0, hide_test_users=False, board_cache_seconds=0)
+json.dump({'config': c, 'version': d['version']}, open('/tmp/ci_economy.json','w'))"
+curl -fsS -X PUT -H "content-type: application/json" -H "x-admin-token: ci-admin" --data @/tmp/ci_economy.json http://127.0.0.1:8090/admin/economy >/dev/null
 echo "== generate today with the REAL generator, keep only if it is a one-part level"
 TODAY=$(date -u +%F)
 for salt in 0 1 2 3 4 5 6 7; do
@@ -57,3 +66,10 @@ grep -q "ECON PASS" /tmp/econ.log
 curl -fsS -H "x-admin-token: ci-admin" "http://127.0.0.1:8090/admin/ledger?days=1" | python3 -c "import json,sys; d=json.load(sys.stdin); assert d['totals']['test']>=0.99, d['totals']; print('ledger ok', d['totals'])"
 curl -fsS http://127.0.0.1:8090/admin/ui | grep -q "Tinker admin"
 rm -rf "$E"
+
+echo "== friends and shop items: add a friend by code, friend on the Campaign board with stars, buy a skin for coins"
+F=$(mktemp -d)
+XDG_DATA_HOME=$F timeout 300 xvfb-run -a -s "-screen 0 1200x2100x24" godot --path game --rendering-driver opengl3 --resolution 540x960 \
+  -s res://tests/social_flow.gd -- --server=http://127.0.0.1:8090 --admin-token=ci-admin 2>&1 | tee /tmp/social.log | grep -E "ok  |FAIL|SOCIAL|SCRIPT ERROR"
+grep -q "SOCIAL PASS" /tmp/social.log
+rm -rf "$F"

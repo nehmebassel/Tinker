@@ -85,6 +85,8 @@ test("config: game day, board size and the new public sections", async () => {
   assert.equal(c.economy.social.friends, true);
   assert.equal(c.economy.social.facebook_signin, false, "sign-in is off by default");
   assert.ok(c.economy.products.some((p) => p.id === "coins_200"));
+  assert.deepEqual(c.economy.server, { today: c.today, day_offset_s: 0, board_size: 100, api_base_url: "", public_base_url: "" },
+    "the server facts ride inside economy so the game needs no new hook");
 });
 
 test("day rule: the reset timezone and hour move the game date", async () => {
@@ -184,6 +186,18 @@ test("daily board: test users hidden by default, friends pinned with their rank"
   assert.ok(f.rank > 5);
   await j("DELETE", "/admin/test-users", null, LEGACY);
   await settings((cfg) => { cfg.server.hide_test_users = true; cfg.server.board_size = 100; });
+});
+
+test("friends/add names the friend from their campaign progress when the device has no name", async () => {
+  const DZ = "dev-zeina-friend-name";
+  await j("POST", "/wallet", { device_id: DZ });
+  assert.equal((await j("POST", "/progress/level", { device_id: DZ, level: 1, solution: level1.reference_solution, name: "Zeina", country: "LB" })).status, 200);
+  const code = (await j("GET", "/friends?device_id=" + DZ)).body.code;
+  const DY = "dev-yara-adds-zeina";
+  await j("POST", "/wallet", { device_id: DY });
+  const add = (await j("POST", "/friends/add", { device_id: DY, code })).body;
+  assert.equal(add.friend.name, "Zeina", JSON.stringify(add));
+  assert.equal((await j("POST", "/friends/add", { device_id: DY, code })).body.result, "already");
 });
 
 test("campaign: a verified level gives stars, world totals, a reward once, and legacy totals don't overwrite it", async () => {

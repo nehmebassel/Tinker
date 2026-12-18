@@ -15,6 +15,7 @@ var streak: int = 0
 var bonus_today: bool = false
 var ads_left_today: int = 0
 var bought: Array = []
+var owned: Dictionary = {"skins": [], "worlds": [], "entitlements": []}  # item 38: hero skins, world packs, schools edition
 var synced: bool = false
 var _path := PATH
 
@@ -34,6 +35,9 @@ func _apply(w: Dictionary) -> void:
 	bonus_today = bool(w.get("bonus_today", bonus_today))
 	ads_left_today = int(w.get("ads_left_today", ads_left_today))
 	bought = w.get("bought", bought)
+	var o: Variant = w.get("owned", owned)
+	if o is Dictionary:
+		owned = o
 
 
 func _store(w: Dictionary) -> void:
@@ -69,11 +73,23 @@ func claim_bonus() -> Dictionary:
 
 
 ## The server replays the solution on the shipped level before paying (no free coins for unplayed levels).
-func earn_campaign(level: int, placements: Array) -> Dictionary:
+## A solved campaign level. The server replays the solution (the proof), keeps the best per level,
+## gives the stars (answer: stars, improved, totals) and pays the first-solve coins once
+## (coins_added), so the campaign boards rank verified progress. A server without /progress/level
+## (older deploy) answers 404 for the route: then only the coins are claimed, the old way.
+func earn_campaign(level: int, placements: Array, ms: int = 0) -> Dictionary:
 	var sol := []
 	for p in placements:
 		sol.append({"part": p.part, "x": p.cell.x, "y": p.cell.y, "rot": p.rot})
-	return await _call("/wallet/earn", {"reason": "campaign", "level": level, "solution": sol})
+	var body := {"level": level, "solution": sol, "ms": maxi(ms, 0), "name": App.settings.name, "country": Settings.country()}
+	var r: Dictionary = await _call("/progress/level", body)
+	if r["ok"]:
+		if int(r.get("coins_added", 0)) > 0:
+			await sync()  # the reward went to the wallet on the server; show the new balance
+		return r
+	if int(r.get("status", 0)) == 404 and str(r.get("error", "")).find("no such level") < 0:
+		return await _call("/wallet/earn", {"reason": "campaign", "level": level, "solution": sol})
+	return r
 
 
 func earn_daily(date: String) -> Dictionary:
@@ -107,6 +123,23 @@ func ad_reward(reward: String, provider: String) -> Dictionary:
 
 func claim_referral(code: String) -> Dictionary:
 	return await _call("/referral/claim", {"code": code})
+
+
+## kind: "skins", "worlds" or "entitlements" (e.g. owns("entitlements", "schools")).
+func owns(kind: String, id: String) -> bool:
+	return id in owned.get(kind, [])
+
+
+## Buys a skin / world pack / entitlement for coins (products with a coin price, admin console).
+## The op id makes a retried tap safe: the server charges it once.
+func buy_item(product_id: String, expected_cost: int) -> Dictionary:
+	var op := "b" + str(Time.get_ticks_usec()) + str(randi() % 100000)
+	var r: Dictionary = await _call("/wallet/buy-item", {"product": product_id, "expected_cost": expected_cost, "op": op})
+	if int(r.get("status", 0)) == 409 and r.has("cost"):
+		r["error"] = "The price changed to %d coins. Tap again to buy." % int(r["cost"])
+	elif int(r.get("status", 0)) == 409:
+		r["error"] = "You already own this."
+	return r
 
 
 func invite_link() -> String:

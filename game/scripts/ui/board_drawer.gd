@@ -13,6 +13,7 @@ var _tab: Button
 var _open := false
 var _tween: Tween
 var _swipe_from := Vector2.INF
+var _friends_btn: Button
 
 
 func _ready() -> void:
@@ -51,6 +52,17 @@ func _ready() -> void:
 	var title := UiKit.label("Leaderboard", 48, UiKit.PANEL_TXT)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(title)
+	# Friends (admin console switch): shown once the economy says friends are on (see open()).
+	_friends_btn = UiKit.button("Friends", UiKit.GO, UiKit.INK, 88)
+	_friends_btn.name = "FriendsButton"
+	_friends_btn.add_theme_font_size_override("font_size", 28)
+	_friends_btn.visible = _friends_on()
+	_friends_btn.pressed.connect(func() -> void:
+		var p := FriendsPanel.open(get_tree().current_scene)
+		p.tree_exited.connect(func() -> void:
+			if is_inside_tree() and _open:
+				view.load_tab(view.tab, view.scope)))
+	head.add_child(_friends_btn)
 	var x := UiKit.button("Close", UiKit.MUTED, UiKit.PANEL_TXT, 88)
 	x.add_theme_font_size_override("font_size", 28)
 	x.pressed.connect(close)
@@ -95,10 +107,15 @@ func open(t: String = "") -> void:
 	elif t != "":
 		view.load_tab(t, view.scope)
 	_open = true
+	_friends_btn.visible = _friends_on()
 	_dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	_slide()
 	if has_node("/root/App"):
 		App.audio.sfx("place")
+
+
+func _friends_on() -> bool:
+	return has_node("/root/App") and App.economy.social_on("friends")
 
 
 func close() -> void:
