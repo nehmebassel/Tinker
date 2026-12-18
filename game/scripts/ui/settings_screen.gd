@@ -90,6 +90,7 @@ func _ready() -> void:
 	motion.add_child(_flag_toggle("Screen shake", "screen_shake", "ShakeToggle"))
 	motion.add_child(_flag_toggle("Calm motion", "reduced_motion", "CalmToggle"))
 	v.add_child(motion)
+	v.add_child(_flag_toggle("Show Pip and Krook", "show_cast", "CastToggle"))
 	v.add_child(_seconds_row("After the end", "after_end_seconds", Settings.AFTER_END_MAX, "AfterEndSlider"))
 	var tut := UiKit.button("Show tutorial again", UiKit.MUTED, UiKit.PANEL_TXT, 100)
 	tut.name = "TutorialReset"

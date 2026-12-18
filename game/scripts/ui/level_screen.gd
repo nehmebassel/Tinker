@@ -74,6 +74,8 @@ var run_ended: bool = false  # a run finished (goal or not) and is waiting for S
 var world: Node2D
 var camera: Camera2D
 var stage_bg: Node2D
+var backdrop: WorldBackdrop  # themed scene per world (item 28), behind everything
+var cast: Cast  # hero Pip, rival Krook and the crowd (items 4-6), on the HUD, touch-transparent
 var overlay: Node2D  # ghost, floating part, ring
 var hud: CanvasLayer
 var tray: PanelContainer
@@ -199,7 +201,6 @@ func _build_scene() -> void:
 	add_child(world)
 	stage_bg = Node2D.new()
 	stage_bg.name = "StageBackground"
-	stage_bg.draw.connect(_draw_stage)
 	stage_bg.z_index = -10  # behind parts' own back layers (e.g. the inside of the basket, z -1)
 	world.add_child(stage_bg)
 	sim = Simulation.new()
@@ -227,6 +228,10 @@ func _build_scene() -> void:
 	hud = CanvasLayer.new()
 	hud.name = "HUD"
 	add_child(hud)
+	cast = Cast.new()
+	cast.name = "Cast"
+	cast.bottom_margin = TRAY_H + 20.0
+	hud.add_child(cast)  # first child of the HUD: every button is drawn above it
 	fx = RunFx.new()
 	world.add_child(fx)
 	fx.setup(self, hud, sim, sounds)
@@ -569,6 +574,7 @@ func _load_level_data(l: LevelData) -> void:
 	_rebuild_tray()
 	_refresh_hud()
 	stage_bg.queue_redraw()
+	_make_backdrop()
 	# A hint bought earlier for this level is shown again, free.
 	if mode == "campaign" and level_number > 0 and has_node("/root/App") and App.save.has_hint(level_number) \
 			and not level.reference_solution.is_empty() and _hint_shown < 0:
@@ -658,6 +664,8 @@ func _tray_left(part: String) -> int:
 
 func _refresh_hud() -> void:
 	var editing := not sim.running and not run_ended
+	if backdrop:
+		backdrop.set_building(editing)  # build grid only while placing parts
 	counter_lbl.text = ("%d parts" % placements.size() if mode == "edit" else "%d / %d parts" % [placements.size(), level.slots]) if level else ""
 	undo_btn.disabled = history.is_empty() or not editing
 	redo_btn.disabled = future.is_empty() or not editing
@@ -1515,16 +1523,40 @@ func _share_replay() -> void:
 func _present(ev: String) -> void:
 	_idle_s = 0.0
 	presentation_event.emit(ev)
+	if backdrop:
+		var kind: String = {"start": "start", "win": "win", "lose": "lose", "near_miss": "lose", "chain": "chain"}.get(ev, "")
+		if kind != "":
+			backdrop.flash(kind)
 	_cast_react(ev)
+
+
+## A themed scene per world (item 28). Daily, Sandbox and test levels get a theme picked by their seed.
+func _make_backdrop() -> void:
+	if backdrop:
+		backdrop.queue_free()
+	var world_n := 0
+	var seed_v := level_number
+	if mode == "campaign" and level_number > 0:
+		world_n = Campaign.world_of(level_number)
+	elif not daily.is_empty():
+		seed_v = int(daily.get("day", 0))
+	else:
+		seed_v = hash(level.title)
+	backdrop = WorldBackdrop.make(world_n, seed_v)
+	world.add_child(backdrop)
+	world.move_child(backdrop, 0)  # behind everything; z_index -10 like stage_bg
+	backdrop.set_building(not sim.running)
 
 
 ## INTEGRATION POINT (ART fork): the hero, villain and crowd visuals. A node named "Cast" anywhere
 ## under this screen gets react(ev) for every presentation event: start, near_miss, chain, win, lose,
 ## idle. Without such a node this does nothing. The Cast must never touch the simulation or parts.
 func _cast_react(ev: String) -> void:
-	var cast := find_child("Cast", true, false)
-	if cast != null and cast.has_method("react"):
-		cast.react(ev)
+	if _has_app() and not App.settings.show_cast:
+		return
+	var c := find_child("Cast", true, false)
+	if c != null and c.has_method("react"):
+		c.react(ev)
 
 
 ## The machine stopped (or ran out of time) without reaching the goal: say so (the try was spent on RUN).
