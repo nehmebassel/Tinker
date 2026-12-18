@@ -117,7 +117,8 @@ jobs:
       - name: Server tests + full day cycle
         run: bash tools/ci_daily.sh
       - name: Server tests on the SQLite store (AWS install)
-        run: cd server && DB_PATH=:memory: GOOGLE_CLOUD_PROJECT=tinker-ci ADMIN_TOKEN=ci-admin GODOT_BIN=godot npm test
+        run: |
+          cd server && DB_PATH=:memory: GOOGLE_CLOUD_PROJECT=tinker-ci ADMIN_TOKEN=ci-admin GODOT_BIN=godot npm test
       - name: AWS image builds from a plain checkout and answers /health
         run: |
           docker build -f deploy/vm/Dockerfile -t tinker-api:aws .
