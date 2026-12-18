@@ -34,19 +34,28 @@ const AFTER_END_MAX := 6.0
 var battery_saver: bool = true  # FramePacer idle rate + web canvas pixel cap (see apply_battery_saver)
 var _path := PATH
 var _saved_url := false  # true when the player saved a server URL in Settings
+var default_url := ""     # project setting tinker/server_url: the built-in address of this build
 
 
 static func load_or_new(path: String = PATH) -> Settings:
 	var s := Settings.new()
 	s._path = path
-	s.server_url = str(ProjectSettings.get_setting("tinker/server_url", ""))
+	s.default_url = str(ProjectSettings.get_setting("tinker/server_url", "")).strip_edges()
+	s.server_url = s.default_url
+	# Built-in addresses of older builds (project setting tinker/retired_server_urls). Builds before 0.4.0
+	# wrote the built-in address into settings.json on first launch, so it looked typed and pinned the app
+	# to a server that no longer runs; such a value is treated as "not typed".
+	var retired: Array = []
+	for u in ProjectSettings.get_setting("tinker/retired_server_urls", PackedStringArray()):
+		retired.append(str(u).strip_edges().trim_suffix("/"))
 	if FileAccess.file_exists(path):
 		var f := FileAccess.open(path, FileAccess.READ)
 		var j := JSON.new()
 		if f and j.parse(f.get_as_text()) == OK and j.data is Dictionary:
 			var d: Dictionary = j.data
-			if str(d.get("server_url", "")) != "":
-				s.server_url = str(d["server_url"])
+			var saved := str(d.get("server_url", "")).strip_edges()
+			if saved != "" and saved.trim_suffix("/") != s.default_url.trim_suffix("/") and not retired.has(saved.trim_suffix("/")):
+				s.server_url = saved
 				s._saved_url = true
 			s.device_id = str(d.get("device_id", ""))
 			s.name = str(d.get("name", ""))
@@ -72,6 +81,18 @@ static func load_or_new(path: String = PATH) -> Settings:
 	return s
 
 
+## What the player typed in Settings. Empty, or the built-in address, means "use Tinker's server":
+## the built-in address, or the one the admin console sends.
+func set_typed_url(text: String) -> void:
+	var t := text.strip_edges()
+	if t == "" or t.trim_suffix("/") == default_url.trim_suffix("/"):
+		server_url = default_url
+		_saved_url = false
+	else:
+		server_url = t
+		_saved_url = true
+
+
 static func _new_device_id() -> String:
 	# Not part of any simulation: randomness here is fine.
 	var bytes := Crypto.new().generate_random_bytes(18)
@@ -81,7 +102,8 @@ static func _new_device_id() -> String:
 func save() -> void:
 	var f := FileAccess.open(_path, FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify({"server_url": server_url, "device_id": device_id, "name": name, "push_enabled": push_enabled,
+		# Only an address the player typed is stored, so a new build's built-in address and the console's take over.
+		f.store_string(JSON.stringify({"server_url": server_url if _saved_url else "", "device_id": device_id, "name": name, "push_enabled": push_enabled,
 			"music_volume": music_volume, "sfx_volume": sfx_volume,
 			"haptics": haptics, "tutorial_done": tutorial_done, "battery_saver": battery_saver,
 			"screen_shake": screen_shake, "reduced_motion": reduced_motion, "after_end_seconds": after_end_seconds, "show_cast": show_cast}, "  "))

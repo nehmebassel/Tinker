@@ -381,6 +381,25 @@ func _test_server_work() -> void:
 	api.free()
 	for f in [sp, ap]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(f))
+	# Saved server address (0.4.0): only a typed address is stored; a retired built-in one is ignored.
+	var rp := "user://settings_url_test.json"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(rp))
+	var fr := FileAccess.open(rp, FileAccess.WRITE)
+	fr.store_string(JSON.stringify({"server_url": "https://tinker-api-1053857179342.europe-west1.run.app", "device_id": "abcdefghijklmnopqrstuvwx"}))
+	fr = null
+	var s1 := Settings.load_or_new(rp)
+	_check("settings: a retired built-in address saved by an old build is not treated as typed", not s1._saved_url and (s1.server_url == s1.default_url or OS.has_feature("web")))
+	_check("settings: the built-in address is tinker.otono.my", s1.default_url == "https://tinker.otono.my")
+	s1.save()
+	var s2 := Settings.load_or_new(rp)
+	_check("settings: the built-in address is not written as typed", not s2._saved_url)
+	s2.set_typed_url(" https://test.example/ ")
+	s2.save()
+	var s3 := Settings.load_or_new(rp)
+	_check("settings: a typed address is kept", s3._saved_url and s3.server_url == "https://test.example/")
+	s3.set_typed_url("")
+	_check("settings: an empty field goes back to the built-in address", not s3._saved_url and s3.server_url == s3.default_url)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(rp))
 	# Game date: no console offset = the UTC date.
 	_check("daily: the game date is the UTC date without an offset", DailyStore.today_utc() == Time.get_date_string_from_unix_time(int(Time.get_unix_time_from_system())) or DailyStore.day_offset_s() != 0)
 
