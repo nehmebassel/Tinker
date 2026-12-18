@@ -845,6 +845,10 @@ func _update_drag(_index: int, pos: Vector2) -> void:
 				drag["moved"] = true
 				var pl: Placement = placements[drag["pidx"]]
 				drag["lifted"] = pl.duplicate_placement()
+				# Keep the part exactly where the finger holds it. (It used to jump LIFT above the
+				# finger and land there, so the next touch where the finger was missed it; Bassel,
+				# 2026-12-18: "I lose the ability to control the items by touch".)
+				drag["grab"] = Grid.cell_to_world(pl.cell) - _screen_to_world(drag["start"])
 				_remove_placement_silent(drag["pidx"])
 				selected = -1
 				_spawn_floating(drag["lifted"])
@@ -993,7 +997,7 @@ func _spawn_floating(pl: Placement) -> void:
 func _move_floating(pos: Vector2) -> void:
 	if floating == null:
 		return
-	var wp := _screen_to_world(pos) + LIFT / camera.zoom.x * fit_zoom
+	var wp := _screen_to_world(pos) + _float_offset()
 	floating.position = wp
 	floating.rotation = Grid.steps_to_radians(drag["rot"])
 	var cell := Grid.world_to_cell(wp)
@@ -1009,8 +1013,17 @@ func _move_floating(pos: Vector2) -> void:
 	overlay.queue_redraw()
 
 
+## Where the floating part sits relative to the finger, in world units. A part pulled from the tray
+## floats LIFT above the finger so the finger doesn't hide it; a part picked up from the stage keeps
+## the spot the finger grabbed, so it lands under the finger and the next touch finds it.
+func _float_offset() -> Vector2:
+	if drag.has("grab"):
+		return drag["grab"]
+	return LIFT / camera.zoom.x * fit_zoom
+
+
 func _drop_floating(pos: Vector2, part: String, lifted: Placement) -> void:
-	var wp := _screen_to_world(pos) + LIFT / camera.zoom.x * fit_zoom
+	var wp := _screen_to_world(pos) + _float_offset()
 	var cell := Grid.world_to_cell(wp)
 	if part == "rope":
 		cell = _snap_rope(wp, cell)
@@ -2086,6 +2099,7 @@ func run_smoke_steps() -> Dictionary:
 	_assert(selected == 0, "dropped part is selected")
 	if placements.is_empty():
 		return {}
+	await _smoke_regrab(target.cell)
 	var rot_before: int = placements[0].rot  # a rope is auto-aimed on drop: the drag may be a no-op
 	var handle_from: Vector2 = _world_to_screen(ring_pos + Vector2(RING_R, 0).rotated(Grid.steps_to_radians(placements[0].rot)))
 	var handle_to: Vector2 = _world_to_screen(ring_pos + Vector2(RING_R, 0).rotated(Grid.steps_to_radians(target.rot)))
@@ -2115,6 +2129,25 @@ func run_smoke_steps() -> Dictionary:
 	_assert(outcome["result"] == "goal", "level solved through the UI (result=%s)" % outcome["result"])
 	_assert(result_panel.visible, "result panel shown")
 	return outcome
+
+
+## Regression (Bassel, 2026-12-18 call): after a part is dropped it must answer touch again at
+## once, every time, with no zoom in between. Drag it away and back three times, finger on the part.
+func _smoke_regrab(home: Vector2i) -> void:
+	# The finger goes down on the part, moves, lets go; then it goes down again where it let go,
+	# which is where a player's finger already is. The part must still be under it.
+	if placements[0].part == "rope":
+		return  # a rope's end snaps back to the nearest ring, so a short move is a no-op by design
+	var finger := _world_to_screen(Grid.cell_to_world(placements[0].cell))
+	for i in 6:
+		var before: Vector2i = placements[0].cell
+		var to := finger + Vector2(90.0 if i % 2 == 0 else -90.0, 0.0)
+		await _synthetic_drag(0, finger, to, 8)
+		_assert(placements.size() == 1 and placements[0].cell != before, "re-grab %d: the dropped part follows the finger again with no zoom (%s -> %s)" % [i + 1, before, placements[0].cell if placements.size() else "none"])
+		finger = to
+	# Put it back on the reference cell for the rest of the run.
+	await _synthetic_drag(0, _world_to_screen(Grid.cell_to_world(placements[0].cell)), _world_to_screen(Grid.cell_to_world(home)), 8)
+	_assert(placements[0].cell == home, "re-grab: part back on %s (got %s)" % [home, placements[0].cell])
 
 
 ## Regression (Bassel's video 2026-11-05): at fit zoom, deselect the placed part, then tap 30 px off

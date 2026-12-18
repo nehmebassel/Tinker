@@ -209,6 +209,15 @@ Play Console showed for 1441916 (0.2.0): DEX code optimisation **Low**, obfuscat
 - [ ] Deploy the PR #10 server fix to Cloud Run (`bash server/deploy.sh`)
 - [ ] Later: Play suggests AGP 9; the Godot 4.5.1 template pins AGP 8.6.1, so this waits for a Godot template update
 
+### Touch fix + more feel and real-world levels (2026-12-18, Bassel's voice call) — branch `touch-fix-and-juice`
+Bassel: "I lose the ability to control the items by touch. Once I leave them, unless I zoom in or out again on the canvas, then I can touch an item but that would be only once." Also: levels and animation feel flat; more sounds; a more dramatic, chaotic chain reaction; physics keeps going a few seconds after a win or loss; crowd cheers/boos; an original anime-style villain and hero; levels tied to real laws (free fall, Newton 1-3, speed/velocity/displacement, Boyle, Archimedes, Pythagoras); a projectile cannon.
+- [x] Root cause found: a part picked up **from the stage** floated `LIFT` (1.25 tiles) above the finger and landed there, so the next touch where the finger was missed it. Zooming in made the part big enough to hit once, then it jumped again
+- [x] Fix: a stage part keeps the spot the finger grabbed (`drag["grab"]`, `_float_offset()`); a tray part still floats above the finger so the finger doesn't hide it
+- [x] Smoke regression `_smoke_regrab`: drags the dropped part 6 times from where the finger let go, no zoom (failed before the fix, passes on all 4 smoke levels)
+- [ ] Bassel picks from the proposed list (feel, characters, real-world levels, cannon); build those in this PR
+- [ ] CI green, screenshots, merge
+- [ ] Ask Bassel before any new Play upload
+
 ### M7 Store (not started)
 
 ## Decisions
@@ -230,6 +239,8 @@ Play Console showed for 1441916 (0.2.0): DEX code optimisation **Low**, obfuscat
 5. GCP: service-account key received for gen-lang-client-0293187856.
 
 ## Session log
+
+- **2026-12-18 (session 1o)** Touch bug from Bassel's call reproduced in the smoke test and fixed at the root (stage parts no longer jump above the finger on pick-up). Proposed list of feel, character and real-world level changes sent to Bassel to pick from.
 
 - **2026-12-17 (session 1n)** On Bassel's "Add the upload job": `.github/workflows/play-upload.yml` (workflow_dispatch) builds the signed R8 bundle and uploads it to internal testing; `play_upload.py` gained service-account JSON key auth (signed locally with openssl, stdlib only) and a `PLAY_ALLOWED_TRACKS` guard; CI checks the guard refuses production. Not run yet: the secret names Bassel used can't be read from here, and the upload keystore + Firebase config are not repo secrets yet.
 - **2026-12-17 (session 1m)** Built 0.3.0 (1504348) in Cloud Shell from Bassel's Chrome with the upload key from Secret Manager, uploaded to internal with the R8 mapping, checked Play (DEX High, obfuscation 88%), prepared the production release for all countries; Bassel sent it for review. Open: pre-launch report, Cloud Run deploy of the PR #10 server fix, AGP 9 later. Bassel has since added a Play service account (admin) as a repo secret, which a later CI upload job can use.
