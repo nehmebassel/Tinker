@@ -17,7 +17,26 @@ const godotEnv = {
   XDG_CACHE_HOME: join(GODOT_HOME, "cache"),
 };
 
-function run(args, timeoutMs) {
+// At most REPLAY_CONCURRENCY Godot processes at once (item 35: on one VM a burst of score submissions
+// must queue instead of starting dozens of engines). Cloud Run sets its own per-instance concurrency.
+let running = 0;
+const waiting = [];
+async function slot() {
+  if (running >= config.replayConcurrency) await new Promise((r) => waiting.push(r));
+  running++;
+}
+function release() {
+  running--;
+  waiting.shift()?.();
+}
+export function godotLoad() { return { running, waiting: waiting.length, max: config.replayConcurrency }; }
+
+async function run(args, timeoutMs) {
+  await slot();
+  try { return await runNow(args, timeoutMs); } finally { release(); }
+}
+
+function runNow(args, timeoutMs) {
   return new Promise((resolve) => {
     const p = spawn(config.godotBin, ["--headless", "--fixed-fps", "60", "--path", config.gameDir, ...args], {
       stdio: ["ignore", "pipe", "pipe"],

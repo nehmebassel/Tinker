@@ -18,3 +18,27 @@ test("the API tests refuse to run without the emulator", async () => {
   assert.notEqual(r.status, 0);
   assert.match(r.stdout + r.stderr, /Refusing to run: FIRESTORE_EMULATOR_HOST is not set/);
 });
+
+test("Godot runs beyond REPLAY_CONCURRENCY wait their turn (item 35, one VM)", async () => {
+  const { mkdtemp, writeFile, chmod } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const dir = await mkdtemp(tmpdir() + "/fake-godot-");
+  const bin = dir + "/godot";
+  await writeFile(bin, "#!/bin/sh\nsleep 0.4\necho '{\"ok\":true,\"result\":\"goal\"}'\n");
+  await chmod(bin, 0o755);
+  const { config } = await import("../src/config.js");
+  const { replay, godotLoad } = await import("../src/godot.js?queue");
+  const was = [config.godotBin, config.replayConcurrency];
+  config.godotBin = bin;
+  config.replayConcurrency = 1;
+  try {
+    const all = Promise.all([replay({ id: "a" }, []), replay({ id: "b" }, []), replay({ id: "c" }, [])]);
+    await new Promise((r) => setTimeout(r, 150));
+    assert.deepEqual(godotLoad(), { running: 1, waiting: 2, max: 1 });
+    const out = await all;
+    assert.ok(out.every((r) => r.ok), "every queued run still finishes");
+    assert.deepEqual(godotLoad(), { running: 0, waiting: 0, max: 1 });
+  } finally {
+    [config.godotBin, config.replayConcurrency] = was;
+  }
+});
