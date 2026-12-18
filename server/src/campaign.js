@@ -27,6 +27,7 @@ import { isDeviceId, isCountry, validSolution, solutionFits } from "./validate.j
 import { getEconomy } from "./economy.js";
 import { cached, bust, ranked, visibleTop } from "./boards.js";
 import { friendIds } from "./social.js";
+import { resolveLevel, campaignIndex, ID_RE } from "./levelids.js";
 
 const P = () => db.collection("progress");
 const PL = () => db.collection("progress_levels");
@@ -65,38 +66,42 @@ export function starsFor(lv, parts, slack) {
   return parts <= three ? 3 : parts <= two ? 2 : 1;
 }
 
+// Totals for one device from its progress_levels rows (also used by scripts/migrate-level-ids.js).
+export async function recomputeProgress(d, name, country) {
+  const s = await PL().where("device_id", "==", d).get();
+  let solved = 0, parts = 0, stars = 0;
+  const worlds = {};
+  for (const doc of s.docs) {
+    const x = doc.data();
+    solved++; parts += x.parts; stars += x.stars;
+    const w = worlds[x.world] || (worlds[x.world] = { solved: 0, parts: 0, stars: 0 });
+    w.solved++; w.parts += x.parts; w.stars += x.stars;
+  }
+  const dev = (await db.collection("devices").doc(d).get()).data() || {};
+  const nm = name || dev.name || "", ctry = isCountry(country) ? country : dev.country || "ZZ";
+  const now = new Date().toISOString();
+  const batch = db.batch();
+  batch.set(P().doc(d), { device_id: d, name: nm, country: ctry, solved, parts, stars, verified: true, score: campaignScore(stars, solved, parts),
+    worlds: Object.fromEntries(Object.entries(worlds).map(([k, v]) => [k, v.stars])), updated_at: now }, { merge: true });
+  for (const [w, v] of Object.entries(worlds)) {
+    batch.set(PW().doc(`${d}_${w}`), { device_id: d, world: Number(w), name: nm, country: ctry, ...v, score: campaignScore(v.stars, v.solved, v.parts), updated_at: now });
+  }
+  await batch.commit();
+  bust("camp:");
+  return { solved, parts, stars, worlds };
+}
+
+
 export function mountCampaign(app, { rateLimited, durableLimited, publicId, replayFn }) {
   const bad = (res, s, e) => res.status(s).json({ error: e });
-
-  async function recompute(d, name, country) {
-    const s = await PL().where("device_id", "==", d).get();
-    let solved = 0, parts = 0, stars = 0;
-    const worlds = {};
-    for (const doc of s.docs) {
-      const x = doc.data();
-      solved++; parts += x.parts; stars += x.stars;
-      const w = worlds[x.world] || (worlds[x.world] = { solved: 0, parts: 0, stars: 0 });
-      w.solved++; w.parts += x.parts; w.stars += x.stars;
-    }
-    const dev = (await db.collection("devices").doc(d).get()).data() || {};
-    const nm = name || dev.name || "", ctry = isCountry(country) ? country : dev.country || "ZZ";
-    const now = new Date().toISOString();
-    const batch = db.batch();
-    batch.set(P().doc(d), { device_id: d, name: nm, country: ctry, solved, parts, stars, verified: true, score: campaignScore(stars, solved, parts),
-      worlds: Object.fromEntries(Object.entries(worlds).map(([k, v]) => [k, v.stars])), updated_at: now }, { merge: true });
-    for (const [w, v] of Object.entries(worlds)) {
-      batch.set(PW().doc(`${d}_${w}`), { device_id: d, world: Number(w), name: nm, country: ctry, ...v, score: campaignScore(v.stars, v.solved, v.parts), updated_at: now });
-    }
-    await batch.commit();
-    bust("camp:");
-    return { solved, parts, stars, worlds };
-  }
-
   app.post("/progress/level", async (req, res) => {
-    const { device_id: d, level: n, solution, ms, name, country } = req.body || {};
+    const { device_id: d, level, level_id, solution, ms, name, country } = req.body || {};
     if (!isDeviceId(d)) return bad(res, 400, "bad device_id");
     if (rateLimited("plevel:" + d)) return bad(res, 429, "slow down");
-    if (!Number.isInteger(n) || n < 1 || n > 1000) return bad(res, 400, "bad level");
+    // 0.4.0+ sends level_id; 0.3.x sends its old level number, mapped to the new one (or 410).
+    const lid = await resolveLevel(level, level_id);
+    if (lid.error) return bad(res, lid.status, lid.error);
+    const n = lid.n;
     const lv = await campaignLevel(n);
     if (!lv) return bad(res, 404, "no such level");
     if (!Array.isArray(solution) || validSolution(solution, lv.slots) || !solutionFits(lv, solution)) return bad(res, 400, "a valid solution is required");
@@ -104,7 +109,7 @@ export function mountCampaign(app, { rateLimited, durableLimited, publicId, repl
     const ref = PL().doc(`${d}_${n}`);
     const prev = (await ref.get()).data();
     // Nothing to gain (already 3 stars with no more parts): answer without a replay.
-    if (prev && prev.stars === 3 && prev.parts <= solution.length) return res.json({ ok: true, improved: false, stars: prev.stars, parts: prev.parts, coins_added: 0 });
+    if (prev && prev.stars === 3 && prev.parts <= solution.length) return res.json({ ok: true, level: n, level_id: lid.id, improved: false, stars: prev.stars, parts: prev.parts, coins_added: 0 });
     if (await durableLimited("plevel:" + d)) return bad(res, 429, "slow down");
     const r = await replayFn(lv, solution);
     if (!r.ok) return bad(res, 400, "replay failed: " + r.error);
@@ -112,20 +117,25 @@ export function mountCampaign(app, { rateLimited, durableLimited, publicId, repl
     const stars = starsFor(lv, r.parts, cfg.campaign.two_star_slack);
     const better = !prev || stars > prev.stars || (stars === prev.stars && r.parts < prev.parts);
     if (better) {
-      await ref.set({ device_id: d, player: publicId(d), level: n, world: await worldFor(n, lv), parts: r.parts, stars, hash: r.hash,
+      await ref.set({ device_id: d, player: publicId(d), level: n, level_id: lid.id, world: lid.world || await worldFor(n, lv), parts: r.parts, stars, hash: r.hash,
         ms: Number.isInteger(ms) && ms >= 0 ? ms : 0, solution, verified_at: new Date().toISOString() });
     }
-    const totals = better ? await recompute(d, typeof name === "string" ? name.slice(0, 24) : "", country) : null;
-    const reward = await app.locals.rewardLevel?.(d, n).catch((e) => { console.error("level reward", e); return null; });
-    res.json({ ok: true, improved: better, stars: better ? stars : prev.stars, parts: better ? r.parts : prev.parts, totals, coins_added: reward?.coins_added || 0 });
+    const totals = better ? await recomputeProgress(d, typeof name === "string" ? name.slice(0, 24) : "", country) : null;
+    const reward = await app.locals.rewardLevel?.(d, lid.id).catch((e) => { console.error("level reward", e); return null; });
+    res.json({ ok: true, level: n, level_id: lid.id, improved: better, stars: better ? stars : prev.stars, parts: better ? r.parts : prev.parts, totals, coins_added: reward?.coins_added || 0 });
   });
 
   // A player's best verified solution of one campaign level, by public id. Only what a watcher needs:
   // no device id, no hash, no timestamps beyond the solve time.
   const PLAYER_RE = /^[A-Za-z0-9_-]{10}$/;
+  // :level is the level number or its stable id ("c031").
+  async function levelParam(v) {
+    if (ID_RE.test(v)) return (await campaignIndex()).byId.get(v)?.number ?? NaN;
+    return Number(v);
+  }
   app.get("/replay/:player/:level", async (req, res) => {
     const { player } = req.params;
-    const n = Number(req.params.level);
+    const n = await levelParam(req.params.level);
     if (!PLAYER_RE.test(player)) return bad(res, 400, "bad player");
     if (!Number.isInteger(n) || n < 1 || n > 1000) return bad(res, 400, "bad level");
     if (rateLimited("replay:" + (req.ip || "?"))) return bad(res, 429, "slow down");
@@ -134,15 +144,15 @@ export function mountCampaign(app, { rateLimited, durableLimited, publicId, repl
     const x = s.docs[0].data();
     const who = (await P().doc(x.device_id).get()).data() || {};
     res.set("Cache-Control", "public, max-age=300");
-    res.json({ ok: true, player, level: n, world: x.world, parts: x.parts, stars: x.stars, ms: x.ms || 0,
+    res.json({ ok: true, player, level: n, level_id: x.level_id || (await campaignIndex()).byNumber.get(n)?.id || "", world: x.world, parts: x.parts, stars: x.stars, ms: x.ms || 0,
       solution: (x.solution || []).map(({ part, x: cx, y, rot }) => ({ part, x: cx, y, rot })),
       name: who.name || "", country: who.country || "ZZ" });
   });
 
   // Share link for a replay: opens the browser build, which loads and runs it (/play/ reads ?replay=).
-  app.get("/r/:player/:level", (req, res) => {
+  app.get("/r/:player/:level", async (req, res) => {
     const { player } = req.params;
-    const n = Number(req.params.level);
+    const n = await levelParam(req.params.level);
     if (!PLAYER_RE.test(player) || !Number.isInteger(n) || n < 1 || n > 1000) return res.status(404).end();
     res.redirect(302, "/play/?replay=" + encodeURIComponent(player + "." + n));
   });

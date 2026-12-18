@@ -658,6 +658,8 @@ func _load_level_data(l: LevelData) -> void:
 	_refresh_hud()
 	stage_bg.queue_redraw()
 	_make_backdrop()
+	if _is_boss_level():
+		_cast_react.call_deferred("boss_open")  # Krook taunts when his machine opens
 	# A hint bought earlier for this level is shown again, free.
 	if mode == "campaign" and level_number > 0 and has_node("/root/App") and App.save.has_hint(level_number) \
 			and not level.reference_solution.is_empty() and _hint_shown < 0:
@@ -1573,7 +1575,7 @@ func _on_run_finished(outcome: Dictionary) -> void:
 	fx.run_ended(last_result)
 	_present("win" if last_result == "goal" else "lose")
 	if outcome["result"] == "goal":
-		_confetti()
+		_confetti(_is_boss_level())
 	if mode == "edit":
 		_toast("Test run: goal reached!" if outcome["result"] == "goal" else "Test run: the machine stopped. Press STOP to edit.")
 		_tumble(false)
@@ -1726,7 +1728,24 @@ func _present(ev: String) -> void:
 		var kind: String = {"start": "start", "win": "win", "lose": "lose", "near_miss": "lose", "chain": "chain"}.get(ev, "")
 		if kind != "":
 			backdrop.flash(kind)
-	_cast_react(ev)
+	_cast_react("boss_win" if ev == "win" and _is_boss_level() else ev)
+
+
+## The last level of each world is a boss level against Krook (campaign index "boss": true).
+func _is_boss_level() -> bool:
+	return mode == "campaign" and level_number > 0 and daily.is_empty() and Campaign.is_boss(level_number)
+
+
+## A sandbox level's chosen look (0 = picked by its title, 1..6 = a campaign world's backdrop).
+func _sandbox_theme() -> int:
+	if not _has_app():
+		return 0
+	match mode:
+		"edit", "verify":
+			return clampi(int(_draft().get("theme", 0)), 0, SandboxStore.THEMES)
+		"shared":
+			return clampi(int(App.sandbox.get("level", {}).get("theme", 0)), 0, SandboxStore.THEMES)
+	return 0
 
 
 ## A themed scene per world (item 28). Daily, Sandbox and test levels get a theme picked by their seed.
@@ -1750,6 +1769,8 @@ func _make_backdrop() -> void:
 		world_n = _world_of_file(level_path.get_file())  # opened by path (--level, docs shots, CI)
 	elif not daily.is_empty():
 		seed_v = int(daily.get("day", 0))
+	elif _sandbox_theme() > 0:
+		world_n = _sandbox_theme()
 	else:
 		seed_v = hash(level.title)
 	backdrop = WorldBackdrop.make(world_n, seed_v)
@@ -2352,15 +2373,16 @@ func _draw_run_icon(n: Control) -> void:
 var confetti_left := 0.0  # seconds of full-rate animation left for the confetti
 
 
-func _confetti() -> void:
-	confetti_left = 3.0
+func _confetti(big: bool = false) -> void:
+	confetti_left = 4.5 if big else 3.0
 	var vs := get_viewport_rect().size
 	var colors := [C_ACCENT, C_GO, Color("6ec6ff"), Color("ffd43b"), Color("b35fd1"), Color("e8833a")]
-	for i in 2:
+	var bursts := 4 if big else 2  # a beaten boss gets twice the bursts, more pieces, longer
+	for i in bursts:
 		var p := CPUParticles2D.new()
 		p.name = "Confetti%d" % i
-		p.position = Vector2(vs.x * (0.3 + 0.4 * i), TOP_BAR_H - 20)
-		p.amount = 70
+		p.position = Vector2(vs.x * (0.15 + 0.7 * float(i) / float(maxi(1, bursts - 1))) if big else vs.x * (0.3 + 0.4 * i), TOP_BAR_H - 20)
+		p.amount = 110 if big else 70
 		p.one_shot = true
 		p.explosiveness = 0.9
 		p.lifetime = 2.6

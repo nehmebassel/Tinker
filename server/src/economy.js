@@ -22,6 +22,7 @@ import { isDeviceId, isCountry, isDate, validSolution, solutionFits } from "./va
 import { replay } from "./godot.js";
 import { adminGate, ownerOnly, enabledOwners, auditWrites } from "./admins.js";
 import { campaignScore } from "./campaign.js";
+import { resolveLevel, rewardKey, alreadyRewarded } from "./levelids.js";
 import { bust } from "./boards.js";
 import { readFile } from "node:fs/promises";
 import { AD_NETWORKS, NETWORK_IDS, networkDefaults, placementDefaults, audienceDefaults, validateAds, publicAds, adSecrets, secretKey, secretEnv, ALL_SECRET_KEYS } from "./adnetworks.js";
@@ -613,13 +614,17 @@ export function mountEconomy(app, { rateLimited, playVerify = verifyGooglePlay, 
       if (!cfg.features.coins) return bad(res, 403, "coins are off");
       const { reason, level, date } = req.body;
       let key, amount;
-      if (reason === "campaign" && Number.isInteger(level) && level >= 1 && level <= 1000) {
-        key = "c" + level; amount = cfg.economy.level_reward;
+      let lid = null;
+      if (reason === "campaign") {
+        // Rewards are keyed by the level's stable id (c031), never its number (which changed in 0.4.0).
+        lid = await resolveLevel(level, req.body.level_id);
+        if (lid.error) return bad(res, lid.status, lid.error);
+        key = rewardKey(lid.id); amount = cfg.economy.level_reward;
         // Proof of the solve: the server replays the player's solution on the shipped level (Codex PR #9),
         // exactly like a Daily score. Already-rewarded levels answer 409 before paying for a replay.
         const cur = (await W().doc(d).get()).data();
-        if ((cur?.rewarded || []).includes(key)) return bad(res, 409, "already rewarded");
-        const lv = await campaignLevel(level);
+        if (alreadyRewarded(cur?.rewarded, lid.id)) return bad(res, 409, "already rewarded");
+        const lv = await campaignLevel(lid.n);
         if (!lv) return bad(res, 404, "no such level");
         const sol = req.body.solution;
         if (!Array.isArray(sol) || validSolution(sol, lv.slots) || !solutionFits(lv, sol)) return bad(res, 400, "a valid solution is required");
@@ -633,7 +638,7 @@ export function mountEconomy(app, { rateLimited, playVerify = verifyGooglePlay, 
       let inviter = "";
       const w = await mutate(d, cfg, async (w) => {
         const done = w.rewarded || [];
-        if (done.includes(key)) throw { status: 409, error: "already rewarded" };
+        if (lid ? alreadyRewarded(done, lid.id) : done.includes(key)) throw { status: 409, error: "already rewarded" };
         inviter = referralDue(w, cfg);
         return { coins: amount, set: { rewarded: [...done, key].slice(-2000) },
           ledger: [{ kind: "coins", type: "earn_" + reason, ref: key, coins: amount }] };
@@ -895,14 +900,14 @@ export function mountEconomy(app, { rateLimited, playVerify = verifyGooglePlay, 
   };
   // First solve of a campaign level, granted by POST /progress/level after its own replay (so the
   // proof is not replayed twice). Idempotent per level, same key as /wallet/earn.
-  app.locals.rewardLevel = async (deviceId, level) => {
+  app.locals.rewardLevel = async (deviceId, levelId) => {
     const cfg = await getEconomy();
     if (!cfg.features.coins) return { coins_added: 0 };
-    const key = "c" + level;
+    const key = rewardKey(levelId);
     try {
       let inviter = "";
       await mutate(deviceId, cfg, async (w) => {
-        if ((w.rewarded || []).includes(key)) throw { status: 409 };
+        if (alreadyRewarded(w.rewarded, levelId)) throw { status: 409 };
         inviter = referralDue(w, cfg);
         return { coins: cfg.economy.level_reward, set: { rewarded: [...(w.rewarded || []), key].slice(-2000) },
           ledger: [{ kind: "coins", type: "earn_campaign", ref: key, coins: cfg.economy.level_reward }] };

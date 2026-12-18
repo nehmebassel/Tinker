@@ -83,14 +83,15 @@ func earn_campaign(level: int, placements: Array, ms: int = 0) -> Dictionary:
 	var sol := []
 	for p in placements:
 		sol.append({"part": p.part, "x": p.cell.x, "y": p.cell.y, "rot": p.rot})
-	var body := {"level": level, "solution": sol, "ms": maxi(ms, 0), "name": App.settings.name, "country": Settings.country()}
+	# level_id (stable, "c031") since 0.4.0: the server maps it to the level; old numbers are 0.3.x.
+	var body := {"level": level, "level_id": Campaign.id_of(level), "solution": sol, "ms": maxi(ms, 0), "name": App.settings.name, "country": Settings.country()}
 	var r: Dictionary = await _call("/progress/level", body)
 	if r["ok"]:
 		if int(r.get("coins_added", 0)) > 0:
 			await sync()  # the reward went to the wallet on the server; show the new balance
 		return r
 	if int(r.get("status", 0)) == 404 and str(r.get("error", "")).find("no such level") < 0:
-		return await _call("/wallet/earn", {"reason": "campaign", "level": level, "solution": sol})
+		return await _call("/wallet/earn", {"reason": "campaign", "level": level, "level_id": Campaign.id_of(level), "solution": sol})
 	return r
 
 

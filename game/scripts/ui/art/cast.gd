@@ -43,6 +43,9 @@ const LINES := {
 		"chain": ["Wh-what?"],
 		"win": ["Impossible!", "Grr... lucky.", "My plans!"],
 		"lose": ["Ha ha ha!", "Told you so!", "Back to the drawing board!"],
+		# boss levels (the last of each world): Krook built this machine himself
+		"boss_open": ["This is MY machine. Nobody beats it!", "Welcome to my workshop. You won't leave a winner.", "I built this one myself. Good luck, inventor."],
+		"boss_win": ["NO! My best machine!", "This isn't over, inventor!", "How?! I'll be back!"],
 	},
 }
 
@@ -84,6 +87,13 @@ func react(event: String) -> void:
 			_enter("cheer", "shock", "cheer", 3.6)
 			_say(_hero, "hero", "win")
 			_say(_rival, "rival", "win", 0.7)
+		"boss_open":  # a boss level opens: Krook alone, taunting, a little longer
+			_enter("", "taunt", "gasp", 3.4)
+			_say(_rival, "rival", "boss_open")
+		"boss_win":  # a boss level is beaten: the biggest cheer, Krook storms off
+			_enter("cheer", "shock", "cheer", 4.6)
+			_say(_hero, "hero", "win")
+			_say(_rival, "rival", "boss_win", 0.6)
 		"lose":
 			_enter("despair", "laugh", "boo", 3.4)
 			_say(_rival, "rival", "lose")
