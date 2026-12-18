@@ -320,6 +320,18 @@ const SOUND_CASES := {
 	"t_candle_lights_candle": ["candle"],
 	"t_rope_pulley_buckets": ["pulley"],
 	"t_mouse_cheese": ["mouse"],
+	# Physics parts (docs/PHYSICS_HOOKS.md section 6)
+	"t_cannon_basket": ["cannon"],
+	"t_circuit_bulb": ["zap"],
+	"t_tone_shatter": ["glass_ring", "glass_shatter"],
+	"t_fizz_cork": ["fizz", "cork_pop"],
+	"t_pendulum_knock": ["pendulum_tick"],
+	"t_laser_sensor": ["zap"],
+	"t_lens_rope": ["sizzle"],
+	"t_gears_ratio": ["gear_click"],
+	"t_gate_free_fall": ["chain_hit"],
+	"t_syringe_boyle": ["pressure_hiss"],
+	"t_electromagnet_pull": ["zap"],
 }
 
 

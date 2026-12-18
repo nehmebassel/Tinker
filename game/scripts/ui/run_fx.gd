@@ -294,7 +294,10 @@ func _burst(pos: Vector2, strength: float, metal: bool, color: Color = Color(0, 
 static func _event_color(kind: String) -> Color:
 	match kind:
 		"pop": return Color("ff5d73")
-		"lit", "sizzle", "cannon": return Color("ff9f1c")
+		"lit", "sizzle", "cannon", "fired", "burnt": return Color("ff9f1c")
+		"powered", "sensor", "gate": return Color("6ec6ff")
+		"tone", "shattered": return Color("e6f7ff")
+		"fizz": return Color("c4f1be")
 		"catch", "caught": return Color("7bd389")
 		"switch", "zap": return Color("6ec6ff")
 		"launch", "bounce": return Color("b35fd1")
