@@ -75,6 +75,8 @@ var world: Node2D
 var camera: Camera2D
 var stage_bg: Node2D
 var backdrop: WorldBackdrop  # themed scene per world (item 28), behind everything
+var rope_drawer: RopeDrawer  # item 25: draw a rope from ring to ring over pulleys
+var _drawing_rope := false  # the rope tray item's "Draw" toggle is on
 var cast: Cast  # hero Pip, rival Krook and the crowd (items 4-6), on the HUD, touch-transparent
 var overlay: Node2D  # ghost, floating part, ring
 var hud: CanvasLayer
@@ -207,6 +209,9 @@ func _build_scene() -> void:
 	sim.name = "Simulation"
 	sim.finished.connect(_on_run_finished)
 	world.add_child(sim)
+	rope_drawer = RopeDrawer.new()
+	rope_drawer.name = "RopeDrawer"
+	world.add_child(rope_drawer)  # world space, like the parts
 	sounds = SoundWatcher.new()
 	sounds.name = "SoundWatcher"
 	sounds.watch(sim)
@@ -634,6 +639,26 @@ func _make_tray_item(part: String) -> Control:
 	badge_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	badge_holder.add_child(info)
 	item.add_child(badge_holder)
+	if part == "rope":
+		# Item 25: "Draw" turns the next drag into a drawn rope path (ring -> pulleys -> ring).
+		var dh := Control.new()
+		dh.name = "DrawHolder"
+		dh.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var draw := Button.new()
+		draw.name = "DrawRope"
+		draw.text = "Draw"
+		draw.toggle_mode = true
+		draw.position = Vector2(8, 8)
+		draw.size = Vector2(104, 56)
+		draw.add_theme_font_size_override("font_size", 26)
+		for k in ["normal", "hover", "focus"]:
+			draw.add_theme_stylebox_override(k, _round_style(Color("ffd43b")))
+		draw.add_theme_stylebox_override("pressed", _round_style(Color("51cf66")))
+		draw.add_theme_color_override("font_color", C_INK)
+		draw.add_theme_color_override("font_pressed_color", C_INK)
+		draw.toggled.connect(func(on: bool) -> void: _set_drawing_rope(on))
+		dh.add_child(draw)
+		item.add_child(dh)
 	var count := _label("", 30, C_PANEL_TXT)
 	count.name = "Count"
 	count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -755,6 +780,8 @@ func _input(event: InputEvent) -> void:
 	if (info_card != null and is_instance_valid(info_card)) or hud.has_node("SandboxSetup") \
 			or (has_node("/root/App") and App.modal_open > 0):
 		return  # modal overlays (part card, sandbox setup, shop, ads) get the touches
+	if _drawing_rope and _rope_draw_input(event):
+		return
 	if event is InputEventScreenTouch:
 		_idle_s = 0.0
 		if event.pressed and _panel_due >= 0.0:
@@ -792,6 +819,82 @@ func _input(event: InputEvent) -> void:
 		elif drag.get("index", -1) == event.index:
 			_update_drag(event.index, event.position)
 		get_viewport().set_input_as_handled()
+
+
+## Rope drawing (item 25): with the rope's "Draw" toggle on, one finger drags a path from a ring,
+## over pulleys and under pulley blocks, to another ring. The drawer turns it into ordinary rope
+## placements (one per segment), so solutions, replays and hashes see nothing new. Two fingers still
+## pinch and pan; HUD buttons still work. True when the event was used.
+func _rope_draw_input(event: InputEvent) -> bool:
+	if sim.running or run_ended:
+		_set_drawing_rope(false)
+		return false
+	if event is InputEventScreenTouch:
+		if event.pressed and (_on_hud_button(event.position) or _tray_part_at(event.position) != ""):
+			return false
+		if event.pressed and touches.size() == 0:
+			rope_drawer.parts = sim.parts
+			rope_drawer.max_cells = int(PartRegistry.get_def("rope").get("max_length_cells", 30))
+			if rope_drawer.begin(_screen_to_world(event.position)):
+				touches[event.index] = event.position
+				_note_first_touch()
+			else:
+				_toast("Start the rope on a ring (a snap point)")
+			get_viewport().set_input_as_handled()
+			return true
+		if not event.pressed and rope_drawer.active and touches.has(event.index) and touches.size() == 1:
+			touches.erase(event.index)
+			_finish_rope_drawing(rope_drawer.finish(_screen_to_world(event.position)))
+			get_viewport().set_input_as_handled()
+			return true
+		if rope_drawer.active and event.pressed:
+			rope_drawer.cancel()  # a second finger: give the touches back to pinch/pan
+			touches.clear()
+		return false
+	if event is InputEventScreenDrag and rope_drawer.active and touches.size() == 1 and touches.has(event.index):
+		touches[event.index] = event.position
+		rope_drawer.drag(_screen_to_world(event.position))
+		get_viewport().set_input_as_handled()
+		return true
+	return false
+
+
+func _finish_rope_drawing(plan: Dictionary) -> void:
+	rope_drawer.cancel()
+	if not plan.get("ok", false):
+		_toast(str(plan.get("error", "That path can't be tied")), true)
+		return
+	var new: Array = plan["placements"]
+	if _tray_left("rope") < new.size():
+		_toast("This path needs %d ropes, you have %d" % [new.size(), _tray_left("rope")], true)
+		return
+	if mode != "edit" and placements.size() + new.size() > level.slots:
+		_toast("Not enough part slots for this path", true)
+		return
+	_push_history()
+	for pl in new:
+		placements.append(pl)
+	selected = placements.size() - 1
+	sim.set_player_parts(placements)
+	_snd("place")
+	_set_drawing_rope(false)
+	_refresh_hud()
+
+
+func _set_drawing_rope(on: bool) -> void:
+	if on == _drawing_rope:
+		return
+	_drawing_rope = on
+	if not on and rope_drawer:
+		rope_drawer.cancel()
+	var t := tray_items.get_node_or_null("Tray_rope/DrawHolder/DrawRope") as Button if tray_items else null
+	if t:
+		t.set_pressed_no_signal(on)
+	if on:
+		_cancel_drag()
+		selected = -1
+		_toast("Drag from a ring, over the pulleys, to another ring")
+	_refresh_hud()
 
 
 func _on_hud_button(pos: Vector2) -> bool:
@@ -1174,7 +1277,7 @@ func _overlaps(cell: Vector2i, rot: int) -> bool:
 
 ## A motor and a plank/conveyor/pulley on the SAME cell are an attachment, which the editor must
 ## allow even though their shapes intersect (see docs/DESIGN.md "Parts").
-const ATTACHES_TO_MOTOR := ["plank", "conveyor", "pulley"]
+const ATTACHES_TO_MOTOR := ["plank", "conveyor", "pulley", "gear_small", "gear_large"]
 
 
 func _attaches(part_id: String, cell: Vector2i, other: Node) -> bool:
@@ -1321,6 +1424,7 @@ func _toggle_play() -> void:
 
 
 func _start_run() -> void:
+	_set_drawing_rope(false)
 	if placements.is_empty() and level.slots > 0:
 		_toast("Place a part first")
 		return
@@ -1993,7 +2097,7 @@ func _load_sandbox(sb: Dictionary) -> void:
 			var d := _draft()
 			var tray := []
 			PartRegistry.ensure_loaded()
-			for id in PartRegistry.defs.keys():
+			for id in PartRegistry.player_ids():  # internal bodies (cannonball, bob...) are never offered
 				tray.append({"part": id, "count": 99})
 			var lv := {"id": "editor", "title": str(d.get("title", "My machine")), "goal": d.get("goal", {"type": "basket"}),
 				"fixed": [], "tray": tray, "slots": SandboxStore.MAX_LAYOUT_PARTS, "reference_solution": []}
@@ -2481,7 +2585,7 @@ func _run_shot() -> void:
 func _run_shot_cards() -> void:
 	DirAccess.make_dir_recursive_absolute(_shot_cards_dir)
 	PartRegistry.ensure_loaded()
-	for part in PartRegistry.defs.keys():
+	for part in PartRegistry.player_ids():
 		open_info(part)
 		await get_tree().create_timer(2.2).timeout
 		_shot("%s/card_%s.png" % [_shot_cards_dir, part])

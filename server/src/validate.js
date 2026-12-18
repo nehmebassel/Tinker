@@ -1,9 +1,29 @@
 // Input validation. Mirrors the game's Placement.is_valid_dict / LevelData.validate rules so that
 // obviously bad input is rejected before a Godot process is spawned.
-import { DATE_RE } from "./config.js";
+import fs from "node:fs";
+import path from "node:path";
+import { DATE_RE, config } from "./config.js";
 
-export const PARTS = new Set(["ball", "plank", "basket", "fan", "conveyor", "spring", "motor", "rope",
-  "pulley", "switch", "balloon", "bucket", "candle", "cheese", "mouse", "cat"]);
+// Part ids a player may place: every part in the game's own game/parts/index.json except the ones
+// whose JSON says "internal": true (bodies other parts create, e.g. a cannonball). Read from the game
+// files the server already ships for replays, so a new part never needs a second list here.
+export function loadPlayerParts(gameDir = config.gameDir) {
+  const dir = path.join(gameDir, "parts");
+  const index = JSON.parse(fs.readFileSync(path.join(dir, "index.json"), "utf8"));
+  const ids = [];
+  for (const id of index.parts || []) {
+    let def = {};
+    try {
+      def = JSON.parse(fs.readFileSync(path.join(dir, `${id}.json`), "utf8"));
+    } catch {
+      continue; // listed but missing: never accept it
+    }
+    if (!def.internal) ids.push(id);
+  }
+  return new Set(ids);
+}
+
+export const PARTS = loadPlayerParts();
 const STAGE = { x: 45, y: 60 };
 const ROT_STEPS = 24;
 const DEVICE_RE = /^[A-Za-z0-9_-]{8,64}$/;
