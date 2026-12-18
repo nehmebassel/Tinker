@@ -1,0 +1,88 @@
+{
+  "id": "c132",
+  "title": "Krook's clockwork",
+  "hint": "Krook took the gears. Put them back, then start the motor.",
+  "teaches": "boss: gear chain",
+  "goal": {
+    "type": "rotated",
+    "min_abs_rad": 1.5,
+    "index": 1
+  },
+  "fixed": [
+    {
+      "part": "motor",
+      "x": 12,
+      "y": 20,
+      "rot": 0,
+      "state": {
+        "on": false
+      }
+    },
+    {
+      "part": "plank",
+      "x": 18,
+      "y": 20,
+      "rot": 0
+    },
+    {
+      "part": "ball",
+      "x": 12,
+      "y": 26,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 12,
+      "y": 34,
+      "rot": 0
+    }
+  ],
+  "tray": [
+    {
+      "part": "gear_small",
+      "count": 1
+    },
+    {
+      "part": "gear_large",
+      "count": 1
+    },
+    {
+      "part": "switch",
+      "count": 1
+    },
+    {
+      "part": "magnet",
+      "count": 1
+    }
+  ],
+  "slots": 3,
+  "reference_solution": [
+    {
+      "part": "gear_small",
+      "x": 12,
+      "y": 20,
+      "rot": 0
+    },
+    {
+      "part": "gear_large",
+      "x": 18,
+      "y": 20,
+      "rot": 0
+    },
+    {
+      "part": "switch",
+      "x": 12,
+      "y": 33,
+      "rot": 0
+    }
+  ],
+  "expect": "goal",
+  "world": 5,
+  "number": 55,
+  "note": {
+    "title": "Gear trains",
+    "law": "Gear chains",
+    "text": "Gears pass motion from a motor to where it is needed. Clocks use chains of gears to turn the hands at the right speed."
+  },
+  "boss": true
+}

@@ -1,56 +1,49 @@
 {
-  "id": "c012",
-  "world": 2,
-  "number": 12,
-  "title": "Two of three",
-  "hint": "Two slots. The ball must travel a long way right.",
-  "teaches": "choose movers",
+  "id": "c104",
+  "title": "Mirror, mirror",
+  "hint": "The beam goes straight. A mirror turns it. Tap to tilt.",
+  "teaches": "reflection",
   "goal": {
-    "type": "basket",
-    "count": 1
+    "type": "state",
+    "key": "ok",
+    "value": true,
+    "index": 1
   },
   "fixed": [
     {
-      "part": "ball",
-      "x": 8,
-      "y": 10,
+      "part": "laser",
+      "x": 6,
+      "y": 20,
       "rot": 0
     },
     {
-      "part": "plank",
-      "x": 8,
-      "y": 30,
-      "rot": 1
-    },
-    {
-      "part": "basket",
-      "x": 30,
-      "y": 45,
+      "part": "light_sensor",
+      "x": 20,
+      "y": 32,
       "rot": 0
     }
   ],
   "tray": [
     {
-      "part": "conveyor",
-      "count": 1
-    },
-    {
-      "part": "fan",
-      "count": 1
-    },
-    {
-      "part": "plank",
+      "part": "mirror",
       "count": 1
     }
   ],
-  "slots": 2,
+  "slots": 1,
   "reference_solution": [
     {
-      "part": "conveyor",
-      "x": 19,
-      "y": 32,
-      "rot": 0
+      "part": "mirror",
+      "x": 20,
+      "y": 20,
+      "rot": 3
     }
   ],
-  "expect": "goal"
+  "expect": "goal",
+  "world": 2,
+  "number": 12,
+  "note": {
+    "title": "Reflection",
+    "law": "Angle in = angle out",
+    "text": "A mirror sends light off at the same angle it came in. Periscopes use two mirrors to see over walls."
+  }
 }

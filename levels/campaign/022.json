@@ -1,77 +1,107 @@
 {
-  "id": "c022",
-  "world": 3,
-  "number": 22,
-  "title": "Belt and braces",
-  "hint": "The belt is off. Ball B can switch it on.",
-  "teaches": "switch via a second ball",
+  "id": "c114",
+  "title": "Krook's light trap",
+  "hint": "Krook hung the ball out of reach. Burn it down, let it switch on the laser, then aim the beam.",
+  "teaches": "boss: light chain",
   "goal": {
-    "type": "basket",
-    "count": 1
+    "type": "state",
+    "key": "ok",
+    "value": true,
+    "index": 6
   },
   "fixed": [
     {
-      "part": "conveyor",
-      "x": 14,
-      "y": 30,
+      "part": "pulley",
+      "x": 16,
+      "y": 8,
       "rot": 0
     },
     {
-      "part": "motor",
-      "x": 14,
-      "y": 30,
+      "part": "ball",
+      "x": 16,
+      "y": 16,
+      "rot": 0
+    },
+    {
+      "part": "rope",
+      "x": 16,
+      "y": 16,
+      "rot": 18
+    },
+    {
+      "part": "lamp",
+      "x": 3,
+      "y": 12,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 16,
+      "y": 32,
+      "rot": 0
+    },
+    {
+      "part": "laser",
+      "x": 4,
+      "y": 38,
       "rot": 0,
       "state": {
         "on": false
       }
     },
     {
-      "part": "ball",
-      "x": 10,
-      "y": 28,
-      "rot": 0
-    },
-    {
-      "part": "basket",
-      "x": 30,
-      "y": 44,
-      "rot": 0
-    },
-    {
-      "part": "plank",
-      "x": 36,
-      "y": 14,
-      "rot": 23
-    },
-    {
-      "part": "ball",
-      "x": 38,
-      "y": 12,
+      "part": "light_sensor",
+      "x": 24,
+      "y": 46,
       "rot": 0
     }
   ],
   "tray": [
     {
+      "part": "lens",
+      "count": 1
+    },
+    {
       "part": "switch",
       "count": 1
     },
     {
-      "part": "plank",
+      "part": "mirror",
       "count": 1
     },
     {
-      "part": "fan",
+      "part": "prism",
       "count": 1
     }
   ],
-  "slots": 1,
+  "slots": 3,
   "reference_solution": [
     {
+      "part": "lens",
+      "x": 10,
+      "y": 12,
+      "rot": 6
+    },
+    {
       "part": "switch",
-      "x": 22,
-      "y": 24,
+      "x": 16,
+      "y": 30,
       "rot": 0
+    },
+    {
+      "part": "mirror",
+      "x": 24,
+      "y": 38,
+      "rot": 3
     }
   ],
-  "expect": "goal"
+  "expect": "goal",
+  "world": 2,
+  "number": 22,
+  "note": {
+    "title": "Light machines",
+    "law": "Chains of energy",
+    "text": "Light can cut, switch and signal. Factories use lasers to cut metal and light beams to count parts on a belt."
+  },
+  "boss": true
 }

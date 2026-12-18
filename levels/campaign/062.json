@@ -1,0 +1,76 @@
+{
+  "id": "c139",
+  "title": "Starlight",
+  "hint": "Switch the white laser on, then split it so only blue reaches the sensor.",
+  "teaches": "switch + dispersion",
+  "goal": {
+    "type": "state",
+    "key": "ok",
+    "value": true,
+    "index": 1
+  },
+  "fixed": [
+    {
+      "part": "laser",
+      "x": 6,
+      "y": 24,
+      "rot": 23,
+      "state": {
+        "color": "white",
+        "on": false
+      }
+    },
+    {
+      "part": "light_sensor",
+      "x": 31,
+      "y": 27,
+      "rot": 0,
+      "state": {
+        "color": "blue"
+      }
+    },
+    {
+      "part": "ball",
+      "x": 10,
+      "y": 26,
+      "rot": 0
+    }
+  ],
+  "tray": [
+    {
+      "part": "switch",
+      "count": 1
+    },
+    {
+      "part": "prism",
+      "count": 1
+    },
+    {
+      "part": "mirror",
+      "count": 1
+    }
+  ],
+  "slots": 2,
+  "reference_solution": [
+    {
+      "part": "switch",
+      "x": 10,
+      "y": 32,
+      "rot": 0
+    },
+    {
+      "part": "prism",
+      "x": 20,
+      "y": 20,
+      "rot": 0
+    }
+  ],
+  "expect": "goal",
+  "world": 6,
+  "number": 62,
+  "note": {
+    "title": "Starlight",
+    "law": "Spectroscopy",
+    "text": "Splitting starlight into colours tells astronomers what stars are made of. Each element leaves its own pattern of colours."
+  }
+}

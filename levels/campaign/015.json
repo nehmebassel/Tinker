@@ -1,48 +1,59 @@
 {
-  "id": "c015",
-  "world": 2,
-  "number": 15,
-  "title": "Two for one",
-  "hint": "Both balls into the basket. One part.",
-  "teaches": "one part, two jobs",
+  "id": "c107",
+  "title": "Red light only",
+  "hint": "White light is every colour at once. Split it.",
+  "teaches": "a prism splits colours",
   "goal": {
-    "type": "basket",
-    "count": 2
+    "type": "state",
+    "key": "ok",
+    "value": true,
+    "index": 1
   },
   "fixed": [
     {
-      "part": "ball",
-      "x": 5,
-      "y": 12,
-      "rot": 0
+      "part": "laser",
+      "x": 6,
+      "y": 24,
+      "rot": 23,
+      "state": {
+        "color": "white"
+      }
     },
     {
-      "part": "ball",
-      "x": 5,
-      "y": 30,
-      "rot": 0
-    },
-    {
-      "part": "basket",
-      "x": 24,
-      "y": 50,
-      "rot": 0
+      "part": "light_sensor",
+      "x": 35,
+      "y": 25,
+      "rot": 0,
+      "state": {
+        "color": "red"
+      }
     }
   ],
   "tray": [
     {
-      "part": "plank",
-      "count": 2
+      "part": "prism",
+      "count": 1
+    },
+    {
+      "part": "mirror",
+      "count": 1
     }
   ],
   "slots": 1,
   "reference_solution": [
     {
-      "part": "plank",
-      "x": 8,
-      "y": 32,
-      "rot": 2
+      "part": "prism",
+      "x": 20,
+      "y": 20,
+      "rot": 0
     }
   ],
-  "expect": "goal"
+  "expect": "goal",
+  "world": 2,
+  "number": 15,
+  "note": {
+    "title": "Colours of light",
+    "law": "Dispersion",
+    "text": "White light is a mix of every colour. A prism bends each colour by a different amount and spreads them out, like raindrops making a rainbow."
+  }
 }

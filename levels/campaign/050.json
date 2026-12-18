@@ -1,0 +1,60 @@
+{
+  "id": "c131",
+  "title": "Motor on",
+  "hint": "A motor turns when current flows through it.",
+  "teaches": "electric motor",
+  "goal": {
+    "type": "rotated",
+    "min_abs_rad": 1.5,
+    "index": 2
+  },
+  "fixed": [
+    {
+      "part": "battery",
+      "x": 10,
+      "y": 30,
+      "rot": 0
+    },
+    {
+      "part": "motor",
+      "x": 20,
+      "y": 30,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 20,
+      "y": 30,
+      "rot": 0
+    },
+    {
+      "part": "wire",
+      "x": 11,
+      "y": 30,
+      "rot": 0
+    }
+  ],
+  "tray": [
+    {
+      "part": "wire",
+      "count": 1
+    }
+  ],
+  "slots": 1,
+  "reference_solution": [
+    {
+      "part": "wire",
+      "x": 19,
+      "y": 31,
+      "rot": 12
+    }
+  ],
+  "expect": "goal",
+  "world": 5,
+  "number": 50,
+  "note": {
+    "title": "Motors",
+    "law": "Electric motor",
+    "text": "A motor turns electricity into spinning. Fans, drills and electric cars all run on motors."
+  }
+}

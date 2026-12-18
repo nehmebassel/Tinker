@@ -1,66 +1,88 @@
 {
-  "id": "c031",
-  "world": 4,
-  "number": 31,
-  "title": "Wrecking line",
-  "hint": "Tie the ball to the pulley. Let it swing.",
-  "teaches": "rope pendulum",
+  "id": "c143",
+  "title": "Cut the right rope",
+  "hint": "Two ropes, one lens. Only one rope holds dinner.",
+  "teaches": "read the setup",
   "goal": {
     "type": "basket",
     "count": 1
   },
   "fixed": [
     {
-      "part": "plank",
-      "x": 6,
-      "y": 18,
-      "rot": 1
+      "part": "pulley",
+      "x": 10,
+      "y": 8,
+      "rot": 0
     },
     {
-      "part": "ball",
-      "x": 8,
-      "y": 16,
+      "part": "cheese",
+      "x": 10,
+      "y": 22,
       "rot": 0
+    },
+    {
+      "part": "rope",
+      "x": 10,
+      "y": 22,
+      "rot": 18
     },
     {
       "part": "pulley",
-      "x": 18,
-      "y": 6,
-      "rot": 0
-    },
-    {
-      "part": "plank",
-      "x": 27,
-      "y": 26,
+      "x": 22,
+      "y": 8,
       "rot": 0
     },
     {
       "part": "ball",
-      "x": 24,
-      "y": 24,
+      "x": 22,
+      "y": 22,
       "rot": 0
     },
     {
+      "part": "rope",
+      "x": 22,
+      "y": 22,
+      "rot": 18
+    },
+    {
+      "part": "lamp",
+      "x": 40,
+      "y": 14,
+      "rot": 12
+    },
+    {
       "part": "basket",
-      "x": 33,
-      "y": 44,
+      "x": 10,
+      "y": 50,
       "rot": 0
     }
   ],
   "tray": [
     {
-      "part": "rope",
+      "part": "lens",
+      "count": 1
+    },
+    {
+      "part": "mirror",
       "count": 1
     }
   ],
   "slots": 1,
   "reference_solution": [
     {
-      "part": "rope",
-      "x": 6,
-      "y": 18,
-      "rot": 20
+      "part": "lens",
+      "x": 16,
+      "y": 14,
+      "rot": 6
     }
   ],
-  "expect": "goal"
+  "expect": "goal",
+  "replaces": "c027",
+  "world": 3,
+  "number": 31,
+  "note": {
+    "title": "Read before you act",
+    "law": "Observation",
+    "text": "Scientists look at a setup carefully before they change it. Cutting the wrong wire is the classic mistake."
+  }
 }

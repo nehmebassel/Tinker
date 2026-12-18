@@ -1,70 +1,64 @@
 {
-  "id": "c005",
-  "world": 1,
-  "number": 5,
-  "title": "Long way round",
-  "hint": "Small errors compound. Chain the fans.",
-  "teaches": "chains",
+  "id": "c101",
+  "title": "Free fall",
+  "hint": "The gate wants a FAST ball. Fast means a long fall: steer the ball so it drops through.",
+  "teaches": "free fall: speed grows with the drop",
   "goal": {
-    "type": "basket",
-    "count": 1
+    "type": "state",
+    "key": "ok",
+    "value": true,
+    "index": 2
   },
   "fixed": [
     {
       "part": "plank",
-      "x": 5,
-      "y": 14,
-      "rot": 0
+      "x": 6,
+      "y": 12,
+      "rot": 1
     },
     {
       "part": "ball",
       "x": 5,
-      "y": 12,
+      "y": 10,
       "rot": 0
+    },
+    {
+      "part": "gate",
+      "x": 26,
+      "y": 40,
+      "rot": 6,
+      "state": {
+        "min_speed": 800
+      }
     },
     {
       "part": "plank",
-      "x": 18,
-      "y": 34,
-      "rot": 0
-    },
-    {
-      "part": "basket",
-      "x": 31,
+      "x": 26,
       "y": 50,
       "rot": 0
     }
   ],
   "tray": [
     {
-      "part": "fan",
-      "count": 2
-    },
-    {
       "part": "plank",
       "count": 1
     }
   ],
-  "slots": 3,
+  "slots": 1,
   "reference_solution": [
     {
-      "part": "fan",
-      "x": 0,
-      "y": 12,
-      "rot": 0
-    },
-    {
-      "part": "fan",
-      "x": 12,
-      "y": 32,
-      "rot": 0
-    },
-    {
       "part": "plank",
-      "x": 28,
-      "y": 42,
-      "rot": 3
+      "x": 12,
+      "y": 16,
+      "rot": 1
     }
   ],
-  "expect": "goal"
+  "expect": "goal",
+  "world": 1,
+  "number": 5,
+  "note": {
+    "title": "Free fall",
+    "law": "v = gt",
+    "text": "A falling object gains about 10 metres per second of speed every second. Drop from higher up and you hit the ground faster."
+  }
 }

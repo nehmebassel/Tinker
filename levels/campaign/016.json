@@ -1,67 +1,55 @@
 {
-  "id": "c016",
-  "world": 2,
-  "number": 16,
-  "title": "Seesaw",
-  "hint": "A plank on a motor that is off is just a seesaw. Drop something on the other end.",
-  "teaches": "see-saw launch",
+  "id": "c108",
+  "title": "Close the loop",
+  "hint": "Current needs a full loop: out of the battery, through the bulb and back.",
+  "teaches": "a closed circuit",
   "goal": {
-    "type": "caught",
-    "index": 2
+    "type": "state",
+    "key": "lit",
+    "value": true,
+    "index": 1
   },
   "fixed": [
     {
-      "part": "motor",
-      "x": 20,
-      "y": 36,
-      "rot": 0,
-      "state": {
-        "on": false
-      }
-    },
-    {
-      "part": "plank",
-      "x": 20,
-      "y": 36,
+      "part": "battery",
+      "x": 10,
+      "y": 30,
       "rot": 0
     },
     {
-      "part": "cheese",
-      "x": 16,
-      "y": 34,
+      "part": "bulb",
+      "x": 10,
+      "y": 20,
       "rot": 0
     },
     {
-      "part": "plank",
+      "part": "wire",
       "x": 11,
-      "y": 37,
-      "rot": 0
-    },
-    {
-      "part": "basket",
-      "x": 30,
-      "y": 36,
-      "rot": 0
+      "y": 30,
+      "rot": 18
     }
   ],
   "tray": [
     {
-      "part": "ball",
-      "count": 1
-    },
-    {
-      "part": "plank",
+      "part": "wire",
       "count": 1
     }
   ],
   "slots": 1,
   "reference_solution": [
     {
-      "part": "ball",
-      "x": 22,
-      "y": 10,
-      "rot": 0
+      "part": "wire",
+      "x": 9,
+      "y": 30,
+      "rot": 18
     }
   ],
-  "expect": "goal"
+  "expect": "goal",
+  "world": 2,
+  "number": 16,
+  "note": {
+    "title": "Circuits",
+    "law": "Closed loop",
+    "text": "Electricity only flows around a complete loop. A torch lights up when its switch closes the gap."
+  }
 }

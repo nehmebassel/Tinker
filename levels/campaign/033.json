@@ -1,70 +1,91 @@
 {
-  "id": "c033",
-  "world": 4,
-  "number": 33,
-  "title": "Rig it yourself",
-  "hint": "No pulley this time. Hang one, then tie the ball to it.",
-  "teaches": "place pulley + rope",
+  "id": "c020",
+  "title": "Dinner",
+  "hint": "The belt pushes the mouse back. Stop it, then let the mouse walk.",
+  "teaches": "world 2 finale",
   "goal": {
-    "type": "basket",
-    "count": 1
+    "type": "cheese"
   },
   "fixed": [
     {
       "part": "plank",
-      "x": 6,
-      "y": 18,
-      "rot": 1
+      "x": 5,
+      "y": 40,
+      "rot": 0
     },
     {
-      "part": "ball",
-      "x": 8,
-      "y": 16,
+      "part": "mouse",
+      "x": 2,
+      "y": 38,
+      "rot": 0
+    },
+    {
+      "part": "conveyor",
+      "x": 16,
+      "y": 40,
+      "rot": 12
+    },
+    {
+      "part": "motor",
+      "x": 16,
+      "y": 40,
       "rot": 0
     },
     {
       "part": "plank",
       "x": 27,
-      "y": 26,
+      "y": 40,
       "rot": 0
+    },
+    {
+      "part": "cheese",
+      "x": 30,
+      "y": 38,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 30,
+      "y": 14,
+      "rot": 1
     },
     {
       "part": "ball",
-      "x": 24,
-      "y": 24,
-      "rot": 0
-    },
-    {
-      "part": "basket",
-      "x": 33,
-      "y": 44,
+      "x": 28,
+      "y": 12,
       "rot": 0
     }
   ],
   "tray": [
     {
-      "part": "pulley",
+      "part": "switch",
       "count": 1
     },
     {
-      "part": "rope",
+      "part": "plank",
+      "count": 1
+    },
+    {
+      "part": "fan",
       "count": 1
     }
   ],
   "slots": 2,
   "reference_solution": [
     {
-      "part": "pulley",
-      "x": 22,
-      "y": 6,
+      "part": "switch",
+      "x": 31,
+      "y": 39,
       "rot": 0
-    },
-    {
-      "part": "rope",
-      "x": 8,
-      "y": 16,
-      "rot": 21
     }
   ],
-  "expect": "goal"
+  "expect": "goal",
+  "world": 3,
+  "number": 33,
+  "note": {
+    "title": "Stopping a belt",
+    "law": "Friction and force",
+    "text": "A moving belt keeps pushing until its motor stops. Supermarket checkout belts stop when the switch is pressed."
+  },
+  "boss": true
 }

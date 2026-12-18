@@ -1,10 +1,8 @@
 {
-  "id": "c035",
-  "world": 4,
-  "number": 35,
-  "title": "Pop and drop II",
-  "hint": "Fire goes up, cheese comes down.",
-  "teaches": "candle pops balloon (mirrored)",
+  "id": "c031",
+  "title": "Wrecking line",
+  "hint": "Tie the ball to the pulley. Let it swing.",
+  "teaches": "rope pendulum",
   "goal": {
     "type": "basket",
     "count": 1
@@ -12,65 +10,62 @@
   "fixed": [
     {
       "part": "plank",
-      "x": 14,
-      "y": 10,
+      "x": 6,
+      "y": 18,
+      "rot": 1
+    },
+    {
+      "part": "ball",
+      "x": 8,
+      "y": 16,
       "rot": 0
     },
     {
-      "part": "balloon",
-      "x": 14,
-      "y": 24,
-      "rot": 0
-    },
-    {
-      "part": "cheese",
-      "x": 14,
-      "y": 34,
-      "rot": 0
-    },
-    {
-      "part": "rope",
-      "x": 14,
-      "y": 34,
-      "rot": 18
-    },
-    {
-      "part": "basket",
-      "x": 14,
-      "y": 47,
+      "part": "pulley",
+      "x": 18,
+      "y": 6,
       "rot": 0
     },
     {
       "part": "plank",
-      "x": 32,
-      "y": 30,
-      "rot": 22
+      "x": 27,
+      "y": 26,
+      "rot": 0
     },
     {
       "part": "ball",
-      "x": 34,
-      "y": 27,
+      "x": 24,
+      "y": 24,
+      "rot": 0
+    },
+    {
+      "part": "basket",
+      "x": 33,
+      "y": 44,
       "rot": 0
     }
   ],
   "tray": [
     {
-      "part": "candle",
-      "count": 1
-    },
-    {
-      "part": "spring",
+      "part": "rope",
       "count": 1
     }
   ],
   "slots": 1,
   "reference_solution": [
     {
-      "part": "candle",
-      "x": 14,
-      "y": 14,
-      "rot": 12
+      "part": "rope",
+      "x": 6,
+      "y": 18,
+      "rot": 20
     }
   ],
-  "expect": "goal"
+  "expect": "goal",
+  "world": 4,
+  "number": 35,
+  "note": {
+    "title": "Wrecking ball",
+    "law": "Energy of motion",
+    "text": "The faster and heavier a swinging ball is, the harder it hits. Demolition crews use heavy steel balls."
+  }
 }

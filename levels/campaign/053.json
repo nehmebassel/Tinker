@@ -1,0 +1,68 @@
+{
+  "id": "c141",
+  "title": "Pick one",
+  "hint": "Three parts, one slot, and a wall in the way.",
+  "teaches": "slots < tray",
+  "goal": {
+    "type": "basket",
+    "count": 1
+  },
+  "fixed": [
+    {
+      "part": "plank",
+      "x": 6,
+      "y": 14,
+      "rot": 1
+    },
+    {
+      "part": "ball",
+      "x": 6,
+      "y": 12,
+      "rot": 0
+    },
+    {
+      "part": "basket",
+      "x": 30,
+      "y": 50,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 24,
+      "y": 40,
+      "rot": 6
+    }
+  ],
+  "tray": [
+    {
+      "part": "plank",
+      "count": 1
+    },
+    {
+      "part": "fan",
+      "count": 1
+    },
+    {
+      "part": "spring",
+      "count": 1
+    }
+  ],
+  "slots": 1,
+  "reference_solution": [
+    {
+      "part": "plank",
+      "x": 14,
+      "y": 19,
+      "rot": 1
+    }
+  ],
+  "expect": "goal",
+  "replaces": "c011",
+  "world": 5,
+  "number": 53,
+  "note": {
+    "title": "Fewer parts",
+    "law": "Simplicity",
+    "text": "The simplest machine that works is usually the best one. Every extra part is something else to fix."
+  }
+}

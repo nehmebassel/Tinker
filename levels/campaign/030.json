@@ -1,85 +1,87 @@
 {
-  "id": "c030",
-  "world": 3,
-  "number": 30,
-  "title": "Grand finale",
-  "hint": "Everything you know. Two slots.",
-  "teaches": "world 3 finale",
+  "id": "c121",
+  "title": "Dinner from above",
+  "hint": "The cheese hangs on a rope. Focused light can cut it.",
+  "teaches": "lens + critters",
   "goal": {
-    "type": "basket",
-    "count": 1
+    "type": "cheese"
   },
   "fixed": [
     {
-      "part": "ball",
-      "x": 3,
+      "part": "pulley",
+      "x": 26,
       "y": 8,
       "rot": 0
     },
     {
-      "part": "plank",
-      "x": 6,
-      "y": 30,
-      "rot": 1
-    },
-    {
-      "part": "ball",
-      "x": 6,
-      "y": 28,
+      "part": "cheese",
+      "x": 26,
+      "y": 20,
       "rot": 0
     },
     {
-      "part": "motor",
-      "x": 15,
-      "y": 36,
-      "rot": 0,
-      "state": {
-        "on": false
-      }
+      "part": "rope",
+      "x": 26,
+      "y": 20,
+      "rot": 18
+    },
+    {
+      "part": "lamp",
+      "x": 13,
+      "y": 14,
+      "rot": 0
     },
     {
       "part": "plank",
-      "x": 15,
-      "y": 36,
-      "rot": 6
+      "x": 10,
+      "y": 44,
+      "rot": 0
     },
     {
-      "part": "basket",
-      "x": 28,
-      "y": 50,
+      "part": "plank",
+      "x": 20,
+      "y": 44,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 30,
+      "y": 44,
+      "rot": 0
+    },
+    {
+      "part": "mouse",
+      "x": 6,
+      "y": 42,
       "rot": 0
     }
   ],
   "tray": [
     {
-      "part": "switch",
+      "part": "lens",
       "count": 1
     },
     {
-      "part": "plank",
-      "count": 1
-    },
-    {
-      "part": "fan",
-      "count": 1
-    },
-    {
-      "part": "spring",
-      "count": 1
-    },
-    {
-      "part": "rope",
+      "part": "mirror",
       "count": 1
     }
   ],
-  "slots": 2,
+  "slots": 1,
   "reference_solution": [
     {
-      "part": "switch",
-      "x": 3,
-      "y": 26,
-      "rot": 0
+      "part": "lens",
+      "x": 20,
+      "y": 14,
+      "rot": 6
     }
   ],
-  "expect": "goal"
+  "expect": "goal",
+  "replaces": "c036",
+  "world": 3,
+  "number": 30,
+  "note": {
+    "title": "Cutting with light",
+    "law": "Focused heat",
+    "text": "A lens packs sunlight into a spot hot enough to burn rope. Never leave a glass bottle in a dry field for this reason."
+  }
 }

@@ -1,87 +1,45 @@
 {
-  "id": "c024",
-  "world": 3,
-  "number": 24,
-  "title": "High switch",
-  "hint": "The switch has to be up where only the ball can reach it.",
-  "teaches": "switch placement",
+  "id": "c116",
+  "title": "Will it float?",
+  "hint": "Water pushes up on anything in it. Some things it can hold up, some it can't.",
+  "teaches": "Archimedes: floating",
   "goal": {
-    "type": "cheese"
+    "type": "float",
+    "index": 1
   },
   "fixed": [
     {
-      "part": "plank",
-      "x": 5,
-      "y": 44,
-      "rot": 0
-    },
-    {
-      "part": "plank",
-      "x": 15,
-      "y": 44,
-      "rot": 0
-    },
-    {
-      "part": "plank",
-      "x": 25,
-      "y": 44,
-      "rot": 0
-    },
-    {
-      "part": "plank",
-      "x": 35,
-      "y": 44,
-      "rot": 0
-    },
-    {
-      "part": "mouse",
-      "x": 2,
-      "y": 42,
-      "rot": 0
-    },
-    {
-      "part": "fan",
-      "x": 29,
-      "y": 38,
-      "rot": 12
-    },
-    {
-      "part": "cheese",
-      "x": 33,
-      "y": 42,
-      "rot": 0
-    },
-    {
-      "part": "plank",
-      "x": 14,
-      "y": 24,
-      "rot": 0
-    },
-    {
-      "part": "ball",
-      "x": 14,
-      "y": 8,
+      "part": "water_tank",
+      "x": 20,
+      "y": 40,
       "rot": 0
     }
   ],
   "tray": [
     {
-      "part": "switch",
+      "part": "steel_ball",
       "count": 1
     },
     {
-      "part": "plank",
+      "part": "wood_ball",
       "count": 1
     }
   ],
   "slots": 1,
   "reference_solution": [
     {
-      "part": "switch",
-      "x": 14,
-      "y": 23,
+      "part": "wood_ball",
+      "x": 20,
+      "y": 30,
       "rot": 0
     }
   ],
-  "expect": "goal"
+  "expect": "goal",
+  "world": 3,
+  "number": 24,
+  "note": {
+    "title": "Floating",
+    "law": "Archimedes' principle",
+    "text": "Water pushes up with the weight of the water a thing moves aside. Wood is lighter than the same amount of water, so it floats; steel sinks."
+  }
 }

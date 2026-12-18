@@ -1,79 +1,49 @@
 {
-  "id": "c013",
-  "world": 2,
-  "number": 13,
-  "title": "Headwind",
-  "hint": "The fan blows the mouse back. Switch it off on the way.",
-  "teaches": "switch off",
+  "id": "c105",
+  "title": "Light the wick",
+  "hint": "The lamp is too weak on its own. Gather its light into one hot spot.",
+  "teaches": "a lens focuses light",
   "goal": {
-    "type": "cheese"
+    "type": "candle"
   },
   "fixed": [
     {
-      "part": "plank",
-      "x": 5,
-      "y": 40,
+      "part": "lamp",
+      "x": 4,
+      "y": 20,
       "rot": 0
     },
     {
-      "part": "plank",
-      "x": 15,
-      "y": 40,
-      "rot": 0
-    },
-    {
-      "part": "plank",
-      "x": 25,
-      "y": 40,
-      "rot": 0
-    },
-    {
-      "part": "plank",
-      "x": 35,
-      "y": 40,
-      "rot": 0
-    },
-    {
-      "part": "mouse",
-      "x": 2,
-      "y": 38,
-      "rot": 0
-    },
-    {
-      "part": "fan",
-      "x": 29,
-      "y": 34,
-      "rot": 12
-    },
-    {
-      "part": "cheese",
-      "x": 33,
-      "y": 38,
-      "rot": 0
+      "part": "candle",
+      "x": 18,
+      "y": 22,
+      "rot": 0,
+      "state": {
+        "lit": false
+      }
     }
   ],
   "tray": [
     {
-      "part": "switch",
-      "count": 1
-    },
-    {
-      "part": "plank",
-      "count": 1
-    },
-    {
-      "part": "bucket",
+      "part": "lens",
       "count": 1
     }
   ],
   "slots": 1,
   "reference_solution": [
     {
-      "part": "switch",
-      "x": 8,
-      "y": 39,
-      "rot": 0
+      "part": "lens",
+      "x": 12,
+      "y": 20,
+      "rot": 6
     }
   ],
-  "expect": "goal"
+  "expect": "goal",
+  "world": 2,
+  "number": 13,
+  "note": {
+    "title": "Lenses",
+    "law": "Focusing",
+    "text": "A curved lens bends light from a wide area into one small, hot spot. A magnifying glass in sunshine can light paper."
+  }
 }

@@ -1,88 +1,46 @@
 {
-  "id": "c027",
-  "world": 3,
-  "number": 27,
-  "title": "Pop the right one",
-  "hint": "Two balloons. Only one carries the cheese.",
-  "teaches": "read the setup",
+  "id": "c119",
+  "title": "Fizz pop",
+  "hint": "The bottle needs one more ingredient before it reacts.",
+  "teaches": "a reaction makes gas",
   "goal": {
-    "type": "basket",
-    "count": 1
+    "type": "displaced",
+    "index": 2,
+    "min_dy": -250
   },
   "fixed": [
     {
-      "part": "plank",
-      "x": 10,
-      "y": 12,
-      "rot": 0
-    },
-    {
-      "part": "plank",
-      "x": 22,
-      "y": 12,
-      "rot": 0
-    },
-    {
-      "part": "balloon",
-      "x": 10,
-      "y": 30,
-      "rot": 0
-    },
-    {
-      "part": "cheese",
-      "x": 10,
-      "y": 42,
-      "rot": 0
-    },
-    {
-      "part": "rope",
-      "x": 10,
-      "y": 42,
-      "rot": 18
-    },
-    {
-      "part": "balloon",
-      "x": 22,
-      "y": 30,
-      "rot": 0
-    },
-    {
-      "part": "ball",
-      "x": 22,
-      "y": 42,
-      "rot": 0
-    },
-    {
-      "part": "rope",
-      "x": 22,
-      "y": 42,
-      "rot": 18
-    },
-    {
-      "part": "basket",
-      "x": 10,
-      "y": 50,
+      "part": "fizz_bottle",
+      "x": 14,
+      "y": 40,
       "rot": 0
     }
   ],
   "tray": [
     {
-      "part": "candle",
+      "part": "tablet",
       "count": 1
     },
     {
-      "part": "fan",
+      "part": "ball",
       "count": 1
     }
   ],
   "slots": 1,
   "reference_solution": [
     {
-      "part": "candle",
-      "x": 10,
-      "y": 20,
-      "rot": 12
+      "part": "tablet",
+      "x": 14,
+      "y": 30,
+      "rot": 0
     }
   ],
-  "expect": "goal"
+  "expect": "goal",
+  "world": 3,
+  "number": 27,
+  "note": {
+    "title": "Reactions",
+    "law": "Chemistry",
+    "text": "Mixing two things can make a gas, and gas trapped in a bottle builds pressure. Fizzy tablets and baking soda volcanoes make carbon dioxide."
+  }
 }
