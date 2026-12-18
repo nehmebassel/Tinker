@@ -257,3 +257,31 @@ Bassel: "I lose the ability to control the items by touch. Once I leave them, un
 - **2026-11-01 (session 1c)** M3: 30 campaign levels (all solver-verified, none pre-solved), campaign index/loader, save, world select, Next/back flow, flow test in CI. Physics/actor fixes found while designing levels (see DESIGN.md). Branch `m3-campaign` stacked on `m2-parts`; PR #2.
 - **2026-11-01 (session 1b)** M2: 13 new parts, attach pass, rope lines, goal types, 31 interaction levels, determinism fix (fresh World2D per build), conveyor/paddle workarounds. Branch `m2-parts`, PR opened.
 - **2026-11-01 (session 1, autonomous)** Tooling installed; title checked; Godot project, 3 parts, simulation, determinism harness, M1 touch screen, UI smoke test, Android export, CI workflow, docs. Repo created by Bassel at 06:27 local; pushed; CI green on first run. Next: Bassel's phone feel review (M1 kill gate), then M2 parts.
+
+## Online and backend (server-work branch)
+
+Bassel's "Build everything" (2026-12-18), the server and online half: items 32, 34, 35 (prep only), 37, 38 and 43. Every value below is an admin console setting whose default is today's behaviour. Nothing is deployed from this branch.
+
+- [x] 34 elapsed_ms checked against the replay: 0 refused; a time faster than `server.elapsed_min_ms + elapsed_ms_per_part × parts + elapsed_sim_factor × replay seconds` is refused with `min_ms`
+- [x] 34 /daily does not serve a day before it starts (`server.daily_early_minutes` of slack for fast clocks)
+- [x] 34 /progress/level: campaign levels are proven by replay (stars, parts, world totals); the old /progress can no longer overwrite verified totals; `campaign.verified_only` hides unverified totals
+- [x] 34 rate limit that survives restarts: replays counted in Firestore `ratelimits` (TTL field `expire_at`), limits in `server.rate_limit_per_min` / `server.replay_per_min`
+- [x] 34 board reads cached (`server.board_cache_seconds`, dropped on each write)
+- [x] 34 test users hidden from boards and ranks (`server.hide_test_users`, on)
+- [x] 34 per-admin accounts: scrypt-hashed passwords, signed sessions, owner and editor roles, sign out everywhere, audit log of every change (bodies never logged); the shared token stays on until an owner turns it off (`admin.legacy_token_enabled`)
+- [x] 34 Stripe keys read from env / Secret Manager first; the Firestore copy is refused unless an owner turns on `admin.allow_secrets_in_firestore`; owners can delete the stored copy
+- [x] 34 PUT /admin/economy with a version check (409 with the current settings)
+- [x] 34 idempotent grants, bulk grants and pushes (`op` id, replays answer the first result)
+- [x] 34 Daily generator retries with a new salt (`server.generate_retries`) and stores an alert in `alerts/{date}` when all fail; console can acknowledge
+- [x] 34 day reset timezone and hour (`day.tz`, `day.reset_hour`); /config returns `today` and `day_offset_s` for the game
+- [x] 32 campaign board: stars and world totals, country boards, board size from the console (`server.board_size`)
+- [x] 37 tries settings: start, +per pass, max pool, wait hours, free test runs switch (off) in `tries.*`, sent to the game in /config
+- [x] 38 shop items as console products: hero skins, a world pack, the schools edition (all inactive until Bassel turns them on), bought with coins at /wallet/buy-item or with money; the wallet lists what is owned
+- [x] 43 friends: friend code = invite code, invite links, server friends list (mutual, max in `social.max_friends`), friends pinned with their rank on every board (country boards show a friend from elsewhere with their world rank), WhatsApp and Facebook share links, an accepted invite makes both friends
+- [x] 43 Google Play Games and Facebook sign-in endpoints behind switches (off), ids in the console, secrets only from env
+- [x] Hardcoded server values moved to the console: online window, admin lockout, invite window, push text, board size
+- [x] Server tests: 63 pass (new test/backend.test.js covers all of the above)
+- [ ] Admin console page for the new settings, admins, alerts and audit
+- [ ] Game client: remote server URL, tries pool, day offset, stars/world/friends boards, friends screen, shop items
+- [ ] 35 VM stack prep: docker-compose, reverse proxy, docs/VM_MOVE.md (no deploy)
+- [ ] docs/SERVER_WORK_HOOKS.md for the files the main session owns

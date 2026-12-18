@@ -49,10 +49,11 @@ export function isFcmToken(s) {
   return typeof s === "string" && TOKEN_RE.test(s);
 }
 
-export function dailyMessage(date, dayNumber) {
+// text: the console's push section ({daily_title, daily_body}); the env values are its defaults.
+export function dailyMessage(date, dayNumber, text = {}) {
   return {
-    title: config.pushTitle,
-    body: config.pushBody.replace("{day}", String(dayNumber)),
+    title: text.daily_title || config.pushTitle,
+    body: (text.daily_body || config.pushBody).replace("{day}", String(dayNumber)),
     data: { kind: "daily", date },
   };
 }

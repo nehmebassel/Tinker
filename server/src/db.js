@@ -20,4 +20,5 @@ export const col = {
   levels: () => db.collection("levels"),
   devices: () => db.collection("devices"),
   push: () => db.collection("push"),
+  alerts: () => db.collection("alerts"),  // console alerts (e.g. a Daily the generator could not make)
 };

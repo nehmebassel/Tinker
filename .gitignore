@@ -31,3 +31,4 @@ android/tinker_push/build/
 android/tinker_push/.gradle/
 local.properties
 android/tinker_push/.kotlin/
+firestore-debug.log

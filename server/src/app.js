@@ -4,25 +4,20 @@ import { existsSync, createReadStream, statSync } from "node:fs";
 import { join, resolve, sep, extname } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { randomBytes, createHash } from "node:crypto";
-import { config, todayUtc, addDays, dayNumber } from "./config.js";
+import { config, gameToday, addDays, dayNumber, dayStartMs, dayShiftSeconds, getDayRule } from "./config.js";
 import { fcm as realFcm, isFcmToken, dailyMessage } from "./push.js";
 import { col, db } from "./db.js";
 import { replay, generateDaily } from "./godot.js";
 import { mountEconomy, getEconomy, publicEconomy, adminGate } from "./economy.js";
 import { mountOps } from "./ops.js";
+import { mountAdmins, auditWrites } from "./admins.js";
+import { mountSocial, makeFriends } from "./social.js";
+import { mountCampaign, friendsOn } from "./campaign.js";
+import { limited as rateLimited, durableLimited, setLimits } from "./ratelimit.js";
+import { cached, bust, ranked, visibleTop } from "./boards.js";
 import { isDate, isDeviceId, isCountry, isShortId, validSolution, validLevel, solutionFits, publicLevel } from "./validate.js";
 
-// ------------------------------------------------------------------ rate limit (per device / ip, per minute)
-const buckets = new Map();
-function rateLimited(key) {
-  const now = Date.now();
-  const b = buckets.get(key) || { start: now, n: 0 };
-  if (now - b.start > 60000) { b.start = now; b.n = 0; }
-  b.n += 1;
-  buckets.set(key, b);
-  if (buckets.size > 50000) buckets.clear();
-  return b.n > config.rateLimitPerMin;
-}
+// Rate limits: ratelimit.js (in memory, plus a Firestore-backed one for the Godot replays).
 
 export function publicId(deviceId) {
   return createHash("sha256").update("tinker-player:" + deviceId).digest("base64url").slice(0, 10);
@@ -37,20 +32,37 @@ function shortId() {
   return s;
 }
 
-export function createApp({ replayFn = replay, generateFn = generateDaily, fcm = realFcm, playVerify, fetchFn, boardSize = config.boardSize } = {}) {
+export function createApp({ replayFn = replay, generateFn = generateDaily, fcm = realFcm, playVerify, fetchFn, boardSize } = {}) {
   const app = express();
+  // boardSize: a test override; otherwise the console's server.board_size.
+  if (boardSize) app.locals.boardSize = boardSize;
   // rawBody: the Stripe webhook signature is over the exact bytes received.
   app.use(express.json({ limit: config.maxLevelBytes, verify: (req, _res, buf) => { if (req.originalUrl === "/stripe/webhook") req.rawBody = buf; } }));
   app.disable("x-powered-by");
+  // The console settings (cached 15 s) carry the day rule and the rate limits: load them before any
+  // route reads the game date. A Firestore hiccup leaves the last known values in place.
+  app.use(async (_req, _res, next) => {
+    try { setLimits((await getEconomy()).server); } catch (e) { console.error("settings unavailable:", e?.message || e); }
+    next();
+  });
 
-  app.get("/health", (_req, res) => res.json({ ok: true, today: todayUtc(), emulator: config.emulator }));
+  app.get("/health", (_req, res) => res.json({ ok: true, today: gameToday(), emulator: config.emulator }));
   // Game rules for clients (cached by the game; it falls back to its own defaults offline).
   // economy: features on/off, prices, rewards, ads and products, all set in the admin console.
   app.get("/config", async (_req, res, next) => {
     try {
-      const eco = publicEconomy(await getEconomy());
+      const cfg = await getEconomy();
+      const eco = publicEconomy(cfg);
       res.set("Cache-Control", "public, max-age=60");
-      res.json({ tries_limit: config.triesLimit, tries_window_hours: config.triesWindowHours, economy: eco });
+      res.json({
+        // tries_limit / tries_window_hours: read by installed apps (0.3.x); newer ones use economy.tries.
+        tries_limit: cfg.tries.start, tries_window_hours: cfg.tries.wait_hours, economy: eco,
+        // The game's date: today, and seconds to add to UTC unix time so its UTC date is the game date.
+        today: gameToday(), day_offset_s: dayShiftSeconds(), day: getDayRule(),
+        board_size: app.locals.boardSize || cfg.server.board_size,
+        // Empty = keep the address built into the app (item 35: the move to the VM is a setting).
+        api_base_url: cfg.server.api_base_url, public_base_url: cfg.server.public_base_url,
+      });
     } catch (e) { next(e); }
   });
 
@@ -118,7 +130,10 @@ export function createApp({ replayFn = replay, generateFn = generateDaily, fcm =
   app.get("/daily/:date", async (req, res) => {
     const { date } = req.params;
     if (!isDate(date)) return res.status(400).json({ error: "bad date" });
-    if (date > addDays(todayUtc(), 1)) return res.status(404).json({ error: "not yet" });
+    // Not before its day begins (Codex/Bassel item 34: tomorrow's puzzle was served a day early). A few
+    // minutes early is allowed for device clocks that run fast (server.daily_early_minutes).
+    const early = (await getEconomy()).server.daily_early_minutes * 60000;
+    if (Date.now() + early < dayStartMs(date)) return res.status(404).json({ error: "not yet" });
     const snap = await col.daily().doc(date).get();
     if (!snap.exists) return res.status(404).json({ error: "no level for this date" });
     res.set("Cache-Control", "public, max-age=300");
@@ -131,14 +146,14 @@ export function createApp({ replayFn = replay, generateFn = generateDaily, fcm =
     if (!isDeviceId(device_id)) return res.status(400).json({ error: "bad device_id" });
     if (rateLimited("score:" + device_id)) return res.status(429).json({ error: "slow down" });
     if (!isDate(date)) return res.status(400).json({ error: "bad date" });
-    const today = todayUtc();
+    const today = gameToday();
     if (date !== today && date !== addDays(today, -1)) return res.status(400).json({ error: "date not open for submission" });
     const e = validSolution(solution);
     if (e) return res.status(400).json({ error: e });
-    // A run can't have lasted longer than the time since its day began (00:00 UTC): up to ~48 h for
-    // yesterday's puzzle, which stays open until today ends. +1 h slack for device clock skew.
-    const maxMs = Date.now() - Date.parse(date + "T00:00:00Z") + 3600000;
-    if (!Number.isInteger(elapsed_ms) || elapsed_ms < 0 || elapsed_ms > maxMs) return res.status(400).json({ error: "bad elapsed_ms" });
+    // A run can't have lasted longer than the time since its day began: up to ~48 h for yesterday's
+    // puzzle, which stays open until today ends. +1 h slack for device clock skew. 0 is never a time.
+    const maxMs = Date.now() - dayStartMs(date) + 3600000;
+    if (!Number.isInteger(elapsed_ms) || elapsed_ms < 1 || elapsed_ms > maxMs) return res.status(400).json({ error: "bad elapsed_ms" });
     const ctry = isCountry(country) ? country : "ZZ";
     const dailySnap = await col.daily().doc(date).get();
     if (!dailySnap.exists) return res.status(404).json({ error: "no level for this date" });
@@ -151,10 +166,17 @@ export function createApp({ replayFn = replay, generateFn = generateDaily, fcm =
       const reward = await app.locals.earnDaily?.(device_id, date).catch(() => null);
       return res.status(409).json({ error: "already submitted", entry: existing.data(), coins_added: reward?.coins_added || 0 });
     }
+    // Replays cost a Godot run: limited per device per minute in Firestore (survives restarts).
+    if (await durableLimited("score:" + device_id)) return res.status(429).json({ error: "slow down" });
     // The proof: replay on the server with the same simulation.
     const r = await replayFn(level, solution);
     if (!r.ok) return res.status(400).json({ error: "replay failed: " + r.error });
     if (r.result !== "goal") return res.status(422).json({ error: "solution does not reach the goal", result: r.result });
+    // A time the run itself makes impossible: shorter than the machine's own run (the replay's ticks
+    // at 60 per second, scaled for fast-forward), plus time to place each part (console: server.elapsed_*).
+    const S = (await getEconomy()).server;
+    const floor = Math.round(S.elapsed_min_ms + S.elapsed_ms_per_part * (r.parts || 0) + S.elapsed_sim_factor * ((r.ticks || 0) * 1000 / 60));
+    if (elapsed_ms < floor) return res.status(400).json({ error: "bad elapsed_ms", min_ms: floor });
     const entry = {
       date, device_id, country: ctry, parts: r.parts, ms: elapsed_ms, hash: r.hash, ticks: r.ticks,
       name: typeof name === "string" ? name.slice(0, 24) : "",
@@ -171,6 +193,7 @@ export function createApp({ replayFn = replay, generateFn = generateDaily, fcm =
       throw err;
     }
     await col.devices().doc(device_id).set({ country: ctry, last_seen: entry.created_at, name: entry.name }, { merge: true });
+    bust("daily:" + date + ":");
     // The reward first: the entry is already stored, so nothing after this point may cost the player
     // their Daily coins. A failing rank count answers rank 0 ("unknown" for every client; never null:
     // installed clients do int(rank) and GDScript cannot convert null; Codex PR #10) instead of a 500.
@@ -180,10 +203,13 @@ export function createApp({ replayFn = replay, generateFn = generateDaily, fcm =
   });
 
   // ---------------------------------------------------------------- board
-  // Rank by parts asc, then ms asc. Top N plus the caller's own row (scope global or country).
+  // Rank by parts asc, then ms asc. Top N plus the caller's own row (scope global or country), plus the
+  // caller's friends with their ranks (item 43). Demo players are hidden when server.hide_test_users.
   app.get("/board/:date", async (req, res) => {
     const { date } = req.params;
     if (!isDate(date)) return res.status(400).json({ error: "bad date" });
+    const cfg = await getEconomy();
+    const S = cfg.server;
     const scope = req.query.scope === "country" ? "country" : "global";
     const deviceId = isDeviceId(req.query.device_id) ? req.query.device_id : null;
     let country = isCountry(req.query.country) ? req.query.country : null;
@@ -195,29 +221,39 @@ export function createApp({ replayFn = replay, generateFn = generateDaily, fcm =
     if (scope === "country" && !country) return res.status(400).json({ error: "country required for country scope" });
     // One leaderboard per response: on a country board, my row only appears if my entry is in it.
     if (scope === "country" && mine && mine.country !== country) mine = null;
-    let q = col.scores().where("date", "==", date);
-    if (scope === "country") q = q.where("country", "==", country);
-    q = q.orderBy("parts", "asc").orderBy("ms", "asc").limit(boardSize);
-    const snap = await q.get();
+    const size = app.locals.boardSize || S.board_size;
+    const q0 = (sc) => {
+      let q = col.scores().where("date", "==", date);
+      if (sc === "country") q = q.where("country", "==", country);
+      return q;
+    };
+    const top = await cached(`daily:${date}:${scope}:${country || ""}:${S.hide_test_users}:${size}`, S.board_cache_seconds, () =>
+      visibleTop(async (n) => (await q0(scope).orderBy("parts", "asc").orderBy("ms", "asc").limit(n).get()).docs, size, S.hide_test_users));
     // Competition ranking ("1, 1, 3"), the same policy as rankOf: a row's rank is 1 + the number of
     // entries strictly better (fewer parts, or same parts and faster). Ties share a rank.
-    const rows = [];
-    snap.docs.forEach((d, i) => {
-      const e = d.data();
-      const prev = rows[i - 1];
-      const rank = prev && prev._parts === e.parts && prev._ms === e.ms ? prev.rank : i + 1;
-      rows.push({ ...row(e, rank, deviceId), _parts: e.parts, _ms: e.ms });
-    });
-    for (const r of rows) { delete r._parts; delete r._ms; }
+    const rows = ranked(top, (a, b) => a.parts === b.parts && a.ms === b.ms).map(({ e, rank }) => row(e, rank, deviceId));
+    // Hidden demo players ahead of an entry are not counted in its rank.
+    const testAhead = {};
+    const rankFor = async (e, sc) => {
+      let n = await rankOf(date, sc, e);
+      if (S.hide_test_users) {
+        testAhead[sc] = testAhead[sc] || (await q0(sc).where("test", "==", true).limit(200).get()).docs.map((d) => d.data());
+        n -= testAhead[sc].filter((t) => t.parts < e.parts || (t.parts === e.parts && t.ms < e.ms)).length;
+      }
+      return n;
+    };
     // My row: straight from the top N when I am in it, otherwise counted. A failing count must never
     // take the whole board down (Bassel 2026-11-05: "Board unavailable: Internal").
     let own = rows.find((r) => r.is_me) || null;
-    if (mine && !own) {
-      try { own = row(mine, await rankOf(date, scope, mine), deviceId); }
+    if (mine && !own && !(S.hide_test_users && mine.test)) {
+      try { own = row(mine, await rankFor(mine, scope), deviceId); }
       catch (e) { console.error("board rank", date, scope, e?.message || e); }
     }
-    res.set("Cache-Control", "public, max-age=30");
-    res.json({ date, scope, country: scope === "country" ? country : null, rows, me: own });
+    const friends = await friendsOn(deviceId, cfg, rows,
+      async (ids) => (await db.getAll(...ids.map((id) => col.scores().doc(`${date}_${id}`)))).filter((s) => s.exists).map((s) => s.data()),
+      (e) => scope !== "country" || e.country === country, (e) => rankFor(e, scope), (e, rank) => row(e, rank, deviceId), (e) => rankFor(e, "global"));
+    res.set("Cache-Control", `public, max-age=${S.board_cache_seconds}`);
+    res.json({ date, scope, country: scope === "country" ? country : null, board_size: size, rows, me: own, friends });
   });
 
   // device_id is the device's private credential (it authorises /score and /push/register), so it is
@@ -265,6 +301,7 @@ export function createApp({ replayFn = replay, generateFn = generateDaily, fcm =
     const e = validLevel(level);
     if (e) return res.status(400).json({ error: e });
     if (!solutionFits(level, level.reference_solution)) return res.status(400).json({ error: "author solution does not fit tray/slots" });
+    if (await durableLimited("level:" + device_id)) return res.status(429).json({ error: "slow down" });
     const r = await replayFn(level, level.reference_solution);
     if (!r.ok) return res.status(400).json({ error: "replay failed: " + r.error });
     if (r.result !== "goal") return res.status(422).json({ error: "author solution does not reach the goal", result: r.result });
@@ -314,24 +351,37 @@ export function createApp({ replayFn = replay, generateFn = generateDaily, fcm =
   // ---------------------------------------------------------------- admin (curation)
   const admin = express.Router();
   admin.use(adminGate);
+  admin.use(auditWrites);
   // Pre-generate missing dailies for today .. today+daysAhead. Idempotent; safe for Cloud Scheduler.
   admin.post("/generate", async (req, res) => {
     const days = Math.min(Number(req.query.days || config.daysAhead), 30);
-    const start = todayUtc();
+    const start = gameToday();
     const made = [], skipped = [], failed = [];
     for (let i = 0; i < days; i++) {
       const date = addDays(start, i);
       const ref = col.daily().doc(date);
       if ((await ref.get()).exists) { skipped.push(date); continue; }
-      const g = await generateFn(date, 0);
+      // A generator failure is retried with a new salt (a different random level for the same day);
+      // when every attempt fails, an alert is stored for the console (alerts/{date}).
+      const tries = (await getEconomy()).server.generate_retries;
+      let g = null;
+      const errors = [];
+      for (let salt = 0; salt < tries; salt++) {
+        g = await generateFn(date, salt);
+        if (g.ok) { g.salt = salt; break; }
+        console.error(`generate ${date} salt ${salt} failed: ${g.error}\n${g.detail || ""}`);
+        errors.push({ salt, error: g.error, detail: (g.detail || "").slice(-800) });
+      }
       if (!g.ok) {
-        console.error(`generate ${date} failed: ${g.error}\n${g.detail || ""}`);
-        failed.push({ date, error: g.error, detail: (g.detail || "").slice(-800) });
+        failed.push({ date, error: g.error, detail: (g.detail || "").slice(-800), attempts: errors.length });
+        await col.alerts().doc(date).set({ date, kind: "daily_generation", message: `No Daily for ${date}: the generator failed ${errors.length} times`,
+          errors, acknowledged: false, created_at: new Date().toISOString() }).catch((e) => console.error("alert write failed", e?.message));
         continue;
       }
       // create(), not set(): a level curated while this one was generating must win.
       try {
-        await ref.create({ date, level: g.level, curated: false, source: "generator", info: g.info, created_at: new Date().toISOString() });
+        await ref.create({ date, level: g.level, curated: false, source: "generator", info: { ...g.info, salt: g.salt }, created_at: new Date().toISOString() });
+        if (g.salt > 0) await col.alerts().doc(date).delete().catch(() => {});
         made.push(date);
       } catch (err) {
         if (err?.code === 6) { skipped.push(date); continue; }
@@ -340,9 +390,20 @@ export function createApp({ replayFn = replay, generateFn = generateDaily, fcm =
     }
     res.json({ made, skipped, failed });
   });
+  // Alerts for the console (a Daily the generator could not make, ...). Open ones first.
+  admin.get("/alerts", async (_req, res) => {
+    const s = await col.alerts().orderBy("created_at", "desc").limit(100).get();
+    res.json({ alerts: s.docs.map((d) => ({ id: d.id, ...d.data() })) });
+  });
+  admin.post("/alerts/:id/ack", async (req, res) => {
+    const ref = col.alerts().doc(String(req.params.id).slice(0, 64));
+    if (!(await ref.get()).exists) return res.status(404).json({ error: "not found" });
+    await ref.update({ acknowledged: true, acknowledged_by: req.admin?.email || "", acknowledged_at: new Date().toISOString() });
+    res.json({ ok: true });
+  });
   // The curation queue: what players will get for the coming days.
   admin.get("/queue", async (_req, res) => {
-    const start = todayUtc();
+    const start = gameToday();
     const snap = await col.daily().where("date", ">=", start).orderBy("date").limit(31).get();
     res.json({ days: snap.docs.map((d) => { const x = d.data(); return { date: x.date, curated: x.curated, source: x.source, template: x.info?.template, title: x.level.title, tray: x.level.tray, slots: x.level.slots }; }) });
   });
@@ -356,19 +417,20 @@ export function createApp({ replayFn = replay, generateFn = generateDaily, fcm =
     const r = await replayFn(level, level.reference_solution);
     if (!r.ok || r.result !== "goal") return res.status(422).json({ error: "reference solution does not reach the goal", detail: r });
     await col.daily().doc(date).set({ date, level: { ...level, id: "d-" + date }, curated: true, source: "curated", created_at: new Date().toISOString() });
+    await col.alerts().doc(date).delete().catch(() => {});
     res.json({ ok: true, date, parts: r.parts });
   });
   // Send "today's puzzle is ready" to the topic — once per day (idempotent: Cloud Scheduler retries
   // must not double-notify). ?dry_run=1 validates with FCM without delivering.
   admin.post("/notify", async (req, res) => {
     if (!config.pushEnabled) return res.json({ ok: true, skipped: "push disabled" });
-    const date = isDate(req.query.date) ? req.query.date : todayUtc();
+    const date = isDate(req.query.date) ? req.query.date : gameToday();
     const dry = req.query.dry_run === "1";
     const daily = await col.daily().doc(date).get();
     if (!daily.exists) return res.status(409).json({ error: "no level for " + date + " (generate first)" });
     const ref = col.push().doc(date);
     if (dry) {
-      const r = await fcm.sendTopic(config.pushTopic, dailyMessage(date, dayNumber(date)), true);
+      const r = await fcm.sendTopic(config.pushTopic, dailyMessage(date, dayNumber(date), (await getEconomy()).push), true);
       return res.json({ ok: true, date, dry_run: true, id: r.id });
     }
     // Claim the day atomically BEFORE sending: of two overlapping calls only one creates the claim.
@@ -381,7 +443,7 @@ export function createApp({ replayFn = replay, generateFn = generateDaily, fcm =
     }
     let r;
     try {
-      r = await fcm.sendTopic(config.pushTopic, dailyMessage(date, dayNumber(date)), false);
+      r = await fcm.sendTopic(config.pushTopic, dailyMessage(date, dayNumber(date), (await getEconomy()).push), false);
     } catch (err) {
       await ref.delete().catch(() => {});
       throw err;
@@ -409,8 +471,12 @@ export function createApp({ replayFn = replay, generateFn = generateDaily, fcm =
   });
   // Admin console page (static, holds no secrets; every call it makes needs the admin token).
   app.get("/admin/ui", (_req, res) => res.set({ "Cache-Control": "no-cache", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer" }).sendFile(staticDir + "admin.html"));
+  app.locals.makeFriends = makeFriends;
+  mountAdmins(app, admin);
   const ecoAdmin = mountEconomy(app, { rateLimited, publicId, replayFn, ...(playVerify ? { playVerify } : {}), ...(fetchFn ? { fetchFn } : {}) });
   mountOps(app, ecoAdmin, { fcm, rateLimited, publicId });
+  mountCampaign(app, { rateLimited, durableLimited, publicId, replayFn });
+  mountSocial(app, { rateLimited, publicId, ensureWallet: app.locals.ensureWallet, ...(fetchFn ? { fetchFn } : {}) });
   app.use("/admin", admin);
   app.use("/admin", ecoAdmin);
 
