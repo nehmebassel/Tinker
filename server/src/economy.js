@@ -24,6 +24,7 @@ import { adminGate, ownerOnly, enabledOwners, auditWrites } from "./admins.js";
 import { campaignScore } from "./campaign.js";
 import { bust } from "./boards.js";
 import { readFile } from "node:fs/promises";
+import { AD_NETWORKS, NETWORK_IDS, networkDefaults, placementDefaults, audienceDefaults, validateAds, publicAds, adSecrets, secretKey, secretEnv, ALL_SECRET_KEYS } from "./adnetworks.js";
 import { join } from "node:path";
 
 export const DEFAULTS = {
@@ -52,12 +53,15 @@ export const DEFAULTS = {
     skip_cost: 100,
     ad_reward_coins: 15,
     ad_reward_tries: 1,
+    ad_reward_hints: 0,          // hints for a rewarded ad (0 = the ad gives coins or tries only)
     ads_per_day_cap: 6,          // rewarded ads per device per UTC day
     referral_inviter: 100,       // paid when the invited friend solves their first level
     referral_invitee: 50,        // paid when the code is claimed
   },
   ads: {
-    provider: "house",           // house (placeholder, works everywhere) | h5 (web: Google H5 Games Ads) | admob (Android)
+    // house (placeholder, works everywhere) | h5 (web: Google H5 Games Ads) | admob (Android, AdMob only)
+    // | networks (Android: the networks switched on below, in each placement's order; house ad as fallback)
+    provider: "house",
     h5_client_id: "",            // ca-pub-... (AdSense, H5 Games Ads approved)
     h5_test_mode: true,
     admob_app_id: "",
@@ -66,6 +70,11 @@ export const DEFAULTS = {
     interstitial_every_levels: 4,
     est_ecpm_rewarded_usd: 8,    // estimate only, for the ledger; the ad network's report is the truth
     est_ecpm_interstitial_usd: 4,
+    est_ecpm_banner_usd: 0.5,
+    est_ecpm_app_open_usd: 5,
+    networks: networkDefaults(),        // one card per ad network in the console (adnetworks.js)
+    placements: placementDefaults(),    // per format: order of networks, caps, cooldowns
+    audience: audienceDefaults(),       // 13+, not Families, Teen ad ceiling, non-personalised by default
   },
   payments: {
     mode: "test",                // test: purchases are granted free and marked TEST | live: real stores only
@@ -199,10 +208,22 @@ export async function getEconomy(force = false) {
   const raw = snap.exists ? snap.data() : {};
   const cfg = merge(DEFAULTS, raw);
   cfg.products = cfg.products.map(normProduct);
+  migrateAds(cfg);
   setDayRule(cfg.day);
   cache = { at: Date.now(), cfg, version: Number.isInteger(raw.version) ? raw.version : 0 };
   return cfg;
 }
+// AdMob ids saved before the Ads tab (2026-12-18) move into the AdMob card; the old fields stay filled
+// from the card, because installed 0.3.x games read them.
+export function migrateAds(cfg) {
+  const a = cfg.ads, m = a.networks.admob;
+  if (!m.app_id_android && a.admob_app_id) m.app_id_android = a.admob_app_id;
+  if (!m.rewarded_unit && a.admob_rewarded_unit) m.rewarded_unit = a.admob_rewarded_unit;
+  if (!m.interstitial_unit && a.admob_interstitial_unit) m.interstitial_unit = a.admob_interstitial_unit;
+  a.admob_app_id = m.app_id_android; a.admob_rewarded_unit = m.rewarded_unit; a.admob_interstitial_unit = m.interstitial_unit;
+  for (const id of NETWORK_IDS) a.networks[id] = merge(networkDefaults()[id], a.networks[id] || {});
+}
+
 export async function economyVersion() { await getEconomy(); return cache.version; }
 export function dropEconomyCache() { cache = { at: 0, cfg: null, version: 0 }; }
 
@@ -220,6 +241,25 @@ async function getSecrets() {
   return { ...out, _source: source };
 }
 
+// For the console: each ad secret masked, where it comes from, and the env var that should hold it.
+async function adSecretsView(cfg) {
+  const snap = await S().doc("secrets").get();
+  const all = adSecrets(process.env, snap.exists ? snap.data() : {}, cfg.admin.allow_secrets_in_firestore);
+  const out = {};
+  for (const n of AD_NETWORKS) for (const x of n.secrets) {
+    const k = secretKey(n.id, x.k);
+    out[k] = { masked: mask(all[k].value), source: all[k].source, env: secretEnv(n.id, x.k) };
+  }
+  return out;
+}
+
+// Server-side use (reward callbacks, revenue reports): the value of one ad secret, or "".
+export async function adSecret(net, key) {
+  const cfg = await getEconomy();
+  const snap = await S().doc("secrets").get();
+  return adSecrets(process.env, snap.exists ? snap.data() : {}, cfg.admin.allow_secrets_in_firestore)[secretKey(net, key)]?.value || "";
+}
+
 function mask(v) {
   return v ? "••••" + String(v).slice(-4) : "";
 }
@@ -233,6 +273,7 @@ export function publicEconomy(cfg) {
       provider: cfg.ads.provider, h5_client_id: cfg.ads.h5_client_id, h5_test_mode: cfg.ads.h5_test_mode,
       admob_app_id: cfg.ads.admob_app_id, admob_rewarded_unit: cfg.ads.admob_rewarded_unit,
       admob_interstitial_unit: cfg.ads.admob_interstitial_unit, interstitial_every_levels: cfg.ads.interstitial_every_levels,
+      ...publicAds(cfg.ads),
     },
     payments: { mode: cfg.payments.mode, google_play: cfg.payments.google_play, stripe: cfg.payments.stripe, apple: cfg.payments.apple, currency: cfg.payments.currency },
     legal: { company: cfg.legal.company, contact_email: cfg.legal.contact_email, website: cfg.legal.website },
@@ -252,7 +293,9 @@ export function publicEconomy(cfg) {
 // Server-side checks for a config saved from the console.
 const IANA_OK = (tz) => { try { new Intl.DateTimeFormat("en-US", { timeZone: tz }); return true; } catch { return false; } };
 export function validateConfig(cfg) {
-  if (!["house", "h5", "admob"].includes(cfg.ads.provider)) return "bad ad provider";
+  if (!["house", "h5", "admob", "networks"].includes(cfg.ads.provider)) return "bad ad provider";
+  const adErr = validateAds(cfg.ads);
+  if (adErr) return adErr;
   if (!["test", "live"].includes(cfg.payments.mode)) return "bad payments mode";
   const ids = new Set();
   for (const p of cfg.products) {
@@ -283,6 +326,14 @@ export function validateConfig(cfg) {
   return "";
 }
 
+// Who showed an ad: house, h5 or one of the console's networks. Anything else books as house (no revenue).
+function adProvider(p) { return p === "h5" || NETWORK_IDS.includes(p) ? p : "house"; }
+function adIsTest(cfg, provider) {
+  if (provider === "house") return true;
+  if (provider === "h5") return Boolean(cfg.ads.h5_test_mode);
+  return Boolean(cfg.ads.networks[provider]?.test_mode);
+}
+
 function newCode() {
   const a = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   let s = "";
@@ -301,6 +352,7 @@ function walletView(w, cfg) {
     streak: w.streak || 0,
     bonus_today: w.last_bonus_date === gameToday(),
     ads_left_today: Math.max(0, cfg.economy.ads_per_day_cap - (w.ads_date === gameToday() ? w.ads_count || 0 : 0)),
+    free_hints: w.free_hints || 0,
     bought: w.bought || [],
     owned: { skins: w.owned?.skins || [], worlds: w.owned?.worlds || [], entitlements: w.owned?.entitlements || [] },
   };
@@ -598,10 +650,13 @@ export function mountEconomy(app, { rateLimited, playVerify = verifyGooglePlay, 
       const item = req.body.item;
       if (!SPEND_ITEMS[item]) return bad(res, 400, "bad item");
       if (!cfg.features.coins || !cfg.features[SPEND_FEATURE[item]]) return bad(res, 403, item + " is off");
-      const cost = cfg.economy[SPEND_ITEMS[item]];
+      let cost = cfg.economy[SPEND_ITEMS[item]];
+      // A hint earned from a rewarded ad (economy.ad_reward_hints) is used before coins.
+      const freeHint = item === "hint" && ((await W().doc(d).get()).data()?.free_hints || 0) > 0;
+      if (freeHint) cost = 0;
       // The client sends the price it showed; a price changed meanwhile in the console is not charged
       // silently: 409 with the new price, the client refreshes its rules (Codex PR #9).
-      if (req.body.expected_cost !== undefined && Number(req.body.expected_cost) !== cost) return res.status(409).json({ error: "price changed", cost });
+      if (!freeHint && req.body.expected_cost !== undefined && Number(req.body.expected_cost) !== cost) return res.status(409).json({ error: "price changed", cost });
       const ref = typeof req.body.ref === "string" ? req.body.ref.slice(0, 40) : "";
       // Optional operation id: a retry after a lost response is answered "done" without a second debit,
       // so the client can still deliver what was bought (Codex PR #9).
@@ -611,9 +666,15 @@ export function mountEconomy(app, { rateLimited, playVerify = verifyGooglePlay, 
         const ops = w.spend_ops || [];
         replay = op !== "" && ops.includes(op);
         if (replay) return { coins: 0 };
-        return { coins: -cost, set: op ? { spend_ops: [...ops, op].slice(-50) } : {}, ledger: [{ kind: "coins", type: "spend_" + item, ref, coins: -cost }] };
+        const set = op ? { spend_ops: [...ops, op].slice(-50) } : {};
+        if (freeHint) {
+          if ((w.free_hints || 0) < 1) throw { status: 409, error: "the free hint was already used", cost: cfg.economy.hint_cost };
+          set.free_hints = w.free_hints - 1;
+          return { coins: 0, set, ledger: [{ kind: "coins", type: "spend_hint_free", ref, coins: 0 }] };
+        }
+        return { coins: -cost, set, ledger: [{ kind: "coins", type: "spend_" + item, ref, coins: -cost }] };
       });
-      res.json({ ok: true, item, cost, replay, wallet: walletView(w, cfg) });
+      res.json({ ok: true, item, cost, free: freeHint, replay, wallet: walletView(w, cfg) });
     } catch (e) { fail(res, e); }
   });
 
@@ -647,18 +708,26 @@ export function mountEconomy(app, { rateLimited, playVerify = verifyGooglePlay, 
     try {
       const cfg = await getEconomy();
       if (!cfg.features.rewarded_ads) return bad(res, 403, "rewarded ads are off");
-      const reward = req.body.reward === "try" ? "try" : "coins";
-      const provider = ["house", "h5", "admob"].includes(req.body.provider) ? req.body.provider : "house";
+      const E = cfg.economy;
+      // What one ad gives is set in the console (Ads tab): coins, tries or hints. A reward set to 0 is not offered.
+      const reward = req.body.reward === "try" ? "try" : req.body.reward === "hint" ? "hint" : "coins";
+      if (reward === "hint" && !(E.ad_reward_hints > 0)) return bad(res, 403, "ads don't give hints");
+      const provider = adProvider(req.body.provider);
       const today = gameToday();
-      const coins = reward === "coins" && cfg.features.coins ? cfg.economy.ad_reward_coins : 0;
+      const coins = reward === "coins" && cfg.features.coins ? E.ad_reward_coins : 0;
+      const hints = reward === "hint" ? E.ad_reward_hints : 0;
       const est = provider === "house" ? 0 : cfg.ads.est_ecpm_rewarded_usd / 1000;
+      const cooldownMs = (cfg.ads.placements.rewarded.cooldown_seconds || 0) * 1000;
       const w = await mutate(d, cfg, async (w) => {
         const n = w.ads_date === today ? w.ads_count || 0 : 0;
-        if (n >= cfg.economy.ads_per_day_cap) throw { status: 429, error: "no more rewarded ads today" };
-        return { coins, set: { ads_date: today, ads_count: n + 1 },
-          ledger: [{ kind: "money", type: "ad_rewarded", source: provider, product: reward, amount_usd: est, coins, estimated: true, test: provider === "house" || cfg.ads.h5_test_mode && provider === "h5" }] };
+        if (n >= E.ads_per_day_cap) throw { status: 429, error: "no more rewarded ads today" };
+        if (cooldownMs && w.ads_last_at && Date.now() - Date.parse(w.ads_last_at) < cooldownMs) throw { status: 429, error: "wait a little before the next ad" };
+        const set = { ads_date: today, ads_count: n + 1, ads_last_at: new Date().toISOString() };
+        if (hints) set.free_hints = (w.free_hints || 0) + hints;
+        return { coins, set,
+          ledger: [{ kind: "money", type: "ad_rewarded", source: provider, product: reward, amount_usd: est, coins, estimated: true, test: adIsTest(cfg, provider) }] };
       });
-      res.json({ ok: true, reward, coins_added: coins, tries_added: reward === "try" ? cfg.economy.ad_reward_tries : 0, wallet: walletView(w, cfg) });
+      res.json({ ok: true, reward, coins_added: coins, tries_added: reward === "try" ? E.ad_reward_tries : 0, hints_added: hints, wallet: walletView(w, cfg) });
     } catch (e) { fail(res, e); }
   });
 
@@ -666,9 +735,11 @@ export function mountEconomy(app, { rateLimited, playVerify = verifyGooglePlay, 
     const d = guard(req, res, "imp"); if (!d) return;
     try {
       const cfg = await getEconomy();
-      const provider = ["house", "h5", "admob"].includes(req.body.provider) ? req.body.provider : "house";
-      await ledger({ kind: "money", type: "ad_interstitial", source: provider, device_id: d, estimated: true,
-        amount_usd: provider === "house" ? 0 : cfg.ads.est_ecpm_interstitial_usd / 1000, test: provider === "house" || cfg.ads.h5_test_mode && provider === "h5" });
+      const provider = adProvider(req.body.provider);
+      // interstitial (default, what 0.3.x sends), banner or app_open.
+      const format = ["banner", "app_open"].includes(req.body.format) ? req.body.format : "interstitial";
+      await ledger({ kind: "money", type: "ad_" + format, source: provider, device_id: d, estimated: true,
+        amount_usd: provider === "house" ? 0 : cfg.ads["est_ecpm_" + format + "_usd"] / 1000, test: adIsTest(cfg, provider) });
       res.json({ ok: true });
     } catch (e) { fail(res, e); }
   });
@@ -856,7 +927,8 @@ export function mountEconomy(app, { rateLimited, playVerify = verifyGooglePlay, 
     res.json({ config: cfg, version: cache.version, today: gameToday(), defaults: DEFAULTS,
       secrets: { stripe_secret_key: mask(sec.stripe_secret_key), stripe_webhook_secret: mask(sec.stripe_webhook_secret), source: sec._source },
       env: { play_games_client_secret: Boolean(config.playGamesClientSecret), facebook_app_secret: Boolean(config.facebookAppSecret), admin_session_key: Boolean(config.adminSessionKey) },
-      android_package: config.androidPackage, webhook_url: "/stripe/webhook" });
+      android_package: config.androidPackage, webhook_url: "/stripe/webhook",
+      ad_networks: AD_NETWORKS, ad_secrets: await adSecretsView(cfg) });
   });
   // Saves the whole config. `version` (from GET) makes a save from a stale page fail with 409 and the
   // current config, instead of silently undoing another admin's change. Callers that send no version
@@ -886,6 +958,24 @@ export function mountEconomy(app, { rateLimited, playVerify = verifyGooglePlay, 
     }
     dropEconomyCache();
     res.json({ ok: true, config: await getEconomy(true), version: cache.version });
+  });
+  // Server-only keys of the ad networks (reporting, server-to-server rewards). Same rule as Stripe:
+  // the environment first; saving here only when an owner allowed keys in the database.
+  admin.put("/ad-secrets", ownerOnly, async (req, res) => {
+    if (!(await getEconomy()).admin.allow_secrets_in_firestore) {
+      return bad(res, 403, "keys belong in the server environment (Secret Manager), e.g. " + secretEnv("unity", "s2s_secret"));
+    }
+    const upd = {};
+    for (const k of ALL_SECRET_KEYS) {
+      const v = req.body?.[k];
+      if (typeof v === "string" && v && !v.startsWith("••••")) {
+        if (v.length > 4000) return bad(res, 400, k + " is too long");
+        upd[k] = v.trim();
+      }
+      if (v === null) upd[k] = "";
+    }
+    await S().doc("secrets").set(upd, { merge: true });
+    res.json({ ok: true, ad_secrets: await adSecretsView(await getEconomy(true)) });
   });
   admin.delete("/secrets", ownerOnly, async (_req, res) => {
     await S().doc("secrets").delete();

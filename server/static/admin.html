@@ -69,7 +69,7 @@ textarea{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:
 "use strict";
 const TABS = [["overview","Overview"],["players","Players"],["push","Push"],["ledger","Ledger"],["features","Features"],["economy","Prices & rewards"],["ads","Ads"],["store","Store"],["server","Server & boards"],["tries","Tries"],["social","Friends & sign-in"],["alerts","Alerts"],["admins","Admins"],["tools","Test users"]];
 const FEAT = {coins:"Coins (master switch for the whole economy)",daily_bonus:"Daily login bonus + streak",refill_tries_on_new_level:"Refill tries when a new level is reached",extra_tries:"Buy a try / a full refill with coins",hints:"Hints: show where one part goes (campaign)",skip:"Skip a level with coins (campaign)",rewarded_ads:"Rewarded ads (watch an ad → a try or coins)",interstitial_ads:"Interstitial ads between levels",purchases:"Shop: coin packs and no-ads passes",referrals:"Invite friends (both get coins)"};
-const ECO = {start_coins:"Coins a new player starts with",level_reward:"Coins for a campaign level's first solve",daily_reward:"Coins for solving the Daily",daily_bonus:"Daily login bonus",streak_step:"Extra bonus per consecutive day",streak_max:"Streak cap (days)",extra_try_cost:"Cost: one extra try",refill_cost:"Cost: refill all tries",hint_cost:"Cost: a hint",skip_cost:"Cost: skip a level",ad_reward_coins:"Coins for a rewarded ad",ad_reward_tries:"Tries for a rewarded ad",ads_per_day_cap:"Rewarded ads per player per day",referral_inviter:"Coins to the inviter (when the friend solves a level)",referral_invitee:"Coins to the invited friend"};
+const ECO = {start_coins:"Coins a new player starts with",level_reward:"Coins for a campaign level's first solve",daily_reward:"Coins for solving the Daily",daily_bonus:"Daily login bonus",streak_step:"Extra bonus per consecutive day",streak_max:"Streak cap (days)",extra_try_cost:"Cost: one extra try",refill_cost:"Cost: refill all tries",hint_cost:"Cost: a hint",skip_cost:"Cost: skip a level",referral_inviter:"Coins to the inviter (when the friend solves a level)",referral_invitee:"Coins to the invited friend"};
 // auth: {kind:"bearer"|"token", value}. A bearer session comes from /admin/login; "token" is the shared admin token.
 let auth = JSON.parse(sessionStorage.getItem("tinker_admin_auth") || "null"), me = null, data = null, tab = location.hash.slice(1) || "overview";
 const $ = (s) => document.querySelector(s);
@@ -115,7 +115,8 @@ const opId = () => "op-" + (crypto.randomUUID ? crypto.randomUUID() : Date.now()
 function renderTabs(){ $("#tabs").innerHTML = TABS.map(([k,v]) => `<button data-k="${k}" class="${k===tab?"on":""}">${v}</button>`).join(""); $("#tabs").onclick = (e) => { const k = e.target.dataset.k; if (k) show(k); }; }
 function show(k){ const views = {overview,features,economy,ads,store,ledger,players,push,server,tries,social,alerts,admins,tools}; if (!views[k]) k = "overview"; tab = k; location.hash = k; renderTabs(); views[k](); }
 function sw(path, on){ return `<span class="switch"><input type="checkbox" data-p="${path}" ${on?"checked":""}><i></i></span>`; }
-function collect(){ document.querySelectorAll("[data-p]").forEach((el) => { const [a,b] = el.dataset.p.split("."); let v = el.type==="checkbox" ? el.checked : el.type==="number" ? Number(el.value) : el.value; data.config[a][b] = v; }); }
+// data-p="a.b" or deeper ("ads.networks.admob.app_id_android"); data-list: comma-separated text -> array.
+function collect(){ document.querySelectorAll("[data-p]").forEach((el) => { const ks = el.dataset.p.split("."); let o = data.config; for (const k of ks.slice(0,-1)) o = o[k] ??= {}; const v = el.type==="checkbox" ? el.checked : el.type==="number" ? Number(el.value) : el.dataset.list !== undefined ? el.value.split(",").map((x) => x.trim()).filter(Boolean) : el.value.trim(); o[ks.at(-1)] = v; }); }
 const num = (path, v, min = 0, step = 1, hint = "") => `<input type="number" min="${min}" step="${step}" data-p="${path}" value="${v}">`;
 const txt = (path, v, wide = true) => `<input ${wide ? 'class="wide"' : ""} type="text" data-p="${path}" value="${esc(v)}">`;
 const row = (label, hint, ctl) => `<label class="row"><span>${label}${hint ? `<small>${hint}</small>` : ""}</span>${ctl}</label>`;
@@ -159,19 +160,73 @@ function economy(){
   ${Object.entries(ECO).map(([k,t]) => `<label class="row"><span>${t}</span><input type="number" min="0" step="1" data-p="economy.${k}" value="${data.config.economy[k]}"></label>`).join("")}</div>${saveBar}`;
 }
 function ads(){
-  const a = data.config.ads;
-  $("#view").innerHTML = `<div class="card"><h2>Ads</h2><p class="hint"><b>house</b> = built-in placeholder ad (works now, earns nothing). <b>h5</b> = Google H5 Games Ads in the browser (needs an approved AdSense account). <b>admob</b> = Google AdMob in the Android app (needs the AdMob app + ad units).</p>
-  <label class="row"><span>Provider</span><select data-p="ads.provider">${["house","h5","admob"].map((p) => `<option ${a.provider===p?"selected":""}>${p}</option>`).join("")}</select></label>
-  <label class="row"><span>H5 Games Ads client id<small>ca-pub-…</small></span><input class="wide" type="text" data-p="ads.h5_client_id" value="${esc(a.h5_client_id)}"></label>
-  <label class="row"><span>H5 test mode<small>Google shows test ads; nothing is earned</small></span>${sw("ads.h5_test_mode", a.h5_test_mode)}</label>
-  <label class="row"><span>AdMob app id</span><input class="wide" type="text" data-p="ads.admob_app_id" value="${esc(a.admob_app_id)}"></label>
-  <label class="row"><span>AdMob rewarded unit id</span><input class="wide" type="text" data-p="ads.admob_rewarded_unit" value="${esc(a.admob_rewarded_unit)}"></label>
-  <label class="row"><span>AdMob interstitial unit id</span><input class="wide" type="text" data-p="ads.admob_interstitial_unit" value="${esc(a.admob_interstitial_unit)}"></label>
-  <label class="row"><span>Interstitial every N levels</span><input type="number" min="1" data-p="ads.interstitial_every_levels" value="${a.interstitial_every_levels}"></label>
-  <label class="row"><span>Estimated eCPM, rewarded (USD)<small>for the ledger estimate only; the network's report is the truth</small></span><input type="number" min="0" step="0.1" data-p="ads.est_ecpm_rewarded_usd" value="${a.est_ecpm_rewarded_usd}"></label>
-  <label class="row"><span>Estimated eCPM, interstitial (USD)</span><input type="number" min="0" step="0.1" data-p="ads.est_ecpm_interstitial_usd" value="${a.est_ecpm_interstitial_usd}"></label>
-  </div>${saveBar}`;
+  const a = data.config.ads, E = data.config.economy, F = data.config.features, AU = a.audience, P = a.placements, nets = data.ad_networks || [];
+  const ids = nets.map((n) => n.id).join(", ");
+  const secRow = (n, x) => { const k = `ad_${n.id}_${x.k}`, st = data.ad_secrets?.[k] || {}; const src = st.source === "env" ? "set in the server environment" : st.source === "firestore" ? "stored in the database " + st.masked : st.source === "firestore-off" ? "a stored copy exists but saving keys in the database is off" : "not set"; return row(esc(x.label), `server only · env ${esc(st.env || "")} · ${src}`, `<input class="wide" type="password" data-sec="${k}" placeholder="${st.masked ? esc(st.masked) : "paste to save in the database"}" ${data.config.admin.allow_secrets_in_firestore && isOwner() ? "" : "disabled"}>`); };
+  const card = (n) => { const c = a.networks[n.id] || {}; return `<details class="card" style="margin-top:12px" ${c.enabled ? "open" : ""}><summary><b>${esc(n.label)}</b> <span class="tag ${c.enabled?"t-real":"t-test"}">${c.enabled?"on":"off"}</span>${c.enabled && c.test_mode ? ' <span class="tag t-test">test ads</span>' : ""}</summary>
+    <p class="hint">${esc(n.hint)} Max ad rating supported: ${n.rating ? "yes" : "set it in the network's own dashboard"} · non-personalised flag: ${n.npa ? "yes" : "no"}.</p>
+    ${row("Use this network", "its ads join the placements whose order lists <code>" + n.id + "</code>", sw(`ads.networks.${n.id}.enabled`, c.enabled))}
+    ${row("Test ads", "the network shows test ads; nothing is earned and the ledger marks them TEST", sw(`ads.networks.${n.id}.test_mode`, c.test_mode))}
+    ${n.fields.map((f) => row(esc(f.label), "sent to the game", txt(`ads.networks.${n.id}.${f.k}`, c[f.k] || ""))).join("")}
+    ${n.secrets.map((x) => secRow(n, x)).join("")}</details>`; };
+  const order = (p) => row("Network order", `first with an ad wins, the house ad is last; ids: ${esc(ids)}`, `<input class="wide" type="text" data-list data-p="ads.placements.${p}.order" value="${esc((P[p].order || []).join(", "))}">`);
+  $("#view").innerHTML = `
+  <div class="card"><h2>Ads</h2>
+  <div class="warn">Tinker is <b>13+</b> and <b>not in Google Play's Families programme</b>, so any network below may be used. Ads are capped at <b>Teen (T)</b> content, and the game asks no age, so everyone's age is unknown and gets <b>non-personalised</b> ads while that switch is on. Each network's sign-up and terms are yours to accept in its own dashboard; the Play Console "Contains ads" and Data safety answers are yours to submit (docs/play/DATA_SAFETY.md).</div>
+  ${row("Provider", "house = placeholder (earns nothing) · h5 = Google H5 Games Ads in the browser · admob = AdMob only · networks = the networks switched on below, in each placement's order", `<select data-p="ads.provider">${["house","h5","admob","networks"].map((p) => `<option ${a.provider===p?"selected":""}>${p}</option>`).join("")}</select>`)}
+  ${row("H5 Games Ads client id", "ca-pub-… (web build)", txt("ads.h5_client_id", a.h5_client_id))}
+  ${row("H5 test mode", "Google shows test ads; nothing is earned", sw("ads.h5_test_mode", a.h5_test_mode))}
+  </div>
+  <div class="card" style="margin-top:12px"><h2>Who sees ads</h2>
+  ${row("Max ad content rating", "AdMob's ceiling; T = Teen. MA only for an 18+ app", `<select data-p="ads.audience.max_content_rating">${["G","PG","T","MA"].map((r) => `<option ${AU.max_content_rating===r?"selected":""}>${r}</option>`).join("")}</select>`)}
+  ${row("Non-personalised ads when the age is unknown", "the game asks no age, so this is everyone", sw("ads.audience.npa_unknown_age", AU.npa_unknown_age))}
+  ${row("Non-personalised ads under 18", "when an age is known", sw("ads.audience.npa_under_18", AU.npa_under_18))}
+  ${row("Tag users under the age of consent (EEA/UK)", "AdMob TFUA: limited ads for everyone", sw("ads.audience.tag_under_age_of_consent", AU.tag_under_age_of_consent))}
+  </div>
+  <div class="card" style="margin-top:12px"><h2>Rewarded ads <small class="hint">(player chooses to watch)</small></h2>
+  ${row("On", "", sw("features.rewarded_ads", F.rewarded_ads))}
+  ${row("Coins for one ad", "0 = not offered for coins", num("economy.ad_reward_coins", E.ad_reward_coins))}
+  ${row("Tries for one ad", "0 = not offered for tries", num("economy.ad_reward_tries", E.ad_reward_tries))}
+  ${row("Hints for one ad", "0 = not offered for hints", num("economy.ad_reward_hints", E.ad_reward_hints))}
+  ${row("Most ads per player per day", "", num("economy.ads_per_day_cap", E.ads_per_day_cap))}
+  ${row("Most ads per session", "0 = no limit", num("ads.placements.rewarded.per_session_max", P.rewarded.per_session_max))}
+  ${row("Seconds between two ads", "checked by the server too", num("ads.placements.rewarded.cooldown_seconds", P.rewarded.cooldown_seconds))}
+  ${row("From level", "", num("ads.placements.rewarded.min_level", P.rewarded.min_level, 1))}
+  ${order("rewarded")}
+  ${row("Estimated eCPM (USD)", "for the ledger estimate only; the network's report is the truth", num("ads.est_ecpm_rewarded_usd", a.est_ecpm_rewarded_usd, 0, 0.1))}
+  </div>
+  <div class="card" style="margin-top:12px"><h2>Interstitial ads <small class="hint">(between levels, never during a run)</small></h2>
+  ${row("On", "", sw("features.interstitial_ads", F.interstitial_ads))}
+  ${row("Every N levels", "", num("ads.interstitial_every_levels", a.interstitial_every_levels, 1))}
+  ${row("Seconds between two", "", num("ads.placements.interstitial.cooldown_seconds", P.interstitial.cooldown_seconds))}
+  ${row("Most per session", "0 = no limit", num("ads.placements.interstitial.per_session_max", P.interstitial.per_session_max))}
+  ${row("Most per day", "0 = no limit", num("ads.placements.interstitial.per_day_max", P.interstitial.per_day_max))}
+  ${row("From level", "new players see none before this level", num("ads.placements.interstitial.min_level", P.interstitial.min_level, 1))}
+  ${order("interstitial")}
+  ${row("Estimated eCPM (USD)", "", num("ads.est_ecpm_interstitial_usd", a.est_ecpm_interstitial_usd, 0, 0.1))}
+  </div>
+  <div class="card" style="margin-top:12px"><h2>Banner ads</h2>
+  ${row("On", "never on the level screen while building or running", sw("ads.placements.banner.enabled", P.banner.enabled))}
+  ${row("Screens", "", `<select data-p="ads.placements.banner.screens">${["map","levels","map,levels"].map((r) => `<option ${P.banner.screens===r?"selected":""}>${r}</option>`).join("")}</select>`)}
+  ${row("From level", "", num("ads.placements.banner.min_level", P.banner.min_level, 1))}
+  ${order("banner")}
+  ${row("Estimated eCPM (USD)", "", num("ads.est_ecpm_banner_usd", a.est_ecpm_banner_usd, 0, 0.1))}
+  </div>
+  <div class="card" style="margin-top:12px"><h2>App-open ads <small class="hint">(when the game comes back to the front)</small></h2>
+  ${row("On", "", sw("ads.placements.app_open.enabled", P.app_open.enabled))}
+  ${row("Seconds between two", "14400 = 4 hours", num("ads.placements.app_open.cooldown_seconds", P.app_open.cooldown_seconds))}
+  ${row("Most per day", "0 = no limit", num("ads.placements.app_open.per_day_max", P.app_open.per_day_max))}
+  ${row("From level", "", num("ads.placements.app_open.min_level", P.app_open.min_level, 1))}
+  ${order("app_open")}
+  ${row("Estimated eCPM (USD)", "", num("ads.est_ecpm_app_open_usd", a.est_ecpm_app_open_usd, 0, 0.1))}
+  </div>
+  <h2 style="margin-top:20px">Networks</h2>
+  <p class="hint">Public ids go to the game. Server-only keys (reports, reward callbacks) belong in the server environment; saving them here works only when an owner allows keys in the database (Admins → Security).</p>
+  ${nets.map(card).join("")}
+  ${isOwner() && data.config.admin.allow_secrets_in_firestore ? `<div class="savebar"><button class="sec" onclick="saveAdSecrets()">Save server-only keys</button></div>` : ""}
+  ${saveBar}`;
 }
+async function saveAdSecrets(){ const b = {}; document.querySelectorAll("[data-sec]").forEach((el) => { if (el.value) b[el.dataset.sec] = el.value; }); if (!Object.keys(b).length) return toast("Nothing to save"); try { await api("PUT","/ad-secrets",b); data = await api("GET","/economy"); toast("Keys saved"); ads(); } catch(e){ toast(e.message); } }
 function store(){
   const p = data.config.payments;
   $("#view").innerHTML = `<div class="card"><h2>Payments</h2>
