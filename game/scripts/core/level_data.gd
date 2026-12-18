@@ -10,7 +10,8 @@ extends RefCounted
 ##   "fixed": [{"part": "ball", "x": 6, "y": 8, "rot": 0}, ...],
 ##   "tray": [{"part": "plank", "count": 1}],
 ##   "slots": 1,
-##   "reference_solution": [{"part": "plank", "x": 12, "y": 20, "rot": 3}]
+##   "reference_solution": [{"part": "plank", "x": 12, "y": 20, "rot": 3}],
+##   "note": {"title": "Gravity", "text": "Everything falls...", "law": "Gravity"}   (optional)
 ## }
 
 var id: String = ""
@@ -24,6 +25,9 @@ var reference_solution: Array[Placement] = []
 ## Expected outcome of the reference solution: "goal" (default), "stalled" or "timeout".
 ## Test levels for failure interactions (cat catches mouse) use "stalled".
 var expect: String = "goal"
+## Real-world science note shown on the solved panel (item 16): {"title", "text", "law"?}. Empty = none.
+## Presentation only: it never reaches the simulation, so it cannot change a hash.
+var note: Dictionary = {}
 
 
 static func from_dict(d: Dictionary) -> LevelData:
@@ -45,6 +49,9 @@ static func from_dict(d: Dictionary) -> LevelData:
 	for p in d.get("reference_solution", []):
 		l.reference_solution.append(Placement.from_dict(p))
 	l.expect = str(d.get("expect", "goal"))
+	var n: Variant = d.get("note", {})
+	if n is Dictionary and str(n.get("title", "")) != "" and str(n.get("text", "")) != "":
+		l.note = {"title": str(n["title"]), "text": str(n["text"]), "law": str(n.get("law", ""))}
 	return l
 
 
@@ -78,6 +85,12 @@ static func validate(d: Variant) -> String:
 	for p in d.get("reference_solution", []):
 		if not Placement.is_valid_dict(p):
 			return "invalid reference placement %s" % str(p)
+	if d.has("note"):
+		var n: Variant = d["note"]
+		if not (n is Dictionary and n.get("title") is String and n.get("text") is String):
+			return "note needs a title and a text"
+		if n.has("law") and not (n["law"] is String):
+			return "note.law must be text"
 	for t in d.get("tray", []):
 		if not (t is Dictionary and t.has("part")):
 			return "invalid tray entry %s" % str(t)

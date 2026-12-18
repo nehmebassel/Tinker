@@ -44,6 +44,7 @@ func _run_all() -> void:
 
 	_test_grid()
 	_test_placement()
+	_test_level_note()
 	_test_registry()
 	var pids := PartRegistry.player_ids()
 	_check("registry: internal parts are hidden from players", not ("cannonball" in pids or "bob" in pids or "plunger" in pids or "cork" in pids) and "pulley_block" in pids)
@@ -390,6 +391,18 @@ func _test_grid() -> void:
 	_check("rotation wraps", Grid.wrap_steps(25) == 1 and Grid.wrap_steps(-1) == 23)
 	_check("steps<->radians", Grid.radians_to_steps(Grid.steps_to_radians(7)) == 7)
 	_check("15 deg step", is_equal_approx(Grid.steps_to_radians(6), PI / 2.0))
+
+
+func _test_level_note() -> void:
+	var base := {"id": "n", "goal": {"type": "basket"}}
+	_check("level note: optional", LevelData.validate(base) == "" and LevelData.from_dict(base).note.is_empty())
+	var d := base.duplicate(true)
+	d["note"] = {"title": "Gravity", "text": "Things fall.", "law": "Gravity"}
+	_check("level note: parsed", LevelData.validate(d) == "" and LevelData.from_dict(d).note["law"] == "Gravity")
+	d["note"] = {"title": "Gravity"}
+	_check("level note: text required", LevelData.validate(d) != "")
+	d["note"] = {"title": "Gravity", "text": "x", "law": 3}
+	_check("level note: law must be text", LevelData.validate(d) != "")
 
 
 func _test_placement() -> void:

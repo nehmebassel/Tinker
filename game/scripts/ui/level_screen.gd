@@ -95,6 +95,12 @@ var counter_lbl: Label
 var toast_lbl: Label
 var result_panel: PanelContainer
 var result_lbl: Label
+var note_box: VBoxContainer  # item 16 science note on the solved panel
+var note_card: PanelContainer
+var note_law: Label
+var note_title: Label
+var note_text: Label
+var science_btn: Button
 var result_face: Control  # sad face, failure only
 var again_btn: Button
 var tries_badge: Control  # hearts in the top bar
@@ -420,6 +426,7 @@ func _build_scene() -> void:
 	result_lbl = _label("", 44, C_PANEL_TXT)
 	result_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	rv2.add_child(result_lbl)
+	_build_note(rv2)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 20)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -487,6 +494,76 @@ func _build_scene() -> void:
 	offers.add_theme_constant_override("separation", 14)
 	offers.visible = false
 	rv2.add_child(offers)
+
+
+## Item 16: the real-world science behind a solved level. A card under the result ("Got it" folds
+## it away) and a "Science" pill that opens it again. Built once; filled per level in _show_note.
+func _build_note(parent: Control) -> void:
+	note_box = VBoxContainer.new()
+	note_box.name = "ScienceNote"
+	note_box.add_theme_constant_override("separation", 12)
+	note_box.visible = false
+	parent.add_child(note_box)
+	note_card = PanelContainer.new()
+	note_card.name = "NoteCard"
+	var st := _panel_style(Color("fff4d6"), 24)
+	st.border_color = Color("ffd43b")
+	st.set_border_width_all(4)
+	st.content_margin_left = 28
+	st.content_margin_right = 28
+	st.content_margin_top = 20
+	st.content_margin_bottom = 20
+	note_card.add_theme_stylebox_override("panel", st)
+	note_box.add_child(note_card)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 8)
+	note_card.add_child(v)
+	note_law = _label("", 26, Color("b07d00"))
+	note_law.name = "NoteLaw"
+	v.add_child(note_law)
+	note_title = _label("", 36, C_INK)
+	note_title.name = "NoteTitle"
+	v.add_child(note_title)
+	note_text = _label("", 30, Color("3b3552"))
+	note_text.name = "NoteText"
+	note_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note_text.custom_minimum_size.x = 720
+	v.add_child(note_text)
+	var got := _button("Got it", 88.0)
+	got.name = "NoteGotIt"
+	got.add_theme_font_size_override("font_size", 28)
+	got.size_flags_horizontal = Control.SIZE_SHRINK_END
+	got.pressed.connect(func() -> void: _set_note_open(false))
+	v.add_child(got)
+	science_btn = _button("Science", 96.0)
+	science_btn.name = "ScienceButton"
+	science_btn.add_theme_font_size_override("font_size", 30)
+	science_btn.add_theme_stylebox_override("normal", _round_style(Color("ffd43b")))
+	science_btn.add_theme_stylebox_override("hover", _round_style(Color("ffd43b")))
+	science_btn.add_theme_color_override("font_color", C_INK)
+	science_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	science_btn.pressed.connect(func() -> void: _set_note_open(true))
+	note_box.add_child(science_btn)
+
+
+## Fill the note for this level and show it open; hidden when the level has none.
+func _show_note() -> void:
+	if level == null or level.note.is_empty():
+		note_box.visible = false
+		return
+	var law := str(level.note.get("law", ""))
+	note_law.text = ("SCIENCE · " + law.to_upper()) if law != "" else "SCIENCE"
+	note_title.text = str(level.note["title"])
+	note_text.text = str(level.note["text"])
+	note_box.visible = true
+	_set_note_open(true, false)
+
+
+func _set_note_open(open: bool, sound: bool = true) -> void:
+	note_card.visible = open
+	science_btn.visible = not open
+	if open and sound:
+		_snd("toast", -8.0)
 
 
 func _label(text: String, size: int, color: Color) -> Label:
@@ -1489,6 +1566,7 @@ func _on_run_finished(outcome: Dictionary) -> void:
 		return
 	for b in [publish_btn, copy_btn, remix_btn, edit_btn, share_btn, watch_btn]:
 		b.visible = false
+	note_box.visible = false
 	if mode == "watch":
 		_watch_finished(outcome)
 		_tumble(true)
@@ -1529,6 +1607,8 @@ func _on_run_finished(outcome: Dictionary) -> void:
 				var ap := int(App.sandbox.get("author_parts", 0))
 				result_lbl.text = "Solved!\n%d part%s (the author used %d)" % [outcome["parts_used"], "" if outcome["parts_used"] == 1 else "s", ap]
 				remix_btn.visible = true
+			if mode != "verify":
+				_show_note()
 			result_panel.visible = true
 		"stalled", "timeout":
 			_show_failure(str(outcome["result"]))
@@ -2494,6 +2574,15 @@ func run_smoke_steps() -> Dictionary:
 	_shot(shots_dir + "/05_result.png")
 	_assert(outcome["result"] == "goal", "level solved through the UI (result=%s)" % outcome["result"])
 	_assert(result_panel.visible, "result panel shown")
+	if not level.note.is_empty():
+		_assert(note_box.visible and note_card.visible, "science note open on the solved panel")
+		_assert(note_title.text == str(level.note["title"]), "science note shows the level's title")
+		await _tap_button(note_card.find_child("NoteGotIt", true, false))
+		_assert(not note_card.visible and science_btn.visible, "Got it folds the note into a Science button")
+		await _tap_button(science_btn)
+		_assert(note_card.visible, "Science reopens the note")
+		await get_tree().create_timer(0.3).timeout
+		_shot(shots_dir + "/06_science.png")
 	return outcome
 
 
