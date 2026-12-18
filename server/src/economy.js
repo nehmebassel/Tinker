@@ -853,7 +853,7 @@ export function mountEconomy(app, { rateLimited, playVerify = verifyGooglePlay, 
   admin.get("/economy", async (_req, res) => {
     const cfg = await getEconomy(true);
     const sec = await getSecrets();
-    res.json({ config: cfg, version: cache.version, defaults: DEFAULTS,
+    res.json({ config: cfg, version: cache.version, today: gameToday(), defaults: DEFAULTS,
       secrets: { stripe_secret_key: mask(sec.stripe_secret_key), stripe_webhook_secret: mask(sec.stripe_webhook_secret), source: sec._source },
       env: { play_games_client_secret: Boolean(config.playGamesClientSecret), facebook_app_secret: Boolean(config.facebookAppSecret), admin_session_key: Boolean(config.adminSessionKey) },
       android_package: config.androidPackage, webhook_url: "/stripe/webhook" });
