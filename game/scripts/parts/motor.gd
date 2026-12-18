@@ -15,6 +15,10 @@ var direction: int = 1
 var attached: Node2D = null
 var radius: float = 20.0
 var _spin: float = 0.0  # visual only
+var level: int = 2  # speed setting 1..3 (state.level): x0.5, x1, x2
+var wired: bool = false  # in a circuit: runs only while powered, faster with more current
+var _base_speed: float = 3.5
+var _base_winch: float = 120.0
 
 
 func configure(p_def: Dictionary) -> void:
@@ -23,6 +27,12 @@ func configure(p_def: Dictionary) -> void:
 	radius = float(def["shape"]["radius"])
 	speed = float(def.get("speed", speed))
 	winch_speed = float(def.get("winch_speed", winch_speed))
+	level = clampi(int(PartFactory.state_of(self, "level", 2)), 1, 3)
+	var mult: float = float(def.get("levels", [0.5, 1.0, 2.0])[level - 1])
+	speed *= mult
+	winch_speed *= mult
+	_base_speed = speed
+	_base_winch = winch_speed
 	on = bool(PartFactory.state_of(self, "on", true))
 	direction = 1 if int(get_meta("rot")) < 12 else -1
 	var cs := CollisionShape2D.new()
@@ -38,8 +48,28 @@ func toggle() -> void:
 	queue_redraw()
 
 
-func set_running(_running: bool) -> void:
-	pass
+func set_running(running: bool) -> void:
+	if wired and not running:
+		_set_on(false)
+
+
+func set_wired(w: bool) -> void:
+	wired = w
+	if w:
+		_set_on(false)
+
+
+## Circuit power (only when wired): on while current flows; 2 batteries spin it twice as fast.
+func set_power(p_on: bool, current: int) -> void:
+	var c := maxi(current, 1)
+	speed = _base_speed * float(c)
+	winch_speed = _base_winch * float(c)
+	_set_on(p_on)
+
+
+func _set_on(p_on: bool) -> void:
+	if p_on != on:
+		toggle()
 
 
 func snapshot() -> String:

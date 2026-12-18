@@ -44,11 +44,18 @@ func _run_all() -> void:
 
 	_test_grid()
 	_test_placement()
+	_test_level_note()
 	_test_registry()
+	var pids := PartRegistry.player_ids()
+	_check("registry: internal parts are hidden from players", not ("cannonball" in pids or "bob" in pids or "plunger" in pids or "cork" in pids) and "pulley_block" in pids)
 	_test_bus_layout()
 	_test_tries()
+	_test_server_work()
 	_test_skip_then_solve()
+	_test_save_migration()
+	_test_campaign_index()
 	await _test_rope_snap()
+	await _test_rope_drawer()
 	await _test_editor_state()
 	await _test_levels()
 	await _test_sound_watcher()
@@ -60,6 +67,66 @@ func _run_all() -> void:
 		_log("FAIL: " + f)
 	_write_files()
 	quit(0 if failures.is_empty() else 1)
+
+
+## Campaign shape (items 16, 26, 42): unique stable ids, one boss closing every world, a real-world
+## note on every level, numbers 1..N with no gap, world names from the art themes.
+func _test_campaign_index() -> void:
+	var ids := {}
+	var notes_ok := true
+	var bosses_ok := true
+	var numbers_ok := true
+	var n := 0
+	for w in Campaign.worlds():
+		var lv: Array = w["levels"]
+		var bosses := 0
+		for e in lv:
+			n += 1
+			numbers_ok = numbers_ok and int(e["number"]) == n
+			ids[str(e["id"])] = true
+			if e.get("boss", false):
+				bosses += 1
+			var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(Campaign.path_for(int(e["number"]))))
+			var note: Dictionary = d.get("note", {}) if d is Dictionary else {}
+			if str(note.get("title", "")) == "" or str(note.get("text", "")) == "" or str(note.get("law", "")) == "" \
+					or str(d.get("id", "")) != str(e["id"]):
+				notes_ok = false
+				_log("  campaign: level %d (%s) has no note or a wrong id" % [n, e["id"]])
+		bosses_ok = bosses_ok and bosses == 1 and lv[-1].get("boss", false)
+	_check("campaign: %d levels in %d worlds, numbered 1..N" % [n, Campaign.worlds().size()], numbers_ok and n == Campaign.level_count() and n >= 60)
+	_check("campaign: every level id is unique", ids.size() == n)
+	_check("campaign: every world ends with one boss level", bosses_ok)
+	_check("campaign: every level has a real-world note {title, text, law}", notes_ok)
+	var names_ok := Campaign.worlds().size() == 6
+	for w in Campaign.worlds():
+		names_ok = names_ok and str(WorldThemes.for_world(int(w["number"])).get("title", "")) == str(w["name"])
+	_check("campaign: world names follow the art themes", names_ok)
+
+
+## Save version 1 (keyed by the old level numbers) moves to version 2 (keyed by stable level ids).
+func _test_save_migration() -> void:
+	var path := "user://save_migrate_test.json"
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string(JSON.stringify({"version": 1, "levels": {
+		"1": {"solved": true, "best_parts": 1, "best_ms": 900, "solution": [{"part": "plank", "x": 18, "y": 39, "rot": 4}]},
+		"6": {"solved": true, "best_parts": 2, "best_ms": 3000, "solution": []},
+		"11": {"solved": true, "best_parts": 1, "best_ms": 5000, "solution": [{"part": "fan", "x": 10, "y": 38, "rot": 0}], "hint": true},
+		"40": {"solved": true, "best_parts": 2, "best_ms": 8000, "solution": []}}}))
+	f.close()
+	var s := SaveData.load_or_new(path)
+	var n1 := Campaign.number_of("c001")
+	var n40 := Campaign.number_of("c040")
+	var n141 := Campaign.number_of("c141")  # "Pick one" replaces old level 11
+	_check("save v1->v2: kept level keeps its record under its id", s.is_solved(n1) and int(s.best(n1)["best_parts"]) == 1)
+	_check("save v1->v2: kept level found at its NEW number", n40 > 0 and n40 != 40 and s.is_solved(n40))
+	_check("save v1->v2: reworked level stays solved (no old score), hint kept",
+		n141 > 0 and s.is_solved(n141) and s.best(n141).get("skipped", false) and s.has_hint(n141))
+	_check("save v1->v2: retired level kept aside, not counted", s.retired.has("c006") and not s.levels.has("6") and not s.levels.has("c006"))
+	_check("save v1->v2: board counts only kept real solves", s.board_progress()["solved"] == 2)
+	var again := SaveData.load_or_new(path)
+	_check("save v1->v2: written back as version 2", again.levels.has("c001") and again.retired.has("c006")
+		and int(JSON.parse_string(FileAccess.get_file_as_string(path)).get("version", 0)) == 2)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 
 
 ## A level skipped with coins, then solved for real: the real score replaces the skip (Codex PR #9).
@@ -115,12 +182,87 @@ func _test_editor_state() -> void:
 		many.append({"part": "ball", "x": 2 + (i % 20) * 2, "y": 2 + (i / 20) * 4, "rot": 0})
 	d["fixed"] = many + [{"part": "candle", "x": 10, "y": 50, "rot": 0, "state": {"lit": false}}]
 	_check("setup: more than %d layout parts is refused (server limit)" % SandboxStore.MAX_LAYOUT_PARTS, SandboxStore.problem(d).begins_with("Too many parts"))
+	# Sandbox upgrade (item 31): new goals aim at the first matching layout part; old goals and old
+	# shares pass through unchanged; a theme survives a round trip; every player part is offered.
+	var g := SandboxStore.new_draft()
+	g["fixed"] = [{"part": "laser", "x": 5, "y": 20, "rot": 0}, {"part": "light_sensor", "x": 30, "y": 20, "rot": 0}]
+	g["tray"] = [{"part": "mirror", "count": 1}]
+	g["goal"] = {"type": "sensor"}
+	g["theme"] = 2
+	var gl := SandboxStore.to_level(g)
+	_check("sandbox: sensor goal becomes state ok on the sensor", gl["goal"] == {"type": "state", "key": "ok", "value": true, "index": 1})
+	_check("sandbox: theme is carried into the level", int(gl.get("theme", 0)) == 2)
+	_check("sandbox: sensor goal with a sensor is accepted", SandboxStore.problem(g) == "")
+	var back := SandboxStore.remix_of(gl, "ABC")
+	_check("sandbox: remix turns the goal back into its sandbox name", back["goal"] == {"type": "sensor"} and int(back["theme"]) == 2)
+	g["fixed"] = [{"part": "laser", "x": 5, "y": 20, "rot": 0}]
+	_check("sandbox: sensor goal without a sensor on the board is refused", SandboxStore.problem(g).begins_with("This goal needs"))
+	var old := {"title": "Old share", "goal": {"type": "pop"}, "fixed": [{"part": "balloon", "x": 9, "y": 9, "rot": 0}],
+		"tray": [{"part": "plank", "count": 1}], "slots": 1}
+	var od := SandboxStore.remix_of(old, "OLD1")
+	_check("sandbox: an old share keeps its goal and has no theme", od["goal"] == {"type": "pop"} and not SandboxStore.to_level(od).has("theme"))
+	PartRegistry.ensure_loaded()
+	var ids := PartRegistry.player_ids()
+	_check("sandbox: every player part is offered, internal ones are not", ids.has("cannon") and ids.has("lens") and not ids.has("cannonball"))
+
+
+## Rope drawing (item 25): a drawn path becomes ordinary rope placements. Every rope line in every
+## existing level must be redrawable (same snap points tied), and a pulley block shows lift x2.
+func _test_rope_drawer() -> void:
+	var checked := 0
+	var bad: Array = []
+	for dir in ["res://levels/campaign", "res://levels/tests", "res://levels/demos"]:
+		var names := Array(DirAccess.get_files_at(dir))
+		names.sort()
+		for fname in names:
+			if not fname.ends_with(".json"):
+				continue
+			var path: String = dir + "/" + fname
+			if FileAccess.get_file_as_string(path).find("\"rope\"") < 0:
+				continue
+			var level := LevelData.load_from_file(path)
+			var sim := Simulation.new()
+			root.add_child(sim)
+			sim.load_level(level)
+			sim.set_player_parts(level.reference_solution)
+			var board: Array = []
+			for p in sim.parts:
+				if p.get_meta("part_id") != "rope":
+					board.append(p)
+			for rl in sim.rope_lines:
+				var plan := RopeDrawer.plan_stops(board, RopeDrawer.stops_of_line(rl), 30)
+				checked += 1
+				var ok: bool = plan["ok"] and plan["placements"].size() == rl.chain.size() - 1
+				if ok:
+					# The planned placements tie exactly the line's consecutive snap points.
+					var stops := RopeDrawer.stops_of_line(rl)
+					for k in plan["placements"].size():
+						var pl: Placement = plan["placements"][k]
+						var res: Dictionary = load("res://scripts/parts/rope.gd").resolve(board, pl.cell, pl.rot, 30)
+						var pair := [res["a"].get("node"), res["b"].get("node")]
+						if not (stops[k]["node"] in pair and stops[k + 1]["node"] in pair):
+							ok = false
+				if not ok:
+					bad.append(fname)
+			sim.free()
+	_log("rope drawer: %d rope lines checked, %d not redrawable %s" % [checked, bad.size(), str(bad)])
+	_check("rope drawer: every rope line in every level can be drawn (%d lines)" % checked, checked > 0 and bad.is_empty())
+	var lv := LevelData.load_from_file("res://levels/tests/t_block_lift.json")
+	var s2 := Simulation.new()
+	root.add_child(s2)
+	s2.load_level(lv)
+	var ma := 0.0
+	for rl in s2.rope_lines:
+		ma = maxf(ma, RopeDrawer.advantage(RopeDrawer.stops_of_line(rl)))
+	_check("rope drawer: a pulley block shows lift about x2 (%.2f)" % ma, ma > 1.9 and ma <= 2.0)
+	s2.free()
+	await process_frame
 
 
 ## Rope snap points + auto-aim (the editor and the simulation share these helpers).
 func _test_rope_snap() -> void:
 	var Rope: GDScript = load("res://scripts/parts/rope.gd")
-	var level := LevelData.load_from_file("res://levels/campaign/007.json")
+	var level := Campaign.load_level(Campaign.number_of("c007"))  # Wrecking ball, by its stable id
 	var sim := Simulation.new()
 	root.add_child(sim)
 	sim.load_level(level)
@@ -154,22 +296,93 @@ func _test_tries() -> void:
 	var path := "user://tries_test.json"
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	var t := Tries.load_or_new(path)
-	t.set_rules(3, 6.0)
+	t.follow_app = false
+	t.set_pool_rules({"start": 3, "wait_hours": 6, "bonus_per_pass": 3, "max_pool": 10, "free_test_runs": false, "free_test_runs_per_level": 2})
 	var t0 := 1_800_000_000
 	_check("tries: full at start", t.left(t0) == 3 and t.seconds_to_refill(t0) == 0)
 	t.use(t0)
-	_check("tries: a failure costs one", t.left(t0 + 10) == 2)
+	_check("tries: a run costs one", t.left(t0 + 10) == 2)
 	t.use(t0 + 3600)
 	t.use(t0 + 7200)
 	_check("tries: none left after three", t.left(t0 + 7300) == 0)
-	_check("tries: window counts from the FIRST failure", t.seconds_to_refill(t0 + 7300) == 6 * 3600 - 7300)
-	_check("tries: still none 1 s before the window ends", t.left(t0 + 6 * 3600 - 1) == 0)
-	_check("tries: all refilled when the window ends", t.left(t0 + 6 * 3600) == 3)
+	_check("tries: the wait counts from when the pool ran out", t.seconds_to_refill(t0 + 7300) == 6 * 3600 - 100)
+	_check("tries: still none 1 s before the wait ends", t.left(t0 + 7200 + 6 * 3600 - 1) == 0)
+	_check("tries: refilled to the start when the wait ends", t.left(t0 + 7200 + 6 * 3600) == 3)
 	var t2 := Tries.load_or_new(path)
-	_check("tries: state persists", t2.limit == 3 and t2.left(t0 + 6 * 3600) == 3)
-	t2.use(t0 + 7 * 3600)
-	_check("tries: a new window starts at the next failure", t2.seconds_to_refill(t0 + 7 * 3600) == 6 * 3600)
+	t2.follow_app = false
+	_check("tries: state persists", t2.limit == 3 and t2.left(t0 + 9 * 3600) == 3 and t2.max_pool == 10)
+	t2.refill()
+	_check("tries: passing a level adds bonus_per_pass", t2.left(t0 + 9 * 3600) == 6 and t2.limit == 6)
+	t2.refill()
+	t2.refill()
+	_check("tries: the pool stops at max_pool", t2.left(t0 + 9 * 3600) == 10)
+	t2.add(5, t0 + 9 * 3600)
+	_check("tries: bought tries stop at max_pool too", t2.left(t0 + 9 * 3600) == 10)
+	_check("tries: free test runs are off by default", t2.free_test_left("1") == 0 and not t2.use_free_test("1"))
+	t2.set_pool_rules({"free_test_runs": true})
+	_check("tries: free test runs per level when switched on", t2.free_test_left("1") == 2)
+	t2.use_free_test("1")
+	t2.use_free_test("1")
+	_check("tries: free test runs run out per level and spare the pool", t2.free_test_left("1") == 0 and not t2.use_free_test("1") and t2.free_test_left("2") == 2 and t2.left(t0 + 9 * 3600) == 10)
+	t2.set_pool_rules({"enabled": false})
+	t2.use(t0 + 9 * 3600)
+	_check("tries: switched off, a run costs nothing", t2.left(t0 + 9 * 3600) == 10)
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string(JSON.stringify({"limit": 3, "used": 3, "window_start": t0, "window_hours": 6.0}))
+	f = null
+	var t3 := Tries.load_or_new(path)
+	t3.follow_app = false
+	_check("tries: an old empty window save keeps its wait", t3.left(t0 + 100) == 0 and t3.seconds_to_refill(t0 + 100) == 6 * 3600 - 100)
+	f = FileAccess.open(path, FileAccess.WRITE)
+	f.store_string(JSON.stringify({"limit": 3, "used": 1, "window_start": t0, "window_hours": 6.0}))
+	f = null
+	var t4 := Tries.load_or_new(path)
+	t4.follow_app = false
+	_check("tries: an old save keeps the tries it had left", t4.left(t0 + 100) == 2)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+
+## Client side of the server work (items 32, 35, 37, 38, 43): rules that must match the server.
+func _test_server_work() -> void:
+	# Stars: the same rule as server/src/campaign.js starsFor.
+	var lv := {"reference_solution": [{}, {}, {}]}
+	_check("stars: at the reference count = 3", Stars.for_level_json(lv, 3, 1) == 3)
+	_check("stars: one over = 2 with slack 1", Stars.for_level_json(lv, 4, 1) == 2)
+	_check("stars: more = 1", Stars.for_level_json(lv, 5, 1) == 1)
+	_check("stars: level thresholds win", Stars.for_level_json({"stars": {"three": 2.0, "two": 6.0}, "reference_solution": [{}]}, 6, 1) == 2)
+	_check("words: 1 level, 2 levels, 0 stars", Words.count(1, "level") == "1 level" and Words.count(2, "level") == "2 levels" and Words.count(0, "star") == "0 stars")
+	_check("stars: a real campaign level gives 3 for its reference", Stars.for_level(1, Campaign.load_level(1).reference_solution.size()) == 3)
+	# Board size and header text.
+	# Loaded at run time: board_view.gd uses the App autoload, which a test script can't name at compile time.
+	var bv: GDScript = load("res://scripts/ui/board_view.gd")
+	_check("board: header shows the console's size", bv.status_text(100, 100) == "Top 100" and bv.status_text(50, 50) == "Top 50")
+	_check("board: fewer rows count players", bv.status_text(7, 100) == "7 players" and bv.status_text(1, 100) == "1 player")
+	var eco := Economy.new()
+	_check("economy: board size defaults to 100", eco.board_size() == 100)
+	eco.set_config({"server": {"board_size": 25}, "social": {"friends": true}, "products": [{"id": "a", "kind": "skin"}, {"id": "b", "kind": "coins"}]})
+	_check("economy: board size and switches from the console", eco.board_size() == 25 and eco.social_on("friends") and not eco.social_on("share_facebook"))
+	_check("economy: products by kind", eco.products_of("skin").size() == 1 and eco.products_of("skin")[0]["id"] == "a")
+	# The API address the console may set (item 35): https only.
+	_check("api: an https address is accepted", Api.clean_base("https://api.example.org/") == "https://api.example.org")
+	_check("api: http and junk are ignored", Api.clean_base("http://x.org") == "" and Api.clean_base("https://a b") == "" and Api.clean_base("javascript:alert(1)") == "")
+	var sp := "user://settings_sw_test.json"
+	var ap := "user://api_base_sw_test.json"
+	for f in [sp, ap]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(f))
+	var st := Settings.load_or_new(sp)
+	st.server_url = "https://built-in.example"
+	var fa := FileAccess.open(ap, FileAccess.WRITE)
+	fa.store_string(JSON.stringify({"api_base_url": "https://vm.example/"}))
+	fa = null
+	var api := Api.new(st, ap)
+	_check("api: a stored console address is used", api.remote_base == "https://vm.example" and (api.base_url() == "https://vm.example" or OS.has_feature("web")))
+	st._saved_url = true
+	_check("api: an address typed in Settings still wins", api.base_url() == "https://built-in.example")
+	api.free()
+	for f in [sp, ap]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(f))
+	# Game date: no console offset = the UTC date.
+	_check("daily: the game date is the UTC date without an offset", DailyStore.today_utc() == Time.get_date_string_from_unix_time(int(Time.get_unix_time_from_system())) or DailyStore.day_offset_s() != 0)
 
 
 ## The web build only routes buses that exist at startup (see audio.gd): they must come from the layout.
@@ -192,6 +405,18 @@ const SOUND_CASES := {
 	"t_candle_lights_candle": ["candle"],
 	"t_rope_pulley_buckets": ["pulley"],
 	"t_mouse_cheese": ["mouse"],
+	# Physics parts (docs/PHYSICS_HOOKS.md section 6)
+	"t_cannon_basket": ["cannon"],
+	"t_circuit_bulb": ["zap"],
+	"t_tone_shatter": ["glass_ring", "glass_shatter"],
+	"t_fizz_cork": ["fizz", "cork_pop"],
+	"t_pendulum_knock": ["pendulum_tick"],
+	"t_laser_sensor": ["zap"],
+	"t_lens_rope": ["sizzle"],
+	"t_gears_ratio": ["gear_click"],
+	"t_gate_free_fall": ["chain_hit"],
+	"t_syringe_boyle": ["pressure_hiss"],
+	"t_electromagnet_pull": ["zap"],
 }
 
 
@@ -250,6 +475,18 @@ func _test_grid() -> void:
 	_check("rotation wraps", Grid.wrap_steps(25) == 1 and Grid.wrap_steps(-1) == 23)
 	_check("steps<->radians", Grid.radians_to_steps(Grid.steps_to_radians(7)) == 7)
 	_check("15 deg step", is_equal_approx(Grid.steps_to_radians(6), PI / 2.0))
+
+
+func _test_level_note() -> void:
+	var base := {"id": "n", "goal": {"type": "basket"}}
+	_check("level note: optional", LevelData.validate(base) == "" and LevelData.from_dict(base).note.is_empty())
+	var d := base.duplicate(true)
+	d["note"] = {"title": "Gravity", "text": "Things fall.", "law": "Gravity"}
+	_check("level note: parsed", LevelData.validate(d) == "" and LevelData.from_dict(d).note["law"] == "Gravity")
+	d["note"] = {"title": "Gravity"}
+	_check("level note: text required", LevelData.validate(d) != "")
+	d["note"] = {"title": "Gravity", "text": "x", "law": 3}
+	_check("level note: law must be text", LevelData.validate(d) != "")
 
 
 func _test_placement() -> void:

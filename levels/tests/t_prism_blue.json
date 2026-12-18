@@ -1,0 +1,42 @@
+{
+  "id": "t_prism_blue",
+  "title": "Blue bends the most: the blue sensor sits lower",
+  "hint": "white laser -> prism -> blue sensor",
+  "test": true,
+  "goal": {
+    "type": "state",
+    "index": 2,
+    "key": "ok",
+    "value": true
+  },
+  "fixed": [
+    {
+      "part": "laser",
+      "x": 6,
+      "y": 24,
+      "rot": 23,
+      "state": {
+        "color": "white"
+      }
+    },
+    {
+      "part": "prism",
+      "x": 20,
+      "y": 20,
+      "rot": 0
+    },
+    {
+      "part": "light_sensor",
+      "x": 31,
+      "y": 27,
+      "rot": 0,
+      "state": {
+        "color": "blue"
+      }
+    }
+  ],
+  "tray": [],
+  "slots": 0,
+  "reference_solution": [],
+  "expect": "goal"
+}

@@ -1,0 +1,75 @@
+{
+  "id": "c133",
+  "title": "Fire!",
+  "hint": "The cannon waits for a signal. Give the ball something to land on.",
+  "teaches": "projectile",
+  "goal": {
+    "type": "basket",
+    "count": 1
+  },
+  "fixed": [
+    {
+      "part": "plank",
+      "x": 5,
+      "y": 50,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 15,
+      "y": 50,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 25,
+      "y": 50,
+      "rot": 0
+    },
+    {
+      "part": "cannon",
+      "x": 6,
+      "y": 48,
+      "rot": 21,
+      "state": {
+        "charge": 1,
+        "delay": -1
+      }
+    },
+    {
+      "part": "basket",
+      "x": 26,
+      "y": 49,
+      "rot": 0
+    },
+    {
+      "part": "ball",
+      "x": 16,
+      "y": 30,
+      "rot": 0
+    }
+  ],
+  "tray": [
+    {
+      "part": "switch",
+      "count": 1
+    }
+  ],
+  "slots": 1,
+  "reference_solution": [
+    {
+      "part": "switch",
+      "x": 16,
+      "y": 49,
+      "rot": 0
+    }
+  ],
+  "expect": "goal",
+  "world": 6,
+  "number": 56,
+  "note": {
+    "title": "Projectiles",
+    "law": "Projectile motion",
+    "text": "A thrown ball flies forward while gravity pulls it down, so it travels in a curve. Basketball shots follow the same arc."
+  }
+}

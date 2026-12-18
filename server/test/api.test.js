@@ -199,10 +199,10 @@ test("score: two concurrent submissions for one device and day -> exactly one 20
   const DEV_C = "device-cccc-0003";
   const sol = level1.reference_solution;
   const body = { device_id: DEV_C, date: today, solution: sol, elapsed_ms: 9000, country: "LB" };
-  const [r1, r2] = await Promise.all([j("POST", "/score", body), j("POST", "/score", { ...body, elapsed_ms: 1 })]);
+  const [r1, r2] = await Promise.all([j("POST", "/score", body), j("POST", "/score", { ...body, elapsed_ms: 8000 })]);
   assert.deepEqual([r1.status, r2.status].sort(), [201, 409]);
   const stored = (await db.collection("scores").doc(`${today}_${DEV_C}`).get()).data();
-  const winner = r1.status === 201 ? 9000 : 1;
+  const winner = r1.status === 201 ? 9000 : 8000;
   assert.equal(stored.ms, winner, "the first accepted entry is not overwritten");
 });
 

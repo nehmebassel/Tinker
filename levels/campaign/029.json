@@ -1,85 +1,95 @@
 {
-  "id": "c029",
-  "world": 3,
-  "number": 29,
-  "title": "Ceiling switch",
-  "hint": "Only something that floats can reach that switch.",
-  "teaches": "balloon + switch",
+  "id": "c023",
+  "title": "Catapult",
+  "hint": "Feed the mouse. The seesaw can throw.",
+  "teaches": "see-saw + actor",
   "goal": {
     "type": "cheese"
   },
   "fixed": [
     {
+      "part": "motor",
+      "x": 20,
+      "y": 36,
+      "rot": 0,
+      "state": {
+        "on": false
+      }
+    },
+    {
       "part": "plank",
-      "x": 5,
-      "y": 40,
+      "x": 20,
+      "y": 36,
+      "rot": 0
+    },
+    {
+      "part": "cheese",
+      "x": 16,
+      "y": 34,
       "rot": 0
     },
     {
       "part": "plank",
-      "x": 15,
-      "y": 40,
+      "x": 11,
+      "y": 37,
       "rot": 0
     },
     {
       "part": "plank",
-      "x": 25,
-      "y": 40,
+      "x": 31,
+      "y": 22,
       "rot": 0
     },
     {
       "part": "plank",
-      "x": 35,
-      "y": 40,
+      "x": 39,
+      "y": 22,
       "rot": 0
     },
     {
       "part": "mouse",
-      "x": 2,
-      "y": 38,
+      "x": 35,
+      "y": 20,
       "rot": 0
     },
     {
-      "part": "fan",
-      "x": 29,
-      "y": 34,
-      "rot": 12
+      "part": "plank",
+      "x": 43,
+      "y": 19,
+      "rot": 6
     },
     {
-      "part": "cheese",
-      "x": 33,
-      "y": 38,
-      "rot": 0
-    },
-    {
-      "part": "switch",
-      "x": 4,
-      "y": 10,
-      "rot": 12
+      "part": "plank",
+      "x": 26,
+      "y": 19,
+      "rot": 6
     }
   ],
   "tray": [
     {
-      "part": "balloon",
+      "part": "ball",
       "count": 1
     },
     {
-      "part": "plank",
-      "count": 1
-    },
-    {
-      "part": "candle",
+      "part": "fan",
       "count": 1
     }
   ],
   "slots": 1,
   "reference_solution": [
     {
-      "part": "balloon",
-      "x": 4,
-      "y": 34,
+      "part": "ball",
+      "x": 22,
+      "y": 2,
       "rot": 0
     }
   ],
-  "expect": "goal"
+  "expect": "goal",
+  "world": 3,
+  "number": 29,
+  "note": {
+    "title": "Levers",
+    "law": "Seesaw",
+    "text": "A drop on one end of a lever throws the other end up. Catapults used a heavy weight to fling stones."
+  }
 }

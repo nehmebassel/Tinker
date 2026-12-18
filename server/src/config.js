@@ -28,9 +28,19 @@ export const config = {
   pushBody: env.PUSH_BODY || "Day {day}: same parts for everyone. How few do you need?",
   dailyEpoch: env.DAILY_EPOCH || "2026-11-01",
   androidPackage: env.ANDROID_PACKAGE || "my.otono.tinker",  // Google Play purchase verification
-  // Game rules served to clients at GET /config (change in Cloud Run env, no app release needed).
-  triesLimit: Math.max(1, Number(env.TRIES_LIMIT || 3)),            // failed runs allowed per window
-  triesWindowHours: Math.max(0.01, Number(env.TRIES_WINDOW_HOURS || 6)), // window starts at the first failure       // day 1 of the Daily (for the day number)
+  // Game rules served to clients at GET /config. Since 2026-12-18 they live in the admin console
+  // (settings/economy.tries); these env values only seed the defaults of a fresh install.
+  triesLimit: Math.max(1, Number(env.TRIES_LIMIT || 3)),
+  triesWindowHours: Math.max(0.01, Number(env.TRIES_WINDOW_HOURS || 6)),
+  // Secrets: from the environment (Cloud Run / the VM's env file, filled from Secret Manager), never
+  // from Firestore. A value still in Firestore settings/secrets is used as a fallback and the admin
+  // console says so, so it can be moved.
+  stripeSecretKey: env.STRIPE_SECRET_KEY || "",
+  stripeWebhookSecret: env.STRIPE_WEBHOOK_SECRET || "",
+  adminSessionKey: env.ADMIN_SESSION_KEY || "",   // signs admin sign-in sessions; falls back to ADMIN_TOKEN
+  playGamesClientSecret: env.PLAY_GAMES_CLIENT_SECRET || "",
+  facebookAppSecret: env.FACEBOOK_APP_SECRET || "",
+  replayConcurrency: Math.max(1, Number(env.REPLAY_CONCURRENCY || 2)), // Godot replays at once (VM: 2)
 };
 
 function parseJson(s) {
@@ -45,6 +55,47 @@ export function addDays(dateStr, n) {
   const d = new Date(dateStr + "T00:00:00Z");
   d.setUTCDate(d.getUTCDate() + n);
   return d.toISOString().slice(0, 10);
+}
+
+// ------------------------------------------------------------------ game day
+// When the game's day (the Daily, the login bonus, the ad cap) turns over. Set in the admin console
+// (settings/economy.day: tz = an IANA time zone, reset_hour 0..23). Defaults: UTC, midnight — the
+// behaviour before 2026-12-18. economy.js calls setDayRule() whenever it loads the settings.
+let dayRule = { tz: "UTC", reset_hour: 0 };
+export function setDayRule(r) {
+  const tz = typeof r?.tz === "string" && r.tz ? r.tz : "UTC";
+  try { new Intl.DateTimeFormat("en-US", { timeZone: tz }); } catch { return; }
+  const h = Number.isInteger(r?.reset_hour) && r.reset_hour >= 0 && r.reset_hour <= 23 ? r.reset_hour : 0;
+  dayRule = { tz, reset_hour: h };
+}
+export function getDayRule() { return { ...dayRule }; }
+
+// Offset of a time zone from UTC at a given instant, in ms (positive east of Greenwich).
+export function tzOffsetMs(tz, at = Date.now()) {
+  const f = new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  const p = Object.fromEntries(f.formatToParts(new Date(at)).map((x) => [x.type, x.value]));
+  const asUtc = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second);
+  return asUtc - Math.floor(at / 1000) * 1000;
+}
+
+// Seconds to add to a UTC unix time so that its UTC date is the game date (sent to clients in /config).
+export function dayShiftSeconds(at = Date.now()) {
+  return Math.round(tzOffsetMs(dayRule.tz, at) / 1000) - dayRule.reset_hour * 3600;
+}
+
+// Today's game date.
+export function gameToday(now = new Date()) {
+  const at = now.getTime();
+  return new Date(at + dayShiftSeconds(at) * 1000).toISOString().slice(0, 10);
+}
+
+// The instant (ms) a game date begins.
+export function dayStartMs(dateStr) {
+  const naive = Date.parse(dateStr + "T00:00:00Z");
+  // Two passes: the offset at the day start may differ from the offset 12 h earlier (DST).
+  let t = naive - dayShiftSeconds(naive) * 1000;
+  t = naive - dayShiftSeconds(t) * 1000;
+  return t;
 }
 
 export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;

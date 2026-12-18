@@ -1,0 +1,30 @@
+{
+  "id": "gear_small",
+  "name": "Small gear",
+  "group": "connector",
+  "description": "Meshes with a gear whose edge touches it. Put it on a motor to drive it.",
+  "science": "Meshing gears turn opposite ways. Speed ratio = radius ratio: a small gear driving one twice its size turns it at half speed with twice the turning force.",
+  "body": "static",
+  "shape": {
+    "type": "circle",
+    "radius": 44
+  },
+  "pitch_radius": 48,
+  "teeth": 12,
+  "color": "#9bc53d",
+  "script": "res://scripts/parts/gear.gd",
+  "interacts_with": [
+    "motor",
+    "gear_small",
+    "gear_large",
+    "plank",
+    "pulley",
+    "conveyor"
+  ],
+  "anchors": [
+    [
+      0,
+      0
+    ]
+  ]
+}

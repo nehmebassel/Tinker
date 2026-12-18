@@ -1,10 +1,8 @@
 {
-  "id": "c009",
-  "world": 1,
-  "number": 9,
-  "title": "Paddle",
-  "hint": "A plank on a motor spins. Use it to whack the ball across.",
-  "teaches": "combinatorial toolbox",
+  "id": "c008",
+  "title": "Switched off",
+  "hint": "That fan is off. Something has to step on the switch.",
+  "teaches": "sequences",
   "goal": {
     "type": "basket",
     "count": 1
@@ -12,51 +10,75 @@
   "fixed": [
     {
       "part": "plank",
-      "x": 6,
+      "x": 5,
       "y": 30,
       "rot": 1
     },
     {
       "part": "ball",
-      "x": 6,
+      "x": 5,
       "y": 28,
       "rot": 0
     },
     {
+      "part": "fan",
+      "x": 10,
+      "y": 46,
+      "rot": 0,
+      "state": {
+        "on": false
+      }
+    },
+    {
+      "part": "ball",
+      "x": 15,
+      "y": 44,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 16,
+      "y": 46,
+      "rot": 0
+    },
+    {
       "part": "basket",
-      "x": 28,
+      "x": 30,
       "y": 50,
       "rot": 0
     }
   ],
   "tray": [
     {
+      "part": "switch",
+      "count": 1
+    },
+    {
       "part": "plank",
-      "count": 1
-    },
-    {
-      "part": "motor",
-      "count": 1
-    },
-    {
-      "part": "rope",
       "count": 1
     }
   ],
-  "slots": 3,
+  "slots": 2,
   "reference_solution": [
     {
-      "part": "motor",
-      "x": 15,
-      "y": 36,
+      "part": "switch",
+      "x": 12,
+      "y": 34,
       "rot": 0
     },
     {
       "part": "plank",
-      "x": 15,
-      "y": 36,
-      "rot": 6
+      "x": 16,
+      "y": 38,
+      "rot": 2
     }
   ],
-  "expect": "goal"
+  "expect": "goal",
+  "world": 1,
+  "number": 9,
+  "note": {
+    "title": "Switches",
+    "law": "Cause and effect",
+    "text": "A pressure plate turns a small weight into a big action. Shop doors open when you step on the mat."
+  }
 }

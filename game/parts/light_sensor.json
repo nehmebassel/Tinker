@@ -1,0 +1,22 @@
+{
+  "id": "light_sensor",
+  "name": "Light sensor",
+  "group": "goal",
+  "description": "Lights up when light of its colour reaches it.",
+  "science": "A colour sensor only answers to one colour, like the cells in your eye.",
+  "body": "static",
+  "shape": {
+    "type": "circle",
+    "radius": 18
+  },
+  "state": {
+    "color": "any"
+  },
+  "color": "#2f3245",
+  "script": "res://scripts/parts/light_sensor.gd",
+  "interacts_with": [
+    "laser",
+    "lamp",
+    "prism"
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "id": "tablet",
+  "name": "Fizz tablet",
+  "group": "body",
+  "description": "Baking soda. Drop it onto a fizz bottle's neck.",
+  "science": "A reactant: on its own it does nothing; with vinegar it makes gas.",
+  "body": "rigid",
+  "shape": {
+    "type": "circle",
+    "radius": 12
+  },
+  "mass": 1,
+  "bounce": 0.1,
+  "friction": 0.9,
+  "pattern": "plain",
+  "density": 1.5,
+  "color": "#f4f4f4",
+  "script": "res://scripts/parts/tablet.gd",
+  "interacts_with": [
+    "fizz_bottle"
+  ]
+}

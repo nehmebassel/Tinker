@@ -43,7 +43,7 @@ const stripeCalls = [];
 const fakeFetch = async (url, opts) => { stripeCalls.push([url, String(opts.body)]); return { ok: true, json: async () => ({ url: "https://checkout.stripe.test/s1" }) }; };
 
 before(async () => {
-  for (const c of ["settings", "wallets", "ledger", "referrals", "progress", "scores", "devices", "daily", "activity", "campaigns", "push_rcpt"]) {
+  for (const c of ["settings", "wallets", "ledger", "referrals", "progress", "scores", "devices", "daily", "activity", "campaigns", "push_rcpt", "progress_levels", "progress_worlds", "friends", "accounts", "admins", "admin_ops", "admin_audit", "alerts", "ratelimits"]) {
     const snap = await db.collection(c).get();
     await Promise.all(snap.docs.map((d) => d.ref.delete()));
   }
@@ -221,7 +221,13 @@ test("stripe: checkout needs keys; webhook only with a valid signature", async (
   cfg.payments.stripe = true;
   await j("PUT", "/admin/economy", { config: cfg }, ADMIN);
   assert.equal((await j("POST", "/purchase/stripe", { device_id: A, product: "coins_200" })).status, 503);
-  await j("PUT", "/admin/secrets", { stripe_secret_key: "sk_test_x", stripe_webhook_secret: "whsec_test" }, ADMIN);
+  // Keys belong in env/Secret Manager: the Firestore copy is refused until an owner allows it.
+  assert.equal((await j("PUT", "/admin/secrets", { stripe_secret_key: "sk_test_x", stripe_webhook_secret: "whsec_test" }, ADMIN)).status, 403);
+  const ec = (await j("GET", "/admin/economy", null, ADMIN)).body;
+  ec.config.admin.allow_secrets_in_firestore = true;
+  assert.equal((await j("PUT", "/admin/economy", { config: ec.config, version: ec.version }, ADMIN)).status, 200);
+  assert.equal((await j("PUT", "/admin/secrets", { stripe_secret_key: "sk_test_x", stripe_webhook_secret: "whsec_test" }, ADMIN)).status, 200);
+  assert.equal((await j("GET", "/admin/economy", null, ADMIN)).body.secrets.source.stripe_secret_key, "firestore");
   const masked = (await j("GET", "/admin/economy", null, ADMIN)).body.secrets.stripe_secret_key;
   assert.equal(masked, "••••st_x");
   const s = await j("POST", "/purchase/stripe", { device_id: A, product: "coins_200" });
@@ -248,6 +254,14 @@ test("campaign board + test users seed/remove", async () => {
   await j("POST", "/progress", { device_id: A, solved: 12, parts: 20, name: "Me", country: "LB" });
   const seed = await j("POST", "/admin/test-users", null, ADMIN);
   assert.equal(seed.body.made.length, 12);
+  // Test users are hidden from boards by default.
+  const hidden = await j("GET", "/board-campaign?device_id=" + A);
+  assert.equal(hidden.body.rows.length, 1);
+  assert.equal(hidden.body.me.rank, 1);
+  const ec = (await j("GET", "/admin/economy", null, ADMIN)).body;
+  ec.config.server.hide_test_users = false;
+  ec.config.server.board_cache_seconds = 0;
+  assert.equal((await j("PUT", "/admin/economy", { config: ec.config, version: ec.version }, ADMIN)).status, 200);
   const b = await j("GET", "/board-campaign?device_id=" + A);
   assert.equal(b.status, 200);
   assert.ok(b.body.rows.length >= 13);

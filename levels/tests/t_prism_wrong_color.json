@@ -1,0 +1,42 @@
+{
+  "id": "t_prism_wrong_color",
+  "title": "A green sensor in the red beam stays dark",
+  "hint": "colour sensor + prism",
+  "test": true,
+  "goal": {
+    "type": "state",
+    "index": 2,
+    "key": "ok",
+    "value": true
+  },
+  "fixed": [
+    {
+      "part": "laser",
+      "x": 6,
+      "y": 24,
+      "rot": 23,
+      "state": {
+        "color": "white"
+      }
+    },
+    {
+      "part": "prism",
+      "x": 20,
+      "y": 20,
+      "rot": 0
+    },
+    {
+      "part": "light_sensor",
+      "x": 35,
+      "y": 25,
+      "rot": 0,
+      "state": {
+        "color": "green"
+      }
+    }
+  ],
+  "tray": [],
+  "slots": 0,
+  "reference_solution": [],
+  "expect": "stalled"
+}

@@ -1,0 +1,67 @@
+{
+  "id": "demo-push_coil",
+  "title": "A spring pushes a light and a heavy cart apart",
+  "hint": "push_coil -> cart + heavy_cart",
+  "test": true,
+  "goal": {
+    "type": "displaced",
+    "index": 5,
+    "min_dx": -300
+  },
+  "fixed": [
+    {
+      "part": "plank",
+      "x": 5,
+      "y": 40,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 15,
+      "y": 40,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 25,
+      "y": 40,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 35,
+      "y": 40,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 45,
+      "y": 40,
+      "rot": 0
+    },
+    {
+      "part": "cart",
+      "x": 18,
+      "y": 38,
+      "rot": 0
+    },
+    {
+      "part": "push_coil",
+      "x": 20,
+      "y": 38,
+      "rot": 0
+    },
+    {
+      "part": "heavy_cart",
+      "x": 22,
+      "y": 38,
+      "rot": 0
+    }
+  ],
+  "tray": [],
+  "slots": 0,
+  "reference_solution": [],
+  "expect": "goal",
+  "demo_seconds": 4,
+  "source": "t_newton_carts"
+}

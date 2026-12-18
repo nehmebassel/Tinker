@@ -39,6 +39,18 @@ static func reload() -> void:
 		defs[d["id"]] = d
 
 
+## Part ids a player or level author can pick, in registry order: every part except the internal
+## bodies other parts create by themselves ("internal": true — cannonball, pendulum bob, syringe
+## plunger, fizz cork). Trays, the sandbox and info-card shots should list these, not defs.keys().
+static func player_ids() -> Array:
+	ensure_loaded()
+	var out := []
+	for id in defs.keys():
+		if not bool(defs[id].get("internal", false)):
+			out.append(id)
+	return out
+
+
 static func get_def(id: String) -> Dictionary:
 	ensure_loaded()
 	return defs.get(id, {})

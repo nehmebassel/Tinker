@@ -1,7 +1,5 @@
 {
   "id": "c004",
-  "world": 1,
-  "number": 4,
   "title": "Wrong way",
   "hint": "Parts have a direction. Place yours pointing the right way.",
   "teaches": "direction",
@@ -44,5 +42,12 @@
       "rot": 0
     }
   ],
-  "expect": "goal"
+  "expect": "goal",
+  "world": 1,
+  "number": 4,
+  "note": {
+    "title": "Direction",
+    "law": "Vectors",
+    "text": "A push has a size and a direction. Airport belts and escalators only help if they point where you want to go."
+  }
 }

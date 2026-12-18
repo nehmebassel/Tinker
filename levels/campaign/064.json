@@ -1,0 +1,112 @@
+{
+  "id": "c140",
+  "title": "Krook's last stand",
+  "hint": "Cut the ball loose, let it press the switch, and the cannon does the rest.",
+  "teaches": "boss: everything",
+  "goal": {
+    "type": "basket",
+    "count": 1
+  },
+  "fixed": [
+    {
+      "part": "plank",
+      "x": 5,
+      "y": 50,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 15,
+      "y": 50,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 25,
+      "y": 50,
+      "rot": 0
+    },
+    {
+      "part": "cannon",
+      "x": 6,
+      "y": 48,
+      "rot": 21,
+      "state": {
+        "charge": 1,
+        "delay": -1
+      }
+    },
+    {
+      "part": "basket",
+      "x": 26,
+      "y": 49,
+      "rot": 0
+    },
+    {
+      "part": "pulley",
+      "x": 14,
+      "y": 20,
+      "rot": 0
+    },
+    {
+      "part": "ball",
+      "x": 14,
+      "y": 30,
+      "rot": 0
+    },
+    {
+      "part": "rope",
+      "x": 14,
+      "y": 30,
+      "rot": 18
+    },
+    {
+      "part": "lamp",
+      "x": 1,
+      "y": 24,
+      "rot": 0
+    }
+  ],
+  "tray": [
+    {
+      "part": "lens",
+      "count": 1
+    },
+    {
+      "part": "switch",
+      "count": 1
+    },
+    {
+      "part": "mirror",
+      "count": 1
+    },
+    {
+      "part": "tone_box",
+      "count": 1
+    }
+  ],
+  "slots": 2,
+  "reference_solution": [
+    {
+      "part": "lens",
+      "x": 8,
+      "y": 24,
+      "rot": 6
+    },
+    {
+      "part": "switch",
+      "x": 14,
+      "y": 49,
+      "rot": 0
+    }
+  ],
+  "expect": "goal",
+  "world": 6,
+  "number": 64,
+  "note": {
+    "title": "Everything together",
+    "law": "Systems",
+    "text": "Real machines join light, electricity and motion in one chain. Krook's last machine is a small version of a factory line."
+  },
+  "boss": true
+}

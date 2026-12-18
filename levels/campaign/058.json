@@ -1,0 +1,103 @@
+{
+  "id": "c135",
+  "title": "Press to fire",
+  "hint": "A push button only closes the loop while something holds it down.",
+  "teaches": "button circuit",
+  "goal": {
+    "type": "basket",
+    "count": 1
+  },
+  "fixed": [
+    {
+      "part": "plank",
+      "x": 5,
+      "y": 50,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 15,
+      "y": 50,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 25,
+      "y": 50,
+      "rot": 0
+    },
+    {
+      "part": "cannon",
+      "x": 6,
+      "y": 48,
+      "rot": 21,
+      "state": {
+        "charge": 1,
+        "delay": -1
+      }
+    },
+    {
+      "part": "basket",
+      "x": 26,
+      "y": 49,
+      "rot": 0
+    },
+    {
+      "part": "battery",
+      "x": 6,
+      "y": 40,
+      "rot": 0
+    },
+    {
+      "part": "ball",
+      "x": 14,
+      "y": 34,
+      "rot": 0
+    },
+    {
+      "part": "wire",
+      "x": 7,
+      "y": 40,
+      "rot": 0
+    },
+    {
+      "part": "wire",
+      "x": 15,
+      "y": 40,
+      "rot": 9
+    },
+    {
+      "part": "wire",
+      "x": 6,
+      "y": 49,
+      "rot": 17
+    }
+  ],
+  "tray": [
+    {
+      "part": "button",
+      "count": 1
+    },
+    {
+      "part": "switch",
+      "count": 1
+    }
+  ],
+  "slots": 1,
+  "reference_solution": [
+    {
+      "part": "button",
+      "x": 14,
+      "y": 40,
+      "rot": 0
+    }
+  ],
+  "expect": "goal",
+  "world": 6,
+  "number": 58,
+  "note": {
+    "title": "Push buttons",
+    "law": "Momentary switch",
+    "text": "A push button only closes the circuit while you hold it. Doorbells ring only while the button is pressed."
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "id": "pendulum",
+  "name": "Pendulum",
+  "group": "mover",
+  "description": "A weight on a rod that swings from a pivot. Turn it to set how far it starts out.",
+  "science": "Period T = 2 pi sqrt(L / g): a longer rod swings slower; the weight does not matter.",
+  "body": "static",
+  "shape": {
+    "type": "rect",
+    "w": 48,
+    "h": 12
+  },
+  "length_cells": 8,
+  "color": "#8d8aa8",
+  "script": "res://scripts/parts/pendulum.gd",
+  "interacts_with": [
+    "ball",
+    "cart",
+    "plank",
+    "wine_glass"
+  ]
+}

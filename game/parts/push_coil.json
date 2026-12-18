@@ -1,0 +1,22 @@
+{
+  "id": "push_coil",
+  "name": "Push spring",
+  "group": "mover",
+  "description": "A compressed spring between two parts. At the start it lets go and shoves both apart.",
+  "science": "Action and reaction: the spring gives both sides the same impulse in opposite directions.",
+  "body": "none",
+  "shape": {
+    "type": "none"
+  },
+  "impulse": 1600.0,
+  "reach": 96.0,
+  "color": "#ff9f43",
+  "script": "res://scripts/parts/push_coil.gd",
+  "interacts_with": [
+    "cart",
+    "heavy_cart",
+    "ball",
+    "bucket"
+  ],
+  "anchors": []
+}

@@ -1,7 +1,5 @@
 {
   "id": "c001",
-  "world": 1,
-  "number": 1,
   "title": "First drop",
   "hint": "Drag the plank under the ball. Tap it to rotate.",
   "teaches": "drag and rotate",
@@ -44,5 +42,12 @@
       "rot": 4
     }
   ],
-  "expect": "goal"
+  "expect": "goal",
+  "world": 1,
+  "number": 1,
+  "note": {
+    "title": "Gravity",
+    "law": "Gravity",
+    "text": "Everything falls toward the ground, speeding up as it goes. A ramp turns some of that fall into sideways roll."
+  }
 }

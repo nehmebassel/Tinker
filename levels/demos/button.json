@@ -1,0 +1,100 @@
+{
+  "id": "demo-button",
+  "title": "A ball holds the push button down and the cannon fires",
+  "hint": "ball -> button -> circuit -> cannon",
+  "test": true,
+  "goal": {
+    "type": "basket",
+    "count": 1
+  },
+  "fixed": [
+    {
+      "part": "plank",
+      "x": 5,
+      "y": 50,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 15,
+      "y": 50,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 25,
+      "y": 50,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 35,
+      "y": 50,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 45,
+      "y": 50,
+      "rot": 0
+    },
+    {
+      "part": "cannon",
+      "x": 6,
+      "y": 48,
+      "rot": 21,
+      "state": {
+        "charge": 1,
+        "delay": -1
+      }
+    },
+    {
+      "part": "basket",
+      "x": 26,
+      "y": 49,
+      "rot": 0
+    },
+    {
+      "part": "battery",
+      "x": 6,
+      "y": 40,
+      "rot": 0
+    },
+    {
+      "part": "button",
+      "x": 14,
+      "y": 40,
+      "rot": 0
+    },
+    {
+      "part": "ball",
+      "x": 14,
+      "y": 34,
+      "rot": 0
+    },
+    {
+      "part": "wire",
+      "x": 7,
+      "y": 40,
+      "rot": 0
+    },
+    {
+      "part": "wire",
+      "x": 15,
+      "y": 40,
+      "rot": 9
+    },
+    {
+      "part": "wire",
+      "x": 6,
+      "y": 49,
+      "rot": 17
+    }
+  ],
+  "tray": [],
+  "slots": 0,
+  "reference_solution": [],
+  "expect": "goal",
+  "demo_seconds": 4,
+  "source": "t_button_cannon"
+}

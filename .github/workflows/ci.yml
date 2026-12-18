@@ -69,7 +69,7 @@ jobs:
       - name: UI smoke tests (synthetic touches, screenshots)
         run: |
           mkdir -p build/shots
-          for L in res://levels/campaign/001.json res://levels/tests/t_ui_attach.json res://levels/campaign/031.json res://levels/campaign/034.json; do
+          for L in res://levels/campaign/001.json res://levels/tests/t_ui_attach.json res://levels/campaign/035.json res://levels/campaign/032.json; do
             timeout 120 xvfb-run -a -s "-screen 0 1200x2100x24" godot --path game --rendering-driver opengl3 --resolution 540x960 --quit-after 1800 res://scenes/level.tscn -- --smoke --level=$L 2>&1 | tee -a build/smoke.log
           done
           [ "$(grep -c 'SMOKE PASS' build/smoke.log)" = "4" ]
@@ -185,3 +185,46 @@ jobs:
         with:
           name: tinker-debug-apk
           path: build/download/tinker.apk
+
+  emulator:
+    # The R8 release build, run on an Android emulator: it must start, show the map, open level 1
+    # and run it without a crash or a script error. Screenshots are kept as an artifact.
+    runs-on: ubuntu-24.04
+    needs: [android]
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: tinker-release-aab-throwaway-key
+          path: aab
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Universal APK from the release bundle
+        run: |
+          curl -sSL -o bundletool.jar https://github.com/google/bundletool/releases/download/1.18.1/bundletool-all-1.18.1.jar
+          keytool -genkeypair -keystore emu.jks -storepass android -keypass android -alias emu \
+            -keyalg RSA -keysize 2048 -validity 30 -dname "CN=emulator" >/dev/null 2>&1
+          java -jar bundletool.jar build-apks --bundle=$(ls aab/tinker-*.aab) --output=t.apks --mode=universal \
+            --ks=emu.jks --ks-pass=pass:android --ks-key-alias=emu --key-pass=pass:android
+          unzip -o t.apks universal.apk
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: bash tools/emulator_check.sh universal.apk emu-shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emulator-screenshots
+          path: emu-shots/

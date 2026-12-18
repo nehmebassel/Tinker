@@ -13,7 +13,10 @@ var _counts: Dictionary = {}  # part -> Label
 var _slots_lbl: Label
 var _status: Label
 
-const GOAL_LABELS := {"basket": "Ball in basket", "candle": "Light the candle", "cheese": "Mouse gets cheese", "pop": "Pop a balloon"}
+const GOAL_LABELS := {"basket": "Ball in basket", "candle": "Light the candle", "cheese": "Mouse gets cheese",
+	"pop": "Pop a balloon", "sensor": "Light the sensor", "glass": "Break the glass", "bulb": "Light the bulb",
+	"squeeze": "Squeeze the air"}
+var _theme_btns: Dictionary = {}
 
 
 static func open(parent: Node, p_index: int) -> SandboxSetup:
@@ -80,6 +83,25 @@ func _ready() -> void:
 		_goal_btns[g] = b
 	_paint_goals()
 
+	v.add_child(UiKit.label("Look", 32, Color(UiKit.PANEL_TXT, 0.8)))
+	var tg := GridContainer.new()
+	tg.columns = 2
+	tg.add_theme_constant_override("h_separation", 14)
+	tg.add_theme_constant_override("v_separation", 14)
+	v.add_child(tg)
+	for w in range(0, SandboxStore.THEMES + 1):
+		var t := "Surprise me" if w == 0 else str(WorldThemes.for_world(w).get("title", ""))
+		var tb := UiKit.button(t, UiKit.MUTED, UiKit.PANEL_TXT, 80)
+		tb.name = "Theme_%d" % w
+		tb.add_theme_font_size_override("font_size", 26)
+		tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tb.pressed.connect(func() -> void:
+			draft["theme"] = w
+			_paint_themes())
+		tg.add_child(tb)
+		_theme_btns[w] = tb
+	_paint_themes()
+
 	v.add_child(UiKit.label("Parts the player gets", 32, Color(UiKit.PANEL_TXT, 0.8)))
 	var pg := GridContainer.new()
 	pg.columns = 2
@@ -87,7 +109,7 @@ func _ready() -> void:
 	pg.add_theme_constant_override("v_separation", 10)
 	v.add_child(pg)
 	PartRegistry.ensure_loaded()
-	for id in PartRegistry.defs.keys():
+	for id in PartRegistry.player_ids():
 		pg.add_child(_counter_row(id))
 
 	var sr := HBoxContainer.new()
@@ -185,6 +207,15 @@ func _paint_goals() -> void:
 		for st in ["normal", "hover", "pressed"]:
 			_goal_btns[k].add_theme_stylebox_override(st, UiKit.style(UiKit.GO if on else UiKit.MUTED))
 		_goal_btns[k].add_theme_color_override("font_color", UiKit.INK if on else UiKit.PANEL_TXT)
+
+
+func _paint_themes() -> void:
+	var cur := int(draft.get("theme", 0))
+	for k in _theme_btns:
+		var on: bool = k == cur
+		for st in ["normal", "hover", "pressed"]:
+			_theme_btns[k].add_theme_stylebox_override(st, UiKit.style(UiKit.GO if on else UiKit.MUTED))
+		_theme_btns[k].add_theme_color_override("font_color", UiKit.INK if on else UiKit.PANEL_TXT)
 
 
 func _store() -> void:

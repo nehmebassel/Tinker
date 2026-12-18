@@ -32,6 +32,9 @@ var map_last_node: int = -1  # level the map's marble sat on when the map was la
 var level_number: int = 0
 ## The Daily currently open: {"date": String, "day": int, "level": Dictionary} or {} for campaign play.
 var daily: Dictionary = {}
+## A shared replay to watch (item 43): {"player", "level", "solution": Array[Placement], "name", "parts"}.
+## The level screen takes it once (and clears it).
+var watch: Dictionary = {}
 var board_date: String = ""
 var _nav_gen := 0  # bumped by every navigation; a slow async navigation checks it before switching
 var flow_test: bool = false
@@ -108,7 +111,16 @@ func _ready() -> void:
 
 
 ## Browser build opened from a share link (/l/CODE -> /play/?level=CODE): go straight to that level.
+## A replay link (/r/PLAYER/N -> /play/?replay=PLAYER.N) opens that level and runs the player's machine.
 func _open_link_level() -> void:
+	var rep := str(JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('replay') || ''", true))
+	var bits := rep.split(".")
+	if bits.size() == 2 and bits[1].is_valid_int():
+		await get_tree().process_frame
+		var e: String = await open_replay(bits[0], int(bits[1]))
+		if e != "":
+			push_warning(e)
+		return
 	var code := str(JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('level') || ''", true))
 	if code == "" or code == "null":
 		return
@@ -254,6 +266,47 @@ func open_shared(code: String) -> String:
 	return ""
 
 
+## Watch a player's best verified solution of campaign level `number` (GET /replay/{player}/{n}).
+## Returns "" on success, else a message for the caller to show.
+func open_replay(player: String, number: int) -> String:
+	var re := RegEx.create_from_string("^[A-Za-z0-9_-]{10}$")
+	if re.search(player) == null or number < 1:
+		return "That replay link is broken"
+	_nav_gen += 1
+	var my_gen := _nav_gen
+	var r: Dictionary = await api.get_json("/replay/%s/%d" % [player.uri_encode(), number])
+	if my_gen != _nav_gen:
+		return ""
+	if not r["ok"]:
+		return "Replay: %s" % str(r["error"])
+	var sol: Array[Placement] = []
+	for d in r["body"].get("solution", []):
+		if not Placement.is_valid_dict(d):
+			return "That replay is invalid"
+		sol.append(Placement.from_dict(d))
+	if Campaign.path_for(number) == "" or sol.is_empty():
+		return "That level isn't in this version"
+	level_number = number
+	daily = {}
+	sandbox = {}
+	watch = {"player": player, "level": number, "solution": sol, "name": str(r["body"].get("name", "")),
+		"parts": int(r["body"].get("parts", sol.size()))}
+	get_tree().change_scene_to_file.call_deferred(LEVEL)
+	return ""
+
+
+## My public id: the same one the server shows on boards (server/src/app.js publicId). Never the
+## device id itself.
+func public_id() -> String:
+	var b64 := Marshalls.raw_to_base64(("tinker-player:" + settings.device_id).sha256_buffer())
+	return b64.replace("+", "-").replace("/", "_").left(10)
+
+
+## Share link for my best solve of campaign level `number` (server GET /r/{player}/{n}).
+func replay_link(number: int) -> String:
+	return "%s/r/%s/%d" % [api.base_url(), public_id(), number]
+
+
 ## Public link for a published level (opens the browser build on it; see server GET /l/:id).
 func share_link(code: String) -> String:
 	return settings.base_url() + "/l/" + code
@@ -360,6 +413,15 @@ func ad_for_try() -> Dictionary:
 	return r
 
 
+## Rewarded ad for a hint (console: economy.ad_reward_hints). The server keeps the earned hint and
+## spends it before coins, so the buy_hint that follows is free.
+func ad_for_hint(number: int) -> Dictionary:
+	var r: Dictionary = await wallet.ad_reward("hint", ads.last_provider)
+	if r["ok"]:
+		r = await buy_hint(number)
+	return r
+
+
 ## A hint for a campaign level, remembered in the save: shown again (free) whenever the level opens.
 func buy_hint(number: int) -> Dictionary:
 	var r: Dictionary = await wallet.spend("hint", "c%d" % number)
@@ -421,6 +483,16 @@ func _flow_assert(cond: bool, what: String) -> void:
 
 
 func _tap(control: Control) -> void:
+	# A finger can only press what is on screen: scroll a long panel (e.g. the sandbox setup, which
+	# lists every part now) to the control first, like a player would.
+	var n: Node = control.get_parent() if control else null
+	while n != null:
+		if n is ScrollContainer:
+			(n as ScrollContainer).ensure_control_visible(control)
+			await get_tree().process_frame
+			await get_tree().process_frame
+			break
+		n = n.get_parent()
 	var xf := get_viewport().get_final_transform()
 	var p := xf * control.get_global_rect().get_center()
 	for pressed in [true, false]:
@@ -470,6 +542,30 @@ func _run_flow() -> void:
 	_flow_assert(b1b != null and b1b.get_child_count() > 0, "level 1 shows its best")
 	var reloaded := SaveData.load_or_new()
 	_flow_assert(reloaded.is_solved(1) and int(reloaded.best(1)["best_parts"]) == 1, "save file persisted (1 part)")
+	# Replay watch mode (item 43), offline: what open_replay sets after its GET /replay answers.
+	var ref1 := LevelData.load_from_file(Campaign.path_for(1))
+	var sol: Array[Placement] = []
+	for p in ref1.reference_solution:
+		sol.append(p.duplicate_placement())
+	var now := int(Time.get_unix_time_from_system())
+	var tries_before := tries.left(now)
+	level_number = 1
+	daily = {}
+	sandbox = {}
+	watch = {"player": "AbCdEfGh_1", "level": 1, "solution": sol, "name": "Maya", "parts": sol.size()}
+	get_tree().change_scene_to_file.call_deferred(LEVEL)
+	var wl := await _wait_scene("LevelScreen")
+	_flow_assert(wl != null and wl.mode == "watch" and watch.is_empty(), "a replay opens the level in watch mode")
+	if wl != null:
+		var o: Dictionary = await wl.sim.finished
+		_flow_assert(o["result"] == "goal", "the replay runs by itself and reaches the goal")
+		_flow_assert(tries.left(int(Time.get_unix_time_from_system())) == tries_before, "watching spends no try")
+		for i in 600:
+			if wl.result_panel.visible:
+				break
+			await get_tree().process_frame
+		_flow_assert(wl.result_panel.visible and wl.watch_btn.visible and not wl.share_btn.visible, "after the tumble: Try it offered, no Share")
+	_flow_assert(public_id().length() == 10 and public_id() != settings.device_id.left(10), "public id is a hash, not the device id")
 	print("FLOW %s" % ("PASS" if _flow_ok else "FAIL"))
 	get_tree().quit(0 if _flow_ok else 1)
 

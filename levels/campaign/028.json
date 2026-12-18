@@ -1,10 +1,8 @@
 {
-  "id": "c028",
-  "world": 3,
-  "number": 28,
-  "title": "Spring board",
-  "hint": "The cheese is up there. Mice can't climb, but they can be launched.",
-  "teaches": "spring + actor",
+  "id": "c120",
+  "title": "Bridge",
+  "hint": "The mouse can't jump, and the far side is lower. Close the gap.",
+  "teaches": "bridging a drop",
   "goal": {
     "type": "cheese"
   },
@@ -12,74 +10,58 @@
     {
       "part": "plank",
       "x": 5,
-      "y": 44,
+      "y": 40,
       "rot": 0
     },
     {
       "part": "plank",
-      "x": 15,
-      "y": 44,
-      "rot": 0
-    },
-    {
-      "part": "plank",
-      "x": 25,
-      "y": 44,
-      "rot": 0
-    },
-    {
-      "part": "plank",
-      "x": 4,
-      "y": 30,
+      "x": 30,
+      "y": 46,
       "rot": 0
     },
     {
       "part": "mouse",
-      "x": 2,
-      "y": 28,
-      "rot": 0
-    },
-    {
-      "part": "plank",
-      "x": 24,
-      "y": 34,
+      "x": 3,
+      "y": 38,
       "rot": 0
     },
     {
       "part": "cheese",
-      "x": 27,
-      "y": 32,
+      "x": 32,
+      "y": 44,
       "rot": 0
-    },
-    {
-      "part": "plank",
-      "x": 29,
-      "y": 31,
-      "rot": 6
     }
   ],
   "tray": [
     {
-      "part": "spring",
-      "count": 1
-    },
-    {
       "part": "plank",
       "count": 1
     },
     {
-      "part": "fan",
+      "part": "conveyor",
+      "count": 1
+    },
+    {
+      "part": "spring",
       "count": 1
     }
   ],
   "slots": 1,
   "reference_solution": [
     {
-      "part": "spring",
-      "x": 14,
-      "y": 37,
-      "rot": 2
+      "part": "plank",
+      "x": 15,
+      "y": 39,
+      "rot": 23
     }
   ],
-  "expect": "goal"
+  "expect": "goal",
+  "replaces": "c014",
+  "world": 3,
+  "number": 28,
+  "note": {
+    "title": "Bridges",
+    "law": "Ramps",
+    "text": "A ramp spans a gap and a drop at once. Wheelchair ramps trade a long slope for a small step."
+  }
 }

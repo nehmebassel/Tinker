@@ -19,26 +19,44 @@ Console; also read under `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`, `PLAY_STORE_SERVICE
 keystore, base64), `TINKER_UPLOAD_KEYSTORE_PASSWORD`, `TINKER_GOOGLE_SERVICES_JSON` (Firebase config). Optional
 variable `TINKER_KEY_ALIAS` (default `upload`). The job stops with the names of any missing secrets.
 
+## Release notes 0.4.0 ("What's new", en-US, ≤500 characters)
+
+```
+Tinker 0.4.0 is a big one:
+- 64 levels in 6 new worlds, each ending in a boss fight with Vanta Krook
+- Real science: lasers, lenses, prisms, circuits, magnets, gears, cannons, pendulums, water, syringes, fizz and sound
+- A short real-world note after every level
+- Draw your own ropes over pulleys
+- Three stars per level, world totals and friends on the boards
+- Share replays of your solutions
+- New sounds, a crowd and a wilder chain reaction
+- Fixed: placed parts are easy to pick up again
+```
+Pass it to the upload with `--notes` (or the `notes` input of the GitHub job). Your progress carries over: levels
+you solved in 0.3.0 stay solved, and levels that were replaced stay counted as passed.
+
 ## Store listing (Grow users → Store presence → Main store listing)
 
 **App name (30):** Tinker: Contraption Puzzles
 
 **Short description (≤80):**
-Build silly machines from planks, ropes and balloons. A new puzzle every day.
+Build wild machines with real science: lasers, magnets, cannons and more.
 
 **Full description (≤4000):**
-Tinker is a physics puzzle game about building wonderfully silly machines.
+Tinker is a physics puzzle game about building wonderfully wild machines, with real science inside.
 
-Drag planks, springs, fans, ropes, pulleys, balloons and candles onto the board, press RUN, and watch
-your contraption roll, swing, pop and bounce until the ball lands in the basket, the candle lights, or
-the mouse finally gets its cheese.
+Drag parts onto the board, press RUN, and watch your contraption roll, swing, fire, fizz and shatter until it
+reaches the goal. Pip, a young inventor, cheers you on; Vanta Krook, a smug schemer, laughs when it fails.
 
-★ 40 hand-made levels across 4 worlds: Workshop, Tight squeeze, Menagerie and Rigging
+★ 64 levels across 6 worlds: Attic workshop, Glow lab, Gull harbour, Sky-high building site, Clockwork castle and Star lab in orbit, each ending in a boss level against Krook
+★ Real science: free fall, Newton's laws, Boyle and Archimedes, Pythagoras, projectiles, mirrors, lenses, prisms, circuits, magnets, gears, pendulums, pulleys, chemistry and sound
+★ A short real-world note after every level explains the law your machine just used
+★ New parts: cannon, laser, mirror, lens, prism, battery, bulb, motor, gears, magnets, pendulum, water tank, syringes, fizz bottle, tone box and more. Draw your own ropes over pulleys
+★ Three stars per level, a scoreboard with world totals, and friends pinned on every board
 ★ The Daily: the same puzzle for everyone, every day. Use the fewest parts, climb the leaderboard
 ★ Real physics: every machine plays out exactly the same way every time, so a good idea always works
-★ Sandbox: build your own level with every part, solve it, and send the link to a friend
-★ Leaderboards: today's Daily, yesterday's, and the campaign, worldwide or in your country
-★ Stuck? Hints show where a part goes. Coins come from solving levels, the Daily and the daily bonus
+★ Sandbox: build your own level with every part, pick a world look, solve it and send the link to a friend
+★ Share a replay of your solution and watch how others solved it
 
 No account needed. Optional purchases: coin packs and a "no ads" pass.
 
@@ -57,7 +75,7 @@ No account needed. Optional purchases: coin packs and a "no ads" pass.
 | Privacy policy | URL above |
 | Ads | **Yes, contains ads** (rewarded ads for tries/coins; interstitials only if switched on in the admin console) |
 | App access | All functionality is available without special access (no login) |
-| Content rating (IARC) | Category: Game. Violence: none (cartoon cat chases a mouse, no harm shown). Fear, sex, language, drugs, gambling: none. Users interact / share content: **yes** (shared Sandbox levels, display names on leaderboards). Digital purchases: **yes**. Location sharing: no. Expected rating: Everyone / PEGI 3 |
+| Content rating (IARC) | Category: Game. Violence: none (cartoon cat chases a mouse, a toy cannon knocks over blocks; no harm to people or animals shown). Fear, sex, language, drugs, gambling: none. Users interact / share content: **yes** (shared Sandbox levels, display names on leaderboards). Digital purchases: **yes**. Location sharing: no. Expected rating: Everyone / PEGI 3 |
 | Target audience | **13+** (13–15, 16–17, 18+). Not designed for children: avoids the Families policy, which needs family-certified ad networks |
 | News app | No |
 | COVID-19, health, financial features, government | No |

@@ -1,0 +1,70 @@
+{
+  "id": "c136",
+  "title": "Sing it",
+  "hint": "Every glass has its own note. Turn the dial to find it.",
+  "teaches": "resonance",
+  "goal": {
+    "type": "state",
+    "key": "shattered",
+    "value": true,
+    "index": 3
+  },
+  "fixed": [
+    {
+      "part": "plank",
+      "x": 9,
+      "y": 40,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 19,
+      "y": 40,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 29,
+      "y": 40,
+      "rot": 0
+    },
+    {
+      "part": "wine_glass",
+      "x": 16,
+      "y": 30,
+      "rot": 0,
+      "state": {
+        "pitch": 5
+      }
+    },
+    {
+      "part": "rubber_ball",
+      "x": 16,
+      "y": 27,
+      "rot": 0
+    }
+  ],
+  "tray": [
+    {
+      "part": "tone_box",
+      "count": 1
+    }
+  ],
+  "slots": 1,
+  "reference_solution": [
+    {
+      "part": "tone_box",
+      "x": 10,
+      "y": 30,
+      "rot": 4
+    }
+  ],
+  "expect": "goal",
+  "world": 6,
+  "number": 59,
+  "note": {
+    "title": "Resonance",
+    "law": "Natural frequency",
+    "text": "Every object has a note it likes to shake at. Play that note loud enough and it shakes until it breaks, which is why soldiers break step on bridges."
+  }
+}

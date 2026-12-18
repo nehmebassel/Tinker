@@ -1,0 +1,61 @@
+{
+  "id": "demo-magnet_cart",
+  "title": "Like poles push the magnet carts apart",
+  "hint": "magnet cart <-> magnet cart (repel)",
+  "test": true,
+  "goal": {
+    "type": "displaced",
+    "index": 5,
+    "min_dx": -150
+  },
+  "fixed": [
+    {
+      "part": "plank",
+      "x": 5,
+      "y": 40,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 15,
+      "y": 40,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 25,
+      "y": 40,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 35,
+      "y": 40,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 45,
+      "y": 40,
+      "rot": 0
+    },
+    {
+      "part": "magnet_cart",
+      "x": 19,
+      "y": 38,
+      "rot": 0
+    },
+    {
+      "part": "magnet_cart",
+      "x": 23,
+      "y": 38,
+      "rot": 12
+    }
+  ],
+  "tray": [],
+  "slots": 0,
+  "reference_solution": [],
+  "expect": "goal",
+  "demo_seconds": 4,
+  "source": "t_magnet_carts_repel"
+}

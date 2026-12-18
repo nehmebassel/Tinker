@@ -24,10 +24,13 @@ func _ready() -> void:
 
 	# The server field is a developer / tester tool: shown in debug builds only (store builds are release).
 	var server_lbl := UiKit.label("Server", 36)
-	_url = _edit(App.settings.server_url, "https://…")
+	_url = _edit(App.settings.server_url, "Leave empty to use Tinker's server")
+	var in_use := UiKit.label("In use: %s" % App.api.base_url(), 24, Color(UiKit.INK, 0.6))
+	in_use.name = "ServerInUse"
+	in_use.clip_text = true
 	var test := UiKit.button("Test connection", UiKit.MUTED, UiKit.PANEL_TXT, 100)
 	test.pressed.connect(_test)
-	for c in [server_lbl, _url, test]:
+	for c in [server_lbl, _url, in_use, test]:
 		c.visible = OS.is_debug_build()
 		v.add_child(c)
 
@@ -81,6 +84,14 @@ func _ready() -> void:
 		App.settings.apply_battery_saver()
 		paint_bat.call())
 	v.add_child(bat)
+	# Motion: screen shake, calm mode (reduced motion) and how long pieces tumble after the end.
+	var motion := HBoxContainer.new()
+	motion.add_theme_constant_override("separation", 20)
+	motion.add_child(_flag_toggle("Screen shake", "screen_shake", "ShakeToggle"))
+	motion.add_child(_flag_toggle("Calm motion", "reduced_motion", "CalmToggle"))
+	v.add_child(motion)
+	v.add_child(_flag_toggle("Show Pip and Krook", "show_cast", "CastToggle"))
+	v.add_child(_seconds_row("After the end", "after_end_seconds", Settings.AFTER_END_MAX, "AfterEndSlider"))
 	var tut := UiKit.button("Show tutorial again", UiKit.MUTED, UiKit.PANEL_TXT, 100)
 	tut.name = "TutorialReset"
 	tut.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -165,6 +176,42 @@ func _volume_row(title: String, key: String, node_name: String) -> Control:
 			App.audio.sfx("place"))  # hear the new level
 	row.add_child(sl)
 	row.add_child(pct)
+	return row
+
+
+## On/Off button for a bool setting; saves at once.
+func _flag_toggle(title: String, key: String, node_name: String) -> Button:
+	var b := UiKit.button("", UiKit.GO, UiKit.INK, 100)
+	b.name = node_name
+	b.toggle_mode = true
+	b.button_pressed = bool(App.settings.get(key))
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.add_theme_font_size_override("font_size", 28)
+	var paint := func() -> void:
+		b.text = "%s: %s" % [title, "On" if b.button_pressed else "Off"]
+		for k in ["normal", "hover", "pressed"]:
+			b.add_theme_stylebox_override(k, UiKit.style(UiKit.GO if b.button_pressed else Color("c9c2b6")))
+	paint.call()
+	b.toggled.connect(func(on: bool) -> void:
+		App.settings.set(key, on)
+		App.settings.save()
+		paint.call()
+		App.audio.sfx("toast"))
+	return b
+
+
+## Slider for a number of seconds (0 = off), saved when the finger lets go.
+func _seconds_row(title: String, key: String, max_s: float, node_name: String) -> Control:
+	var row := _volume_row(title, key, node_name)
+	var sl: HSlider = row.find_child(node_name, false, false)
+	var pct: Label = row.get_child(2)
+	sl.max_value = max_s
+	sl.step = 0.5
+	sl.value = float(App.settings.get(key))
+	var show := func(val: float) -> void:
+		pct.text = "Off" if val <= 0.0 else "%.1f s" % val
+	show.call(sl.value)
+	sl.value_changed.connect(show)
 	return row
 
 

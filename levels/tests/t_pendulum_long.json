@@ -1,0 +1,27 @@
+{
+  "id": "t_pendulum_long",
+  "title": "A long pendulum takes longer for the same four swings",
+  "hint": "period with L = 12 cells (T about 3.4 s)",
+  "test": true,
+  "goal": {
+    "type": "at_least",
+    "index": 0,
+    "key": "swings",
+    "value": 4
+  },
+  "fixed": [
+    {
+      "part": "pendulum",
+      "x": 22,
+      "y": 10,
+      "rot": 3,
+      "state": {
+        "length": 12
+      }
+    }
+  ],
+  "tray": [],
+  "slots": 0,
+  "reference_solution": [],
+  "expect": "goal"
+}

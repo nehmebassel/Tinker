@@ -1,10 +1,8 @@
 {
-  "id": "c008",
-  "world": 1,
-  "number": 8,
-  "title": "Switched off",
-  "hint": "That fan is off. Something has to step on the switch.",
-  "teaches": "sequences",
+  "id": "c103",
+  "title": "Heavy is slow",
+  "hint": "The fan pushes every ball the same. Which one will it carry over the edge?",
+  "teaches": "same push, less mass, more speed",
   "goal": {
     "type": "basket",
     "count": 1
@@ -12,68 +10,48 @@
   "fixed": [
     {
       "part": "plank",
-      "x": 5,
-      "y": 30,
-      "rot": 1
-    },
-    {
-      "part": "ball",
-      "x": 5,
-      "y": 28,
+      "x": 10,
+      "y": 40,
       "rot": 0
     },
     {
       "part": "fan",
-      "x": 10,
-      "y": 46,
-      "rot": 0,
-      "state": {
-        "on": false
-      }
-    },
-    {
-      "part": "ball",
-      "x": 15,
-      "y": 44,
-      "rot": 0
-    },
-    {
-      "part": "plank",
-      "x": 16,
-      "y": 46,
+      "x": 3,
+      "y": 38,
       "rot": 0
     },
     {
       "part": "basket",
-      "x": 30,
-      "y": 50,
+      "x": 24,
+      "y": 52,
       "rot": 0
     }
   ],
   "tray": [
     {
-      "part": "switch",
+      "part": "steel_ball",
       "count": 1
     },
     {
-      "part": "plank",
+      "part": "wood_ball",
       "count": 1
     }
   ],
-  "slots": 2,
+  "slots": 1,
   "reference_solution": [
     {
-      "part": "switch",
-      "x": 12,
-      "y": 34,
+      "part": "wood_ball",
+      "x": 15,
+      "y": 29,
       "rot": 0
-    },
-    {
-      "part": "plank",
-      "x": 16,
-      "y": 38,
-      "rot": 2
     }
   ],
-  "expect": "goal"
+  "expect": "goal",
+  "world": 1,
+  "number": 8,
+  "note": {
+    "title": "Heavy is slow",
+    "law": "Newton's second law",
+    "text": "The same push speeds up a light thing more than a heavy one: force equals mass times acceleration. An empty shopping cart is easier to start than a full one."
+  }
 }

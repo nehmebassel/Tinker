@@ -15,6 +15,7 @@ extends Control
 const LEVEL_PATH_DEFAULT := "res://levels/campaign/001.json"
 const TOP_BAR_H := 236.0  # 72 title row + 132 buttons + margins
 const TRAY_H := 320.0
+const CAST_SCALE := 0.72  # Pip and Krook on the level screen, relative to their art size
 const TRAY_TAB_H := 72.0
 const BTN := 132.0  # touch target in px at design width
 const LIFT := Vector2(0, -Grid.TILE * 1.25)  # part floats above the finger
@@ -74,6 +75,10 @@ var run_ended: bool = false  # a run finished (goal or not) and is waiting for S
 var world: Node2D
 var camera: Camera2D
 var stage_bg: Node2D
+var backdrop: WorldBackdrop  # themed scene per world (item 28), behind everything
+var rope_drawer: RopeDrawer  # item 25: draw a rope from ring to ring over pulleys
+var _drawing_rope := false  # the rope tray item's "Draw" toggle is on
+var cast: Cast  # hero Pip, rival Krook and the crowd (items 4-6), on the HUD, touch-transparent
 var overlay: Node2D  # ghost, floating part, ring
 var hud: CanvasLayer
 var tray: PanelContainer
@@ -91,6 +96,12 @@ var counter_lbl: Label
 var toast_lbl: Label
 var result_panel: PanelContainer
 var result_lbl: Label
+var note_box: VBoxContainer  # item 16 science note on the solved panel
+var note_card: PanelContainer
+var note_law: Label
+var note_title: Label
+var note_text: Label
+var science_btn: Button
 var result_face: Control  # sad face, failure only
 var again_btn: Button
 var tries_badge: Control  # hearts in the top bar
@@ -122,6 +133,23 @@ var tray_counts: Dictionary = {}
 var smoke_mode: bool = false
 var _shot_cards_dir: String = ""  # --shot-cards=dir: one PNG per part info card (docs / review)
 var shot_path: String = ""  # --shot=path: render the level, save a PNG, quit (for docs/CI)
+var _shot_number := 0  # --number=N with --shot: open the --level file as campaign level N (boss, world look)
+var _shot_win := false  # --shot-win with --shot: also save <path>_win.png once the run reaches the goal
+var _shot_theme := -1  # --shot-theme=N with --shot: open the --level file as a shared sandbox level with theme N
+
+## Presentation events for anything that reacts to the run (crowd, hero/villain, music stingers):
+## start, near_miss, chain, win, lose, idle. Observer-only: nothing listening may touch the simulation.
+signal presentation_event(ev: String)
+const IDLE_AFTER_S := 25.0  # no touch for this long while building: "idle" (the cast can fidget)
+var fx: RunFx  # sparks, streaks, shake, combo, crowd (ui/run_fx.gd)
+var view_shake := Vector2.ZERO  # screen-space offset added by _apply_view (RunFx shake)
+var view_punch := 1.0  # zoom multiplier added by _apply_view (RunFx push-in on big moments)
+var _panel_due := -1.0  # seconds until the after-the-end tumble stops; < 0 = not tumbling
+var _panel_pending := false  # the result panel waits for the tumble to end
+var _idle_s := 0.0
+var share_btn: Button  # solved panel: share a link that plays my machine (item 43)
+var watch_btn: Button  # watch mode: "Try it yourself"
+var _watch: Dictionary = {}  # watch mode: the replay being shown (see App.open_replay)
 
 
 func _ready() -> void:
@@ -134,10 +162,27 @@ func _ready() -> void:
 			shot_path = a.trim_prefix("--shot=")
 		elif a.begins_with("--shot-cards="):
 			_shot_cards_dir = a.trim_prefix("--shot-cards=")
+		elif a.begins_with("--number="):
+			_shot_number = int(a.trim_prefix("--number="))
+		elif a == "--shot-win":
+			_shot_win = true
+		elif a.begins_with("--shot-theme="):
+			_shot_theme = int(a.trim_prefix("--shot-theme="))
 	_build_scene()
 	level_number = App.level_number if has_node("/root/App") else 0
+	if shot_path != "" and _shot_number > 0:
+		level_number = _shot_number
+	if shot_path != "" and _shot_theme >= 0 and has_node("/root/App"):
+		var raw = JSON.parse_string(FileAccess.get_file_as_string(level_path))
+		if raw is Dictionary:
+			raw["theme"] = _shot_theme
+			App.sandbox = {"mode": "shared", "code": "shot", "level": raw}
 	daily = App.daily if has_node("/root/App") else {}
 	var sb: Dictionary = App.sandbox if has_node("/root/App") else {}
+	if has_node("/root/App") and not App.watch.is_empty():
+		_watch = App.watch
+		App.watch = {}
+		mode = "watch"
 	if not sb.is_empty():
 		mode = str(sb["mode"])
 		sandbox_index = int(sb.get("index", -1))
@@ -152,7 +197,9 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_on_resized)
 	_fit_camera()
 	_music("build")
-	if level_number == 1 and daily.is_empty() and has_node("/root/App") and not App.settings.tutorial_done and not smoke_mode and shot_path == "":
+	if mode == "watch":
+		_start_watch()
+	if level_number == 1 and daily.is_empty() and mode != "watch" and has_node("/root/App") and not App.settings.tutorial_done and not smoke_mode and shot_path == "":
 		tutorial = Tutorial.start(hud, self)
 		tutorial.top_offset = TOP_BAR_H
 		tutorial.bottom_offset = TRAY_H
@@ -179,13 +226,15 @@ func _build_scene() -> void:
 	add_child(world)
 	stage_bg = Node2D.new()
 	stage_bg.name = "StageBackground"
-	stage_bg.draw.connect(_draw_stage)
 	stage_bg.z_index = -10  # behind parts' own back layers (e.g. the inside of the basket, z -1)
 	world.add_child(stage_bg)
 	sim = Simulation.new()
 	sim.name = "Simulation"
 	sim.finished.connect(_on_run_finished)
 	world.add_child(sim)
+	rope_drawer = RopeDrawer.new()
+	rope_drawer.name = "RopeDrawer"
+	world.add_child(rope_drawer)  # world space, like the parts
 	sounds = SoundWatcher.new()
 	sounds.name = "SoundWatcher"
 	sounds.watch(sim)
@@ -207,6 +256,14 @@ func _build_scene() -> void:
 	hud = CanvasLayer.new()
 	hud.name = "HUD"
 	add_child(hud)
+	cast = Cast.new()
+	cast.name = "Cast"
+	cast.bottom_margin = TRAY_H + 20.0
+	hud.add_child(cast)  # first child of the HUD: every button is drawn above it
+	fx = RunFx.new()
+	world.add_child(fx)
+	fx.setup(self, hud, sim, sounds)
+	fx.presentation.connect(_present)
 
 	# Top bar: title, counter, undo, redo.
 	# Top bar: two rows. Row 1: back, title, counter. Row 2: Undo Redo Turn 90 Fit (132 px targets).
@@ -386,6 +443,7 @@ func _build_scene() -> void:
 	result_lbl = _label("", 44, C_PANEL_TXT)
 	result_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	rv2.add_child(result_lbl)
+	_build_note(rv2)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 20)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -401,7 +459,9 @@ func _build_scene() -> void:
 	again.add_child(icon)
 	again.pressed.connect(func() -> void:
 		result_panel.visible = false
-		_stop_run())
+		_stop_run()
+		if mode == "watch":
+			_start_run())
 	row.add_child(again)
 	again_btn = again
 	levels_btn = _button("Levels", BTN)
@@ -437,7 +497,13 @@ func _build_scene() -> void:
 	edit_btn.name = "EditButton"
 	edit_btn.pressed.connect(func() -> void: _save_draft_layout(); App.open_sandbox_level("edit", sandbox_index))
 	row.add_child(edit_btn)
-	for b in [publish_btn, copy_btn, remix_btn, edit_btn]:
+	share_btn = _go_button("Share", _share_replay)
+	share_btn.name = "ShareReplayButton"
+	row.add_child(share_btn)
+	watch_btn = _go_button("Try it", func() -> void: App.open_level(level_number))
+	watch_btn.name = "TryItButton"
+	row.add_child(watch_btn)
+	for b in [publish_btn, copy_btn, remix_btn, edit_btn, share_btn, watch_btn]:
 		b.visible = false
 	# Economy offers (admin console decides which exist): shown on failure / out of tries.
 	offers = VBoxContainer.new()
@@ -445,6 +511,76 @@ func _build_scene() -> void:
 	offers.add_theme_constant_override("separation", 14)
 	offers.visible = false
 	rv2.add_child(offers)
+
+
+## Item 16: the real-world science behind a solved level. A card under the result ("Got it" folds
+## it away) and a "Science" pill that opens it again. Built once; filled per level in _show_note.
+func _build_note(parent: Control) -> void:
+	note_box = VBoxContainer.new()
+	note_box.name = "ScienceNote"
+	note_box.add_theme_constant_override("separation", 12)
+	note_box.visible = false
+	parent.add_child(note_box)
+	note_card = PanelContainer.new()
+	note_card.name = "NoteCard"
+	var st := _panel_style(Color("fff4d6"), 24)
+	st.border_color = Color("ffd43b")
+	st.set_border_width_all(4)
+	st.content_margin_left = 28
+	st.content_margin_right = 28
+	st.content_margin_top = 20
+	st.content_margin_bottom = 20
+	note_card.add_theme_stylebox_override("panel", st)
+	note_box.add_child(note_card)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 8)
+	note_card.add_child(v)
+	note_law = _label("", 26, Color("b07d00"))
+	note_law.name = "NoteLaw"
+	v.add_child(note_law)
+	note_title = _label("", 36, C_INK)
+	note_title.name = "NoteTitle"
+	v.add_child(note_title)
+	note_text = _label("", 30, Color("3b3552"))
+	note_text.name = "NoteText"
+	note_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note_text.custom_minimum_size.x = 720
+	v.add_child(note_text)
+	var got := _button("Got it", 88.0)
+	got.name = "NoteGotIt"
+	got.add_theme_font_size_override("font_size", 28)
+	got.size_flags_horizontal = Control.SIZE_SHRINK_END
+	got.pressed.connect(func() -> void: _set_note_open(false))
+	v.add_child(got)
+	science_btn = _button("Science", 96.0)
+	science_btn.name = "ScienceButton"
+	science_btn.add_theme_font_size_override("font_size", 30)
+	science_btn.add_theme_stylebox_override("normal", _round_style(Color("ffd43b")))
+	science_btn.add_theme_stylebox_override("hover", _round_style(Color("ffd43b")))
+	science_btn.add_theme_color_override("font_color", C_INK)
+	science_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	science_btn.pressed.connect(func() -> void: _set_note_open(true))
+	note_box.add_child(science_btn)
+
+
+## Fill the note for this level and show it open; hidden when the level has none.
+func _show_note() -> void:
+	if level == null or level.note.is_empty():
+		note_box.visible = false
+		return
+	var law := str(level.note.get("law", ""))
+	note_law.text = ("SCIENCE · " + law.to_upper()) if law != "" else "SCIENCE"
+	note_title.text = str(level.note["title"])
+	note_text.text = str(level.note["text"])
+	note_box.visible = true
+	_set_note_open(true, false)
+
+
+func _set_note_open(open: bool, sound: bool = true) -> void:
+	note_card.visible = open
+	science_btn.visible = not open
+	if open and sound:
+		_snd("toast", -8.0)
 
 
 func _label(text: String, size: int, color: Color) -> Label:
@@ -468,6 +604,7 @@ func _button(text: String, min_h: float) -> Button:
 	b.add_theme_stylebox_override("hover", _round_style(Color("4a4670")))
 	b.add_theme_stylebox_override("pressed", _round_style(Color("6d68a0")))
 	b.add_theme_stylebox_override("disabled", _round_style(Color("3a3758")))
+	_press_feel(b)
 	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	b.focus_mode = Control.FOCUS_NONE
 	return b
@@ -536,6 +673,9 @@ func _load_level_data(l: LevelData) -> void:
 	_rebuild_tray()
 	_refresh_hud()
 	stage_bg.queue_redraw()
+	_make_backdrop()
+	if _is_boss_level():
+		_cast_react.call_deferred("boss_open")  # Krook taunts when his machine opens
 	# A hint bought earlier for this level is shown again, free.
 	if mode == "campaign" and level_number > 0 and has_node("/root/App") and App.save.has_hint(level_number) \
 			and not level.reference_solution.is_empty() and _hint_shown < 0:
@@ -561,9 +701,21 @@ func _make_tray_item(part: String) -> Control:
 	item.add_theme_stylebox_override("panel", _round_style(Color("3a3758")))
 	item.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	item.set_meta("part", part)
+	# The icon lives in the tile's top band, clipped there: parts that draw past their shape (cart
+	# wheels, the push button's cap) never run into the name and count line below.
+	var icon_box := Control.new()  # PanelContainer stretches direct children; this keeps the band
+	icon_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var icon_clip := Control.new()
+	icon_clip.name = "IconClip"
+	icon_clip.clip_contents = true
+	icon_clip.position = Vector2(0, 0)
+	icon_clip.size = Vector2(220, 156)
+	icon_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	icon_box.add_child(icon_clip)
+	item.add_child(icon_box)
 	var holder := Node2D.new()
-	holder.position = Vector2(110, 78)
-	item.add_child(holder)
+	holder.position = Vector2(110, 80)
+	icon_clip.add_child(holder)
 	var preview := PartFactory.create(Placement.new(part, Vector2i.ZERO, 0), 9000, false)
 	if preview:
 		_disable_collisions(preview)
@@ -571,7 +723,7 @@ func _make_tray_item(part: String) -> Control:
 		var s: Dictionary = def["shape"]
 		var w: float = float(s.get("w", s.get("radius", 40) * 2.0))
 		var h: float = float(s.get("h", s.get("radius", 40) * 2.0))
-		var k: float = minf(170.0 / maxf(w, 1.0), 90.0 / maxf(h, 1.0))
+		var k: float = minf(170.0 / maxf(w, 1.0), 76.0 / maxf(h, 1.0))
 		preview.scale = Vector2(k, k)
 		holder.add_child(preview)
 	# "i" badge: what does this part do? (opens the info card with a live demo)
@@ -595,14 +747,44 @@ func _make_tray_item(part: String) -> Control:
 	badge_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	badge_holder.add_child(info)
 	item.add_child(badge_holder)
+	if part == "rope":
+		# Item 25: "Draw" turns the next drag into a drawn rope path (ring -> pulleys -> ring).
+		var dh := Control.new()
+		dh.name = "DrawHolder"
+		dh.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var draw := Button.new()
+		draw.name = "DrawRope"
+		draw.text = "Draw"
+		draw.toggle_mode = true
+		draw.position = Vector2(8, 8)
+		draw.size = Vector2(104, 56)
+		draw.add_theme_font_size_override("font_size", 26)
+		for k in ["normal", "hover", "focus"]:
+			draw.add_theme_stylebox_override(k, _round_style(Color("ffd43b")))
+		draw.add_theme_stylebox_override("pressed", _round_style(Color("51cf66")))
+		draw.add_theme_color_override("font_color", C_INK)
+		draw.add_theme_color_override("font_pressed_color", C_INK)
+		draw.toggled.connect(func(on: bool) -> void: _set_drawing_rope(on))
+		dh.add_child(draw)
+		item.add_child(dh)
 	var count := _label("", 30, C_PANEL_TXT)
 	count.name = "Count"
 	count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	count.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-	count.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	count.offset_top = -56
 	count.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	item.add_child(count)
+	# Name and count on a fixed band at the tile's foot, under the icon band (PanelContainer would
+	# stretch the label over the whole tile and centre the text on the icon).
+	count.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	count.offset_top = -58
+	count.offset_bottom = -6
+	count.clip_text = true
+	if str(PartRegistry.get_def(part).get("name", part)).length() > 9:
+		count.add_theme_font_size_override("font_size", 24)  # "Magnet cart  ×1" fits the tile
+	var count_box := Control.new()
+	count_box.name = "CountBox"
+	count_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	count_box.add_child(count)
+	item.add_child(count_box)
 	return item
 
 
@@ -611,7 +793,7 @@ func _refresh_tray_counts() -> void:
 		var part: String = item.get_meta("part")
 		var left: int = _tray_left(part)
 		var def := PartRegistry.get_def(part)
-		item.get_node("Count").text = ("%s  ∞" % def.get("name", part)) if mode == "edit" else ("%s  ×%d" % [def.get("name", part), left])
+		item.get_node("CountBox/Count").text = ("%s  ∞" % def.get("name", part)) if mode == "edit" else ("%s  ×%d" % [def.get("name", part), left])
 		item.modulate.a = 1.0 if left > 0 else 0.4
 
 
@@ -623,8 +805,24 @@ func _tray_left(part: String) -> int:
 	return int(level.tray.get(part, 0)) - used
 
 
+## Pip and Krook stand on the floor strip under the stage, a little smaller than their art size, and
+## Krook stops left of the RUN/STOP column, so neither covers the machine's buttons, the tray or the
+## top bar. While building the tray is up, so they stand above it.
+func _layout_cast(editing: bool) -> void:
+	if cast == null:
+		return
+	cast.scale_factor = CAST_SCALE
+	cast.bottom_margin = (TRAY_H + 20.0) if editing and not tray_collapsed else 16.0
+	var vw := get_viewport_rect().size.x
+	cast.right_margin = maxf(0.0, vw - play_btn.get_global_rect().position.x + 12.0) if play_btn else 0.0
+	cast.queue_redraw()
+
+
 func _refresh_hud() -> void:
 	var editing := not sim.running and not run_ended
+	if backdrop:
+		backdrop.set_building(editing)  # build grid only while placing parts
+	_layout_cast(editing)
 	counter_lbl.text = ("%d parts" % placements.size() if mode == "edit" else "%d / %d parts" % [placements.size(), level.slots]) if level else ""
 	undo_btn.disabled = history.is_empty() or not editing
 	redo_btn.disabled = future.is_empty() or not editing
@@ -687,8 +885,8 @@ func _clamp_camera() -> void:
 
 ## screen = (world - camera.position) * zoom + viewport_size / 2, set only when it actually changes.
 func _apply_view() -> void:
-	var z := camera.zoom.x
-	var xf := Transform2D(0.0, Vector2(z, z), 0.0, get_viewport_rect().size / 2.0 - camera.position * z)
+	var z := camera.zoom.x * view_punch
+	var xf := Transform2D(0.0, Vector2(z, z), 0.0, get_viewport_rect().size / 2.0 - camera.position * z + view_shake)
 	if not get_viewport().canvas_transform.is_equal_approx(xf):
 		get_viewport().canvas_transform = xf
 
@@ -714,7 +912,13 @@ func _input(event: InputEvent) -> void:
 	if (info_card != null and is_instance_valid(info_card)) or hud.has_node("SandboxSetup") \
 			or (has_node("/root/App") and App.modal_open > 0):
 		return  # modal overlays (part card, sandbox setup, shop, ads) get the touches
+	if _drawing_rope and _rope_draw_input(event):
+		return
 	if event is InputEventScreenTouch:
+		_idle_s = 0.0
+		if event.pressed and _panel_due >= 0.0:
+			_end_tumble()  # a tap skips the after-the-end tumble
+			return
 		if event.pressed:
 			if _on_hud_button(event.position):
 				return
@@ -747,6 +951,82 @@ func _input(event: InputEvent) -> void:
 		elif drag.get("index", -1) == event.index:
 			_update_drag(event.index, event.position)
 		get_viewport().set_input_as_handled()
+
+
+## Rope drawing (item 25): with the rope's "Draw" toggle on, one finger drags a path from a ring,
+## over pulleys and under pulley blocks, to another ring. The drawer turns it into ordinary rope
+## placements (one per segment), so solutions, replays and hashes see nothing new. Two fingers still
+## pinch and pan; HUD buttons still work. True when the event was used.
+func _rope_draw_input(event: InputEvent) -> bool:
+	if sim.running or run_ended:
+		_set_drawing_rope(false)
+		return false
+	if event is InputEventScreenTouch:
+		if event.pressed and (_on_hud_button(event.position) or _tray_part_at(event.position) != ""):
+			return false
+		if event.pressed and touches.size() == 0:
+			rope_drawer.parts = sim.parts
+			rope_drawer.max_cells = int(PartRegistry.get_def("rope").get("max_length_cells", 30))
+			if rope_drawer.begin(_screen_to_world(event.position)):
+				touches[event.index] = event.position
+				_note_first_touch()
+			else:
+				_toast("Start the rope on a ring (a snap point)")
+			get_viewport().set_input_as_handled()
+			return true
+		if not event.pressed and rope_drawer.active and touches.has(event.index) and touches.size() == 1:
+			touches.erase(event.index)
+			_finish_rope_drawing(rope_drawer.finish(_screen_to_world(event.position)))
+			get_viewport().set_input_as_handled()
+			return true
+		if rope_drawer.active and event.pressed:
+			rope_drawer.cancel()  # a second finger: give the touches back to pinch/pan
+			touches.clear()
+		return false
+	if event is InputEventScreenDrag and rope_drawer.active and touches.size() == 1 and touches.has(event.index):
+		touches[event.index] = event.position
+		rope_drawer.drag(_screen_to_world(event.position))
+		get_viewport().set_input_as_handled()
+		return true
+	return false
+
+
+func _finish_rope_drawing(plan: Dictionary) -> void:
+	rope_drawer.cancel()
+	if not plan.get("ok", false):
+		_toast(str(plan.get("error", "That path can't be tied")), true)
+		return
+	var new: Array = plan["placements"]
+	if _tray_left("rope") < new.size():
+		_toast("This path needs %d ropes, you have %d" % [new.size(), _tray_left("rope")], true)
+		return
+	if mode != "edit" and placements.size() + new.size() > level.slots:
+		_toast("Not enough part slots for this path", true)
+		return
+	_push_history()
+	for pl in new:
+		placements.append(pl)
+	selected = placements.size() - 1
+	sim.set_player_parts(placements)
+	_snd("place")
+	_set_drawing_rope(false)
+	_refresh_hud()
+
+
+func _set_drawing_rope(on: bool) -> void:
+	if on == _drawing_rope:
+		return
+	_drawing_rope = on
+	if not on and rope_drawer:
+		rope_drawer.cancel()
+	var t := tray_items.get_node_or_null("Tray_rope/DrawHolder/DrawRope") as Button if tray_items else null
+	if t:
+		t.set_pressed_no_signal(on)
+	if on:
+		_cancel_drag()
+		selected = -1
+		_toast("Drag from a ring, over the pulleys, to another ring")
+	_refresh_hud()
 
 
 func _on_hud_button(pos: Vector2) -> bool:
@@ -845,6 +1125,10 @@ func _update_drag(_index: int, pos: Vector2) -> void:
 				drag["moved"] = true
 				var pl: Placement = placements[drag["pidx"]]
 				drag["lifted"] = pl.duplicate_placement()
+				# Keep the part exactly where the finger holds it. (It used to jump LIFT above the
+				# finger and land there, so the next touch where the finger was missed it; Bassel,
+				# 2026-12-18: "I lose the ability to control the items by touch".)
+				drag["grab"] = Grid.cell_to_world(pl.cell) - _screen_to_world(drag["start"])
 				_remove_placement_silent(drag["pidx"])
 				selected = -1
 				_spawn_floating(drag["lifted"])
@@ -993,7 +1277,7 @@ func _spawn_floating(pl: Placement) -> void:
 func _move_floating(pos: Vector2) -> void:
 	if floating == null:
 		return
-	var wp := _screen_to_world(pos) + LIFT / camera.zoom.x * fit_zoom
+	var wp := _screen_to_world(pos) + _float_offset()
 	floating.position = wp
 	floating.rotation = Grid.steps_to_radians(drag["rot"])
 	var cell := Grid.world_to_cell(wp)
@@ -1009,8 +1293,17 @@ func _move_floating(pos: Vector2) -> void:
 	overlay.queue_redraw()
 
 
+## Where the floating part sits relative to the finger, in world units. A part pulled from the tray
+## floats LIFT above the finger so the finger doesn't hide it; a part picked up from the stage keeps
+## the spot the finger grabbed, so it lands under the finger and the next touch finds it.
+func _float_offset() -> Vector2:
+	if drag.has("grab"):
+		return drag["grab"]
+	return LIFT / camera.zoom.x * fit_zoom
+
+
 func _drop_floating(pos: Vector2, part: String, lifted: Placement) -> void:
-	var wp := _screen_to_world(pos) + LIFT / camera.zoom.x * fit_zoom
+	var wp := _screen_to_world(pos) + _float_offset()
 	var cell := Grid.world_to_cell(wp)
 	if part == "rope":
 		cell = _snap_rope(wp, cell)
@@ -1116,7 +1409,7 @@ func _overlaps(cell: Vector2i, rot: int) -> bool:
 
 ## A motor and a plank/conveyor/pulley on the SAME cell are an attachment, which the editor must
 ## allow even though their shapes intersect (see docs/DESIGN.md "Parts").
-const ATTACHES_TO_MOTOR := ["plank", "conveyor", "pulley"]
+const ATTACHES_TO_MOTOR := ["plank", "conveyor", "pulley", "gear_small", "gear_large"]
 
 
 func _attaches(part_id: String, cell: Vector2i, other: Node) -> bool:
@@ -1263,27 +1556,35 @@ func _toggle_play() -> void:
 
 
 func _start_run() -> void:
+	_set_drawing_rope(false)
 	if placements.is_empty() and level.slots > 0:
 		_toast("Place a part first")
 		return
-	if _has_app() and App.tries.left(_now()) <= 0:
+	var try_key := "c%d" % level_number if mode == "campaign" else mode
+	if _has_app() and mode != "watch" and App.tries.left(_now()) <= 0 and App.tries.free_test_left(try_key) <= 0:
 		_show_out_of_tries()
 		return
 	_cancel_drag()
 	# A try is spent when RUN is pressed (Bassel 2026-11-03: stopping a run early used to cost nothing,
 	# because only a failed run was counted). A solve refills them (economy switch), see _reward_solve.
-	if _has_app():
-		App.tries.use(_now())
+	if _has_app() and mode != "watch":  # watching someone's replay costs nothing
+		# Free test runs (admin switch, off by default): use_free_test answers false when off.
+		if not App.tries.use_free_test(try_key):
+			App.tries.use(_now())
 		tries_badge.queue_redraw()
 	selected = -1
 	run_ended = false
 	result_panel.visible = false
+	_panel_due = -1.0
+	_panel_pending = false
 	sim.set_player_parts(placements)
 	sounds.reset()
+	fx.run_started()
 	last_result = ""
 	sim.start()
 	_snd("play")
 	_music("run")
+	_present("start")
 	_refresh_hud()
 
 
@@ -1291,11 +1592,15 @@ func _stop_run() -> void:
 	run_ended = false
 	result_panel.visible = false
 	var was_live := sim.running or run_ended
+	_panel_due = -1.0
+	_panel_pending = false
+	fx.reset()  # ends the after-the-end tumble before the world is rebuilt
 	sim.stop()
 	sim.rebuild()
 	sounds.reset()
 	if was_live:
 		_snd("rewind")
+		_present("idle")
 	_music("build")
 	_refresh_hud()
 
@@ -1305,25 +1610,39 @@ func _on_run_finished(outcome: Dictionary) -> void:
 	last_result = str(outcome["result"])
 	sounds.reset()
 	_snd("goal" if outcome["result"] == "goal" else "fail")
+	fx.run_ended(last_result)
+	_present("win" if last_result == "goal" else "lose")
 	if outcome["result"] == "goal":
-		_confetti()
+		_confetti(_is_boss_level())
 	if mode == "edit":
 		_toast("Test run: goal reached!" if outcome["result"] == "goal" else "Test run: the machine stopped. Press STOP to edit.")
+		_tumble(false)
 		_refresh_hud()
 		return
-	for b in [publish_btn, copy_btn, remix_btn, edit_btn]:
+	for b in [publish_btn, copy_btn, remix_btn, edit_btn, share_btn, watch_btn]:
 		b.visible = false
+	note_box.visible = false
+	if mode == "watch":
+		_watch_finished(outcome)
+		_tumble(true)
+		_refresh_hud()
+		return
 	match outcome["result"]:
 		"goal":
 			offers.visible = false
 			_clear_hint()
+			solved_msec = Time.get_ticks_msec()
+			var secs := (solved_msec - first_touch_msec) / 1000.0 if first_touch_msec >= 0 else 0.0
+			_solve_ms = int(secs * 1000.0)  # the Daily replaces it with its own clock below
 			_reward_solve()
 			result_face.visible = false
 			again_btn.disabled = false
 			_out_of_tries = false
-			solved_msec = Time.get_ticks_msec()
-			var secs := (solved_msec - first_touch_msec) / 1000.0 if first_touch_msec >= 0 else 0.0
 			result_lbl.text = "Solved!\n%d part%s · %.1f s" % [outcome["parts_used"], "" if outcome["parts_used"] == 1 else "s", secs]
+			if mode == "campaign" and level_number > 0:
+				var stars := Stars.for_level(level_number, placements.size())  # same rule as the server
+				if stars > 0:
+					result_lbl.text = "★".repeat(stars) + "☆".repeat(3 - stars) + "\n" + result_lbl.text
 			if level_number > 0:
 				var new_best := App.save.record_solve(level_number, int(outcome["parts_used"]), int(secs * 1000.0), placements)
 				if new_best:
@@ -1343,10 +1662,170 @@ func _on_run_finished(outcome: Dictionary) -> void:
 				var ap := int(App.sandbox.get("author_parts", 0))
 				result_lbl.text = "Solved!\n%d part%s (the author used %d)" % [outcome["parts_used"], "" if outcome["parts_used"] == 1 else "s", ap]
 				remix_btn.visible = true
+			if mode != "verify":
+				_show_note()
 			result_panel.visible = true
 		"stalled", "timeout":
 			_show_failure(str(outcome["result"]))
+	_tumble(result_panel.visible)
 	_refresh_hud()
+
+
+## After the end: everything that was moving keeps tumbling for Settings.after_end_seconds, then the
+## result panel slides in. All state (buttons, rewards, saves) was set above at once; only the panel
+## waits. A tap skips the wait. The outcome and its hash were computed before (simulation._end).
+func _tumble(with_panel: bool) -> void:
+	var secs: float = App.settings.after_end_seconds if _has_app() else 0.0
+	if secs <= 0.0:
+		if with_panel:
+			_show_result_panel()
+		return
+	if with_panel:
+		result_panel.visible = false
+	_panel_pending = with_panel
+	_panel_due = secs
+	fx.coast()
+
+
+func _end_tumble() -> void:
+	_panel_due = -1.0
+	fx.end_coast()
+	if _panel_pending:
+		_panel_pending = false
+		_show_result_panel()
+
+
+## The result panel arrives with a little bounce and a sound (item 33).
+func _show_result_panel() -> void:
+	result_panel.visible = true
+	result_panel.pivot_offset = result_panel.size / 2.0
+	_snd("panel_in", -4.0)
+	FramePacer.busy(600)
+	var calm: bool = _has_app() and App.settings.reduced_motion
+	result_panel.modulate.a = 0.0
+	result_panel.scale = Vector2.ONE if calm else Vector2(0.82, 0.82)
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(result_panel, "modulate:a", 1.0, 0.2)
+	if not calm:
+		tw.tween_property(result_panel, "scale", Vector2.ONE, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+# ------------------------------------------------------------------ replays (item 43)
+
+## Watch mode: someone's verified solution on this level, run for you. No tries, no rewards, no saves.
+func _start_watch() -> void:
+	placements = []
+	for p in _watch["solution"]:
+		placements.append(p.duplicate_placement())
+	sim.set_player_parts(placements)
+	var who := str(_watch.get("name", ""))
+	title_lbl.text = "%d · Watching %s" % [level_number, who if who != "" else "a player"]
+	tray_collapsed = true
+	_refresh_hud()
+	await get_tree().create_timer(1.0).timeout
+	if is_inside_tree() and not sim.running and not run_ended:
+		_start_run()
+
+
+func _watch_finished(outcome: Dictionary) -> void:
+	var who := str(_watch.get("name", ""))
+	var n := int(outcome["parts_used"])
+	result_face.visible = outcome["result"] != "goal"
+	if outcome["result"] == "goal":
+		result_lbl.text = "That's how %s did it:\n%d part%s. Your turn!" % [who if who != "" else "they", n, "" if n == 1 else "s"]
+	else:
+		result_lbl.text = "This replay didn't reach the goal here.\nTry the level yourself."
+	again_btn.text = "      Watch again"
+	again_btn.disabled = false
+	next_btn.visible = false
+	submit_btn.visible = false
+	offers.visible = false
+	levels_btn.visible = true
+	watch_btn.visible = true
+	result_panel.visible = true
+
+
+## Share a link that opens Tinker in the browser and plays my best solve of this level. The text
+## comes from the console (economy.social.replay_share_text, {level} {parts} {link}) when it has one.
+func _share_replay() -> void:
+	var link := App.replay_link(level_number)
+	var tpl := str(App.economy.social().get("replay_share_text", "I solved Tinker level {level} with {parts} part{s}. Watch my machine: {link}"))
+	var text := tpl.format({"level": level_number, "parts": placements.size(), "s": "" if placements.size() == 1 else "s", "link": link})
+	DisplayServer.clipboard_set(text)
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("navigator.share ? navigator.share({title: 'Tinker', text: %s}).catch(function(){}) : 0" % JSON.stringify(text), true)
+	elif App.economy.social_on("share_whatsapp"):
+		OS.shell_open("https://wa.me/?text=" + text.uri_encode())
+	_toast("Link copied")
+
+
+func _present(ev: String) -> void:
+	_idle_s = 0.0
+	presentation_event.emit(ev)
+	if backdrop:
+		var kind: String = {"start": "start", "win": "win", "lose": "lose", "near_miss": "lose", "chain": "chain"}.get(ev, "")
+		if kind != "":
+			backdrop.flash(kind)
+	_cast_react("boss_win" if ev == "win" and _is_boss_level() else ev)
+
+
+## The last level of each world is a boss level against Krook (campaign index "boss": true).
+func _is_boss_level() -> bool:
+	return mode == "campaign" and level_number > 0 and daily.is_empty() and Campaign.is_boss(level_number)
+
+
+## A sandbox level's chosen look (0 = picked by its title, 1..6 = a campaign world's backdrop).
+func _sandbox_theme() -> int:
+	if not has_node("/root/App"):  # _has_app() is campaign/daily only
+		return 0
+	match mode:
+		"edit", "verify":
+			return clampi(int(_draft().get("theme", 0)), 0, SandboxStore.THEMES)
+		"shared":
+			return clampi(int(App.sandbox.get("level", {}).get("theme", 0)), 0, SandboxStore.THEMES)
+	return 0
+
+
+## A themed scene per world (item 28). Daily, Sandbox and test levels get a theme picked by their seed.
+## The campaign world whose index lists this level file (0 when none does).
+static func _world_of_file(file: String) -> int:
+	for w in Campaign.worlds():
+		for l in w["levels"]:
+			if str(l["file"]) == file:
+				return int(w["number"])
+	return 0
+
+
+func _make_backdrop() -> void:
+	if backdrop:
+		backdrop.queue_free()
+	var world_n := 0
+	var seed_v := level_number
+	if mode == "campaign" and level_number > 0:
+		world_n = Campaign.world_of(level_number)
+	elif mode == "campaign" and level_path.begins_with(Campaign.DIR) and daily.is_empty():
+		world_n = _world_of_file(level_path.get_file())  # opened by path (--level, docs shots, CI)
+	elif not daily.is_empty():
+		seed_v = int(daily.get("day", 0))
+	elif _sandbox_theme() > 0:
+		world_n = _sandbox_theme()
+	else:
+		seed_v = hash(level.title)
+	backdrop = WorldBackdrop.make(world_n, seed_v)
+	world.add_child(backdrop)
+	world.move_child(backdrop, 0)  # behind everything; z_index -10 like stage_bg
+	backdrop.set_building(not sim.running)
+
+
+## INTEGRATION POINT (ART fork): the hero, villain and crowd visuals. A node named "Cast" anywhere
+## under this screen gets react(ev) for every presentation event: start, near_miss, chain, win, lose,
+## idle. Without such a node this does nothing. The Cast must never touch the simulation or parts.
+func _cast_react(ev: String) -> void:
+	if _has_app() and not App.settings.show_cast:
+		return
+	var c := find_child("Cast", true, false)
+	if c != null and c.has_method("react"):
+		c.react(ev)
 
 
 ## The machine stopped (or ran out of time) without reaching the goal: say so (the try was spent on RUN).
@@ -1415,15 +1894,30 @@ func _hint_available() -> bool:
 ## Solving: a new level starts with full tries (admin switch), and the first solve of a campaign
 ## level pays coins.
 func _reward_solve() -> void:
+	# Every campaign solve goes to the server (boards rank verified progress), coins on or off
+	# (server-work hook 2). Offline, earn_campaign answers ok=false and nothing is shown.
+	if has_node("/root/App") and mode == "campaign" and level_number > 0 and App.settings.base_url() != "":
+		_send_solve()
 	if not _eco():
 		return
 	if App.economy.on("refill_tries_on_new_level"):
 		App.tries.refill()
 		tries_badge.queue_redraw()
-	if mode == "campaign" and level_number > 0 and App.economy.on("coins"):
-		var r: Dictionary = await App.wallet.earn_campaign(level_number, placements.duplicate())
-		if r["ok"]:
-			_toast("+%d coins" % int(r.get("coins_added", 0)))
+
+
+func _send_solve() -> void:
+	var r: Dictionary = await App.wallet.earn_campaign(level_number, placements.duplicate(), _solve_ms)
+	if not r["ok"] or not is_inside_tree():
+		return
+	share_btn.visible = last_result == "goal"  # the server has the solution now: the link will play it
+	var bits: Array[String] = []
+	if int(r.get("stars", 0)) > 0:
+		bits.append("%d★" % int(r["stars"]))
+	if int(r.get("coins_added", 0)) > 0:
+		bits.append("+%d coins" % int(r["coins_added"]))
+	if not bits.is_empty():
+		_toast("  ".join(bits))
+		_snd("star_%d" % clampi(int(r.get("stars", 1)), 1, 3))
 
 
 func _build_offers() -> void:
@@ -1444,7 +1938,12 @@ func _build_offers() -> void:
 			rows.append(_offer("OfferRefill", "Refill all tries", eco.num("refill_cost"), _offer_spend.bind("refill")))
 	if mode == "campaign" and level_number > 0:
 		if _hint_available() and _hint_shown < 0:
-			rows.append(_offer("OfferHint", "Hint: where a part goes", eco.num("hint_cost"), _offer_hint))
+			if App.wallet.free_hints > 0:
+				rows.append(_offer("OfferHint", "Hint", -1, _offer_hint))  # an ad gave one: the server spends it first
+			else:
+				rows.append(_offer("OfferHint", "Hint: where a part goes", eco.num("hint_cost"), _offer_hint))
+			if eco.num("ad_reward_hints") > 0 and _ads_left():
+				rows.append(_offer("OfferHintAd", "Watch an ad for a hint", -1, _offer_hint_ad))
 		if eco.on("skip") and App.has_next(level_number):
 			rows.append(_offer("OfferSkip", "Skip this level", eco.num("skip_cost"), _offer_skip))
 	for r in rows:
@@ -1485,7 +1984,7 @@ func _offer_ad() -> void:
 		_build_offers()
 		return
 	if not await App.ads.show_rewarded("try"):
-		_toast("No reward: the ad was closed early")
+		_toast(App.ads.blocked if App.ads.blocked != "" else "No reward: the ad was closed early")
 		return
 	var r: Dictionary = await App.ad_for_try()  # tries added by App, even if this screen is gone
 	if not is_inside_tree():
@@ -1530,6 +2029,22 @@ func _offer_hint() -> void:
 	result_panel.visible = false
 	_stop_run()
 	await _buy_hint()
+
+
+## Rewarded ad -> the server keeps a free hint -> the hint is bought with it (server-work hook 4).
+func _offer_hint_ad() -> void:
+	if not await App.ads.show_rewarded("hint"):
+		_toast(App.ads.blocked if App.ads.blocked != "" else "No reward: the ad was closed early")
+		return
+	var r: Dictionary = await App.ad_for_hint(level_number)
+	if not is_inside_tree():
+		return
+	if not r["ok"]:
+		_toast(str(r["error"]), true)
+		return
+	result_panel.visible = false
+	_stop_run()
+	_show_hint()
 
 
 func _offer_skip() -> void:
@@ -1663,6 +2178,15 @@ func _process(delta: float) -> void:
 	if sim.running or confetti_left > 0.0:
 		FramePacer.busy(200)
 	confetti_left = maxf(0.0, confetti_left - delta)
+	if _panel_due >= 0.0:
+		FramePacer.busy(200)
+		_panel_due -= delta
+		if _panel_due < 0.0:
+			_end_tumble()
+	if not sim.running and not run_ended:
+		_idle_s += delta
+		if _idle_s >= IDLE_AFTER_S:
+			_present("idle")
 	if FramePacer.anim():
 		overlay.queue_redraw()
 	# RUN breathes gently once there is something to run, so the next step is obvious.
@@ -1738,7 +2262,7 @@ func _load_sandbox(sb: Dictionary) -> void:
 			var d := _draft()
 			var tray := []
 			PartRegistry.ensure_loaded()
-			for id in PartRegistry.defs.keys():
+			for id in PartRegistry.player_ids():  # internal bodies (cannonball, bob...) are never offered
 				tray.append({"part": id, "count": 99})
 			var lv := {"id": "editor", "title": str(d.get("title", "My machine")), "goal": d.get("goal", {"type": "basket"}),
 				"fixed": [], "tray": tray, "slots": SandboxStore.MAX_LAYOUT_PARTS, "reference_solution": []}
@@ -1887,15 +2411,16 @@ func _draw_run_icon(n: Control) -> void:
 var confetti_left := 0.0  # seconds of full-rate animation left for the confetti
 
 
-func _confetti() -> void:
-	confetti_left = 3.0
+func _confetti(big: bool = false) -> void:
+	confetti_left = 4.5 if big else 3.0
 	var vs := get_viewport_rect().size
 	var colors := [C_ACCENT, C_GO, Color("6ec6ff"), Color("ffd43b"), Color("b35fd1"), Color("e8833a")]
-	for i in 2:
+	var bursts := 4 if big else 2  # a beaten boss gets twice the bursts, more pieces, longer
+	for i in bursts:
 		var p := CPUParticles2D.new()
 		p.name = "Confetti%d" % i
-		p.position = Vector2(vs.x * (0.3 + 0.4 * i), TOP_BAR_H - 20)
-		p.amount = 70
+		p.position = Vector2(vs.x * (0.15 + 0.7 * float(i) / float(maxi(1, bursts - 1))) if big else vs.x * (0.3 + 0.4 * i), TOP_BAR_H - 20)
+		p.amount = 110 if big else 70
 		p.one_shot = true
 		p.explosiveness = 0.9
 		p.lifetime = 2.6
@@ -1916,6 +2441,20 @@ func _confetti() -> void:
 		hud.add_child(p)
 		p.emitting = true
 		get_tree().create_timer(3.5).timeout.connect(p.queue_free)
+
+
+## Every board button squashes a little under the finger and springs back (item 33). Visual only.
+func _press_feel(b: Button) -> void:
+	b.button_down.connect(func() -> void:
+		if b == play_btn:
+			return  # RUN has its own breathing scale (_process)
+		b.pivot_offset = b.size / 2.0
+		create_tween().tween_property(b, "scale", Vector2(0.92, 0.92), 0.06)
+		FramePacer.busy(300))
+	b.button_up.connect(func() -> void:
+		if b == play_btn:
+			return
+		create_tween().tween_property(b, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT))
 
 
 ## Sounds go through App.audio; level scenes opened without App (tools, shots) stay silent.
@@ -2086,6 +2625,7 @@ func run_smoke_steps() -> Dictionary:
 	_assert(selected == 0, "dropped part is selected")
 	if placements.is_empty():
 		return {}
+	await _smoke_regrab(target.cell)
 	var rot_before: int = placements[0].rot  # a rope is auto-aimed on drop: the drag may be a no-op
 	var handle_from: Vector2 = _world_to_screen(ring_pos + Vector2(RING_R, 0).rotated(Grid.steps_to_radians(placements[0].rot)))
 	var handle_to: Vector2 = _world_to_screen(ring_pos + Vector2(RING_R, 0).rotated(Grid.steps_to_radians(target.rot)))
@@ -2111,10 +2651,44 @@ func run_smoke_steps() -> Dictionary:
 		await get_tree().process_frame
 	var outcome: Dictionary = outcome_box["o"]
 	await get_tree().create_timer(0.5).timeout
+	_assert(not result_panel.visible or not _has_app() or App.settings.after_end_seconds <= 0.0, "pieces tumble before the result panel")
+	_shot(shots_dir + "/05_tumble.png")
+	var wait_until := Time.get_ticks_msec() + int((Settings.AFTER_END_MAX + 3.0) * 1000.0)
+	while not result_panel.visible and Time.get_ticks_msec() < wait_until:
+		await get_tree().process_frame
+	await get_tree().create_timer(0.4).timeout  # the panel's bounce
 	_shot(shots_dir + "/05_result.png")
 	_assert(outcome["result"] == "goal", "level solved through the UI (result=%s)" % outcome["result"])
 	_assert(result_panel.visible, "result panel shown")
+	if not level.note.is_empty():
+		_assert(note_box.visible and note_card.visible, "science note open on the solved panel")
+		_assert(note_title.text == str(level.note["title"]), "science note shows the level's title")
+		await _tap_button(note_card.find_child("NoteGotIt", true, false))
+		_assert(not note_card.visible and science_btn.visible, "Got it folds the note into a Science button")
+		await _tap_button(science_btn)
+		_assert(note_card.visible, "Science reopens the note")
+		await get_tree().create_timer(0.3).timeout
+		_shot(shots_dir + "/06_science.png")
 	return outcome
+
+
+## Regression (Bassel, 2026-12-18 call): after a part is dropped it must answer touch again at
+## once, every time, with no zoom in between. Drag it away and back three times, finger on the part.
+func _smoke_regrab(home: Vector2i) -> void:
+	# The finger goes down on the part, moves, lets go; then it goes down again where it let go,
+	# which is where a player's finger already is. The part must still be under it.
+	if placements[0].part == "rope":
+		return  # a rope's end snaps back to the nearest ring, so a short move is a no-op by design
+	var finger := _world_to_screen(Grid.cell_to_world(placements[0].cell))
+	for i in 6:
+		var before: Vector2i = placements[0].cell
+		var to := finger + Vector2(90.0 if i % 2 == 0 else -90.0, 0.0)
+		await _synthetic_drag(0, finger, to, 8)
+		_assert(placements.size() == 1 and placements[0].cell != before, "re-grab %d: the dropped part follows the finger again with no zoom (%s -> %s)" % [i + 1, before, placements[0].cell if placements.size() else "none"])
+		finger = to
+	# Put it back on the reference cell for the rest of the run.
+	await _synthetic_drag(0, _world_to_screen(Grid.cell_to_world(placements[0].cell)), _world_to_screen(Grid.cell_to_world(home)), 8)
+	_assert(placements[0].cell == home, "re-grab: part back on %s (got %s)" % [home, placements[0].cell])
 
 
 ## Regression (Bassel's video 2026-11-05): at fit zoom, deselect the placed part, then tap 30 px off
@@ -2168,6 +2742,9 @@ func _smoke_empty_point() -> Vector2:
 
 
 func _run_shot() -> void:
+	if _has_app():
+		App.tries.reset()  # docs shots share one save dir: start each with full tries, like the smoke run
+		tries_badge.queue_redraw()
 	for i in 3:
 		await get_tree().process_frame
 	_shot(shot_path)
@@ -2180,13 +2757,20 @@ func _run_shot() -> void:
 	_start_run()
 	await get_tree().create_timer(1.0).timeout
 	_shot(shot_path.get_basename() + "_run.png")
+	if _shot_win:
+		var waited := 0.0
+		while not run_ended and waited < 30.0:
+			await get_tree().create_timer(0.25).timeout
+			waited += 0.25
+		await get_tree().create_timer(1.3).timeout  # confetti and the cast mid-cheer
+		_shot(shot_path.get_basename() + "_win.png")
 	get_tree().quit(0)
 
 
 func _run_shot_cards() -> void:
 	DirAccess.make_dir_recursive_absolute(_shot_cards_dir)
 	PartRegistry.ensure_loaded()
-	for part in PartRegistry.defs.keys():
+	for part in PartRegistry.player_ids():
 		open_info(part)
 		await get_tree().create_timer(2.2).timeout
 		_shot("%s/card_%s.png" % [_shot_cards_dir, part])

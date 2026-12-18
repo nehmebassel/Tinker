@@ -1,0 +1,22 @@
+{
+  "id": "wine_glass",
+  "name": "Wine glass",
+  "group": "goal",
+  "description": "Shatters when a tone box plays exactly its note for a second.",
+  "science": "Resonance: pushes in time with an object's natural frequency add up until it breaks.",
+  "body": "static",
+  "shape": {
+    "type": "rect",
+    "w": 40,
+    "h": 72
+  },
+  "state": {
+    "pitch": 5
+  },
+  "color": "#d7eefc",
+  "script": "res://scripts/parts/wine_glass.gd",
+  "interacts_with": [
+    "tone_box",
+    "ball"
+  ]
+}

@@ -1,0 +1,62 @@
+{
+  "id": "t_cannon_basket",
+  "title": "Cannon at 45 degrees lobs into the basket",
+  "hint": "cannon -> cannonball -> basket",
+  "test": true,
+  "goal": {
+    "type": "basket",
+    "count": 1
+  },
+  "fixed": [
+    {
+      "part": "plank",
+      "x": 5,
+      "y": 50,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 15,
+      "y": 50,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 25,
+      "y": 50,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 35,
+      "y": 50,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 45,
+      "y": 50,
+      "rot": 0
+    },
+    {
+      "part": "cannon",
+      "x": 6,
+      "y": 48,
+      "rot": 21,
+      "state": {
+        "charge": 1,
+        "delay": 10
+      }
+    },
+    {
+      "part": "basket",
+      "x": 26,
+      "y": 49,
+      "rot": 0
+    }
+  ],
+  "tray": [],
+  "slots": 0,
+  "reference_solution": [],
+  "expect": "goal"
+}

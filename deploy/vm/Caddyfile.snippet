@@ -1,0 +1,13 @@
+# Add to the stack's Caddyfile (item 35, prep only). Replace the host with the one Bassel picks; the
+# same host goes into the admin console (Server & boards: API address and public address) so installed
+# games follow it. Caddy gets the certificate by itself.
+tinker.otono.my {
+	encode zstd gzip
+	# Score submissions wait for a Godot replay: allow for it.
+	reverse_proxy 127.0.0.1:8095 {
+		transport http {
+			read_timeout 120s
+			write_timeout 120s
+		}
+	}
+}

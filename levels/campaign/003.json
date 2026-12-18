@@ -1,7 +1,5 @@
 {
   "id": "c003",
-  "world": 1,
-  "number": 3,
   "title": "Up and over",
   "hint": "A spring throws whatever lands on it. Angle it.",
   "teaches": "vertical launch, angle",
@@ -50,5 +48,12 @@
       "rot": 1
     }
   ],
-  "expect": "goal"
+  "expect": "goal",
+  "world": 1,
+  "number": 3,
+  "note": {
+    "title": "Springs",
+    "law": "Hooke's law",
+    "text": "A squashed spring pushes back harder the more you squash it. Trampolines and pogo sticks store your weight and give it back."
+  }
 }

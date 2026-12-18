@@ -1,0 +1,70 @@
+{
+  "id": "demo-electromagnet",
+  "title": "A live electromagnet pulls the steel ball",
+  "hint": "battery -> electromagnet -> steel ball",
+  "test": true,
+  "goal": {
+    "type": "displaced",
+    "index": 3,
+    "min_dx": 150
+  },
+  "fixed": [
+    {
+      "part": "plank",
+      "x": 15,
+      "y": 40,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 25,
+      "y": 40,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 35,
+      "y": 40,
+      "rot": 0
+    },
+    {
+      "part": "steel_ball",
+      "x": 14,
+      "y": 38,
+      "rot": 0
+    },
+    {
+      "part": "electromagnet",
+      "x": 24,
+      "y": 38,
+      "rot": 12,
+      "state": {
+        "turns": 2
+      }
+    },
+    {
+      "part": "battery",
+      "x": 24,
+      "y": 30,
+      "rot": 0
+    },
+    {
+      "part": "wire",
+      "x": 25,
+      "y": 30,
+      "rot": 6
+    },
+    {
+      "part": "wire",
+      "x": 23,
+      "y": 30,
+      "rot": 6
+    }
+  ],
+  "tray": [],
+  "slots": 0,
+  "reference_solution": [],
+  "expect": "goal",
+  "demo_seconds": 4,
+  "source": "t_electromagnet_pull"
+}

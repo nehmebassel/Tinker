@@ -1,0 +1,45 @@
+{
+  "id": "glass_block",
+  "name": "Glass block",
+  "group": "light",
+  "description": "Bends light where it goes in and out. A steep beam can be trapped inside.",
+  "science": "Refraction (Snell's law): light slows in glass (n = 1.5) and bends toward the normal.",
+  "body": "static",
+  "shape": {
+    "type": "rect",
+    "w": 96,
+    "h": 48
+  },
+  "optic": {
+    "kind": "medium",
+    "n": [
+      1.5,
+      1.5,
+      1.5
+    ],
+    "poly": [
+      [
+        -48,
+        -24
+      ],
+      [
+        48,
+        -24
+      ],
+      [
+        48,
+        24
+      ],
+      [
+        -48,
+        24
+      ]
+    ]
+  },
+  "color": "#bfe8ff",
+  "script": "res://scripts/parts/optic.gd",
+  "interacts_with": [
+    "laser",
+    "lamp"
+  ]
+}

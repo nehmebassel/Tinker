@@ -1,0 +1,43 @@
+{
+  "id": "demo-gear_small",
+  "title": "A small gear drives a large one at half speed",
+  "hint": "motor -> small gear -> large gear -> plank",
+  "test": true,
+  "goal": {
+    "type": "rotated",
+    "index": 3,
+    "min_abs_rad": 1.5
+  },
+  "fixed": [
+    {
+      "part": "motor",
+      "x": 12,
+      "y": 20,
+      "rot": 0
+    },
+    {
+      "part": "gear_small",
+      "x": 12,
+      "y": 20,
+      "rot": 0
+    },
+    {
+      "part": "gear_large",
+      "x": 18,
+      "y": 20,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 18,
+      "y": 20,
+      "rot": 0
+    }
+  ],
+  "tray": [],
+  "slots": 0,
+  "reference_solution": [],
+  "expect": "goal",
+  "demo_seconds": 5,
+  "source": "t_gears_ratio"
+}

@@ -10,5 +10,6 @@
   "tray": [{"part": "plank", "count": 1}],
   "slots": 1,
   "reference_solution": [{"part": "plank", "x": 20, "y": 30, "rot": 2}],
-  "expect": "goal"
+  "expect": "goal",
+  "note": {"title": "Motors turn things", "law": "Torque", "text": "A motor pushes with a turning force called torque. Bolt a plank to its axle and the plank turns with it."}
 }

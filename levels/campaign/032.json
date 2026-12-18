@@ -1,66 +1,90 @@
 {
-  "id": "c032",
-  "world": 4,
-  "number": 32,
-  "title": "Mirror swing",
-  "hint": "Same idea, other side. Where does the rope start?",
-  "teaches": "rope pendulum (mirrored)",
+  "id": "c028",
+  "title": "Spring board",
+  "hint": "The cheese is up there. Mice can't climb, but they can be launched.",
+  "teaches": "spring + actor",
   "goal": {
-    "type": "basket",
-    "count": 1
+    "type": "cheese"
   },
   "fixed": [
     {
       "part": "plank",
-      "x": 38,
-      "y": 18,
-      "rot": 23
-    },
-    {
-      "part": "ball",
-      "x": 36,
-      "y": 16,
-      "rot": 0
-    },
-    {
-      "part": "pulley",
-      "x": 26,
-      "y": 6,
+      "x": 5,
+      "y": 44,
       "rot": 0
     },
     {
       "part": "plank",
-      "x": 17,
-      "y": 26,
-      "rot": 0
-    },
-    {
-      "part": "ball",
-      "x": 20,
-      "y": 24,
-      "rot": 0
-    },
-    {
-      "part": "basket",
-      "x": 11,
+      "x": 15,
       "y": 44,
       "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 25,
+      "y": 44,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 4,
+      "y": 30,
+      "rot": 0
+    },
+    {
+      "part": "mouse",
+      "x": 2,
+      "y": 28,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 24,
+      "y": 34,
+      "rot": 0
+    },
+    {
+      "part": "cheese",
+      "x": 27,
+      "y": 32,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 29,
+      "y": 31,
+      "rot": 6
     }
   ],
   "tray": [
     {
-      "part": "rope",
+      "part": "spring",
+      "count": 1
+    },
+    {
+      "part": "plank",
+      "count": 1
+    },
+    {
+      "part": "fan",
       "count": 1
     }
   ],
   "slots": 1,
   "reference_solution": [
     {
-      "part": "rope",
-      "x": 38,
-      "y": 18,
-      "rot": 14
+      "part": "spring",
+      "x": 14,
+      "y": 37,
+      "rot": 2
     }
   ],
-  "expect": "goal"
+  "expect": "goal",
+  "world": 3,
+  "number": 32,
+  "note": {
+    "title": "Launching",
+    "law": "Spring energy",
+    "text": "A spring stores energy when squashed and gives it back as a jump. Diving boards launch divers this way."
+  }
 }

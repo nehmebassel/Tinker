@@ -1,0 +1,47 @@
+{
+  "id": "t_lens_rope",
+  "title": "Focused light burns through the rope and the plank falls",
+  "hint": "lamp -> lens -> rope burns",
+  "test": true,
+  "goal": {
+    "type": "displaced",
+    "index": 1,
+    "min_dy": 300
+  },
+  "fixed": [
+    {
+      "part": "pulley",
+      "x": 16,
+      "y": 8,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 20,
+      "y": 16,
+      "rot": 0
+    },
+    {
+      "part": "rope",
+      "x": 16,
+      "y": 16,
+      "rot": 18
+    },
+    {
+      "part": "lamp",
+      "x": 3,
+      "y": 12,
+      "rot": 0
+    },
+    {
+      "part": "lens",
+      "x": 10,
+      "y": 12,
+      "rot": 6
+    }
+  ],
+  "tray": [],
+  "slots": 0,
+  "reference_solution": [],
+  "expect": "goal"
+}

@@ -1,0 +1,40 @@
+{
+  "id": "wood_ball",
+  "name": "Wooden ball",
+  "group": "body",
+  "description": "Medium bounce, light enough to float in water.",
+  "science": "Restitution 0.35, 4 kg. Wood is less dense than water, so it floats (Archimedes).",
+  "body": "rigid",
+  "shape": {
+    "type": "circle",
+    "radius": 33
+  },
+  "mass": 4.0,
+  "friction": 0.9,
+  "bounce": 0.35,
+  "gravity_scale": 1.0,
+  "wind_factor": 0.2,
+  "pattern": "wood",
+  "density": 0.6,
+  "color": "#c98b52",
+  "script": "res://scripts/parts/ball.gd",
+  "interacts_with": [
+    "plank",
+    "basket",
+    "fan",
+    "conveyor",
+    "spring",
+    "bucket",
+    "switch",
+    "gate",
+    "magnet",
+    "water_tank",
+    "cannon"
+  ],
+  "anchors": [
+    [
+      0,
+      0
+    ]
+  ]
+}

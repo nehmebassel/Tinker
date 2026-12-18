@@ -1,10 +1,8 @@
 {
-  "id": "c011",
-  "world": 2,
-  "number": 11,
-  "title": "Pick one",
-  "hint": "Three parts in the tray, one slot. Choose well.",
-  "teaches": "slots < tray",
+  "id": "c019",
+  "title": "Chain reaction",
+  "hint": "Ball A must start the motor before ball B reaches the paddle.",
+  "teaches": "sequences with slots",
   "goal": {
     "type": "basket",
     "count": 1
@@ -13,44 +11,69 @@
     {
       "part": "plank",
       "x": 6,
-      "y": 14,
+      "y": 30,
       "rot": 1
     },
     {
       "part": "ball",
       "x": 6,
-      "y": 12,
+      "y": 28,
+      "rot": 0
+    },
+    {
+      "part": "motor",
+      "x": 15,
+      "y": 36,
+      "rot": 0,
+      "state": {
+        "on": false
+      }
+    },
+    {
+      "part": "plank",
+      "x": 15,
+      "y": 36,
+      "rot": 6
+    },
+    {
+      "part": "ball",
+      "x": 3,
+      "y": 8,
       "rot": 0
     },
     {
       "part": "basket",
-      "x": 30,
+      "x": 28,
       "y": 50,
       "rot": 0
     }
   ],
   "tray": [
     {
+      "part": "switch",
+      "count": 1
+    },
+    {
       "part": "plank",
-      "count": 1
-    },
-    {
-      "part": "fan",
-      "count": 1
-    },
-    {
-      "part": "spring",
       "count": 1
     }
   ],
-  "slots": 1,
+  "slots": 2,
   "reference_solution": [
     {
-      "part": "plank",
-      "x": 18,
-      "y": 36,
-      "rot": 3
+      "part": "switch",
+      "x": 3,
+      "y": 26,
+      "rot": 0
     }
   ],
-  "expect": "goal"
+  "expect": "goal",
+  "world": 1,
+  "number": 11,
+  "note": {
+    "title": "Timing",
+    "law": "Speed = distance / time",
+    "text": "Two things racing to the same spot arrive together only if speed and distance match. Traffic lights are timed for cars moving at the speed limit."
+  },
+  "boss": true
 }

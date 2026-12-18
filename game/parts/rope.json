@@ -18,5 +18,6 @@
     "ball",
     "balloon"
   ],
-  "max_length_cells": 30
+  "max_length_cells": 30,
+  "science": "A rope can only pull, never push. The pull (tension) is the same all along it, which is why a pulley can turn a pull down into a lift up."
 }

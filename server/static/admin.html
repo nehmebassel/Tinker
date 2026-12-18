@@ -50,44 +50,87 @@ textarea{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:
 <body>
 <div id="login" class="card">
   <h2>Tinker admin</h2>
-  <p class="hint">Enter the admin token (Secret Manager: <code>tinker-admin-token</code>). It stays in this browser tab only.</p>
-  <input id="tok" type="password" autocomplete="current-password" placeholder="Admin token">
+  <p class="hint">Sign in with your admin account. The session stays in this browser tab only.</p>
+  <input id="em" type="email" autocomplete="username" placeholder="Email">
+  <input id="pw" type="password" autocomplete="current-password" placeholder="Password">
+  <details id="legacy"><summary class="hint">Use the shared admin token instead</summary>
+  <p class="hint">For the first sign-in, before any admin account exists (Secret Manager: <code>tinker-admin-token</code>). An owner can turn it off in Admins.</p>
+  <input id="tok" type="password" autocomplete="off" placeholder="Admin token"></details>
   <button class="main" onclick="login()">Sign in</button>
   <p id="lerr" style="color:var(--bad)"></p>
 </div>
 <div id="app" style="display:none">
-<header><h1>Tinker admin</h1><button onclick="logout()">Sign out</button></header>
+<header><h1>Tinker admin</h1><span id="who" style="opacity:.8;font-size:13px"></span><button onclick="logout()">Sign out</button></header>
 <nav id="tabs"></nav>
 <main id="view"></main>
 </div>
 <div id="toast"></div>
 <script>
 "use strict";
-const TABS = [["overview","Overview"],["players","Players"],["push","Push"],["ledger","Ledger"],["features","Features"],["economy","Prices & rewards"],["ads","Ads"],["store","Store"],["tools","Test users"]];
+const TABS = [["overview","Overview"],["players","Players"],["push","Push"],["ledger","Ledger"],["features","Features"],["economy","Prices & rewards"],["ads","Ads"],["store","Store"],["server","Server & boards"],["tries","Tries"],["social","Friends & sign-in"],["alerts","Alerts"],["admins","Admins"],["tools","Test users"]];
 const FEAT = {coins:"Coins (master switch for the whole economy)",daily_bonus:"Daily login bonus + streak",refill_tries_on_new_level:"Refill tries when a new level is reached",extra_tries:"Buy a try / a full refill with coins",hints:"Hints: show where one part goes (campaign)",skip:"Skip a level with coins (campaign)",rewarded_ads:"Rewarded ads (watch an ad → a try or coins)",interstitial_ads:"Interstitial ads between levels",purchases:"Shop: coin packs and no-ads passes",referrals:"Invite friends (both get coins)"};
-const ECO = {start_coins:"Coins a new player starts with",level_reward:"Coins for a campaign level's first solve",daily_reward:"Coins for solving the Daily",daily_bonus:"Daily login bonus",streak_step:"Extra bonus per consecutive day",streak_max:"Streak cap (days)",extra_try_cost:"Cost: one extra try",refill_cost:"Cost: refill all tries",hint_cost:"Cost: a hint",skip_cost:"Cost: skip a level",ad_reward_coins:"Coins for a rewarded ad",ad_reward_tries:"Tries for a rewarded ad",ads_per_day_cap:"Rewarded ads per player per day",referral_inviter:"Coins to the inviter (when the friend solves a level)",referral_invitee:"Coins to the invited friend"};
-let token = sessionStorage.getItem("tinker_admin") || "", data = null, tab = location.hash.slice(1) || "overview";
+const ECO = {start_coins:"Coins a new player starts with",level_reward:"Coins for a campaign level's first solve",daily_reward:"Coins for solving the Daily",daily_bonus:"Daily login bonus",streak_step:"Extra bonus per consecutive day",streak_max:"Streak cap (days)",extra_try_cost:"Cost: one extra try",refill_cost:"Cost: refill all tries",hint_cost:"Cost: a hint",skip_cost:"Cost: skip a level",referral_inviter:"Coins to the inviter (when the friend solves a level)",referral_invitee:"Coins to the invited friend"};
+// auth: {kind:"bearer"|"token", value}. A bearer session comes from /admin/login; "token" is the shared admin token.
+let auth = JSON.parse(sessionStorage.getItem("tinker_admin_auth") || "null"), me = null, data = null, tab = location.hash.slice(1) || "overview";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const usd = (n) => "$" + (Number(n) || 0).toFixed(2);
 function toast(t){const e=$("#toast");e.textContent=t;e.style.display="block";clearTimeout(e._t);e._t=setTimeout(()=>e.style.display="none",2600)}
 async function api(method, path, body){
-  const r = await fetch("/admin" + path, {method, headers:{"x-admin-token":token,"content-type":"application/json"}, body: body ? JSON.stringify(body) : undefined});
+  const h = {"content-type":"application/json"};
+  if (auth?.kind === "bearer") h.authorization = "Bearer " + auth.value; else if (auth) h["x-admin-token"] = auth.value;
+  const r = await fetch("/admin" + path, {method, headers:h, body: body ? JSON.stringify(body) : undefined});
   const j = await r.json().catch(() => ({}));
-  if (r.status === 401) { logout(); throw new Error("Signed out: wrong token"); }
-  if (!r.ok) throw new Error(j.error || r.status);
+  if (r.status === 401) { logout(j.error || "Signed out"); throw new Error(j.error || "Signed out"); }
+  if (!r.ok) { const e = new Error(j.error || r.status); e.status = r.status; e.body = j; throw e; }
   return j;
 }
-async function login(){ token = $("#tok").value.trim(); try { await api("GET","/stats"); sessionStorage.setItem("tinker_admin", token); start(); } catch(e){ $("#lerr").textContent = e.message; } }
-function logout(){ sessionStorage.removeItem("tinker_admin"); token=""; $("#app").style.display="none"; $("#login").style.display="block"; }
-$("#tok").addEventListener("keydown", (e) => { if (e.key === "Enter") login(); });
-async function start(){ $("#login").style.display="none"; $("#app").style.display="block"; data = await api("GET","/economy"); renderTabs(); show(tab); }
+async function login(){
+  const em = $("#em").value.trim(), pw = $("#pw").value, tok = $("#tok").value.trim();
+  $("#lerr").textContent = "";
+  try {
+    if (em && pw) {
+      const r = await fetch("/admin/login", {method:"POST", headers:{"content-type":"application/json"}, body: JSON.stringify({email: em, password: pw})});
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || "Sign-in failed");
+      auth = {kind:"bearer", value:j.token};
+    } else if (tok) auth = {kind:"token", value:tok};
+    else throw new Error("Enter your email and password");
+    sessionStorage.setItem("tinker_admin_auth", JSON.stringify(auth));
+    $("#pw").value = ""; $("#tok").value = "";
+    await start();
+  } catch(e){ $("#lerr").textContent = e.message; }
+}
+function logout(msg){ sessionStorage.removeItem("tinker_admin_auth"); auth = null; me = null; $("#app").style.display="none"; $("#login").style.display="block"; if (typeof msg === "string") $("#lerr").textContent = msg; }
+["#em","#pw","#tok"].forEach((s) => $(s).addEventListener("keydown", (e) => { if (e.key === "Enter") login(); }));
+async function start(){
+  $("#login").style.display="none"; $("#app").style.display="block";
+  [me, data] = await Promise.all([api("GET","/me"), api("GET","/economy")]);
+  $("#who").textContent = me.legacy ? "shared token" : `${me.email} · ${me.role}`;
+  renderTabs(); show(tab);
+}
+const isOwner = () => me?.role === "owner";
+// An id per admin action: a retried click (lost answer, double tap) is applied once on the server.
+const opId = () => "op-" + (crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2));
 function renderTabs(){ $("#tabs").innerHTML = TABS.map(([k,v]) => `<button data-k="${k}" class="${k===tab?"on":""}">${v}</button>`).join(""); $("#tabs").onclick = (e) => { const k = e.target.dataset.k; if (k) show(k); }; }
-function show(k){ tab = k; location.hash = k; renderTabs(); ({overview,features,economy,ads,store,ledger,players,push,tools})[k](); }
+function show(k){ const views = {overview,features,economy,ads,store,ledger,players,push,server,tries,social,alerts,admins,tools}; if (!views[k]) k = "overview"; tab = k; location.hash = k; renderTabs(); views[k](); }
 function sw(path, on){ return `<span class="switch"><input type="checkbox" data-p="${path}" ${on?"checked":""}><i></i></span>`; }
-function collect(){ document.querySelectorAll("[data-p]").forEach((el) => { const [a,b] = el.dataset.p.split("."); let v = el.type==="checkbox" ? el.checked : el.type==="number" ? Number(el.value) : el.value; data.config[a][b] = v; }); }
+// data-p="a.b" or deeper ("ads.networks.admob.app_id_android"); data-list: comma-separated text -> array.
+function collect(){ document.querySelectorAll("[data-p]").forEach((el) => { const ks = el.dataset.p.split("."); let o = data.config; for (const k of ks.slice(0,-1)) o = o[k] ??= {}; const v = el.type==="checkbox" ? el.checked : el.type==="number" ? Number(el.value) : el.dataset.list !== undefined ? el.value.split(",").map((x) => x.trim()).filter(Boolean) : el.value.trim(); o[ks.at(-1)] = v; }); }
+const num = (path, v, min = 0, step = 1, hint = "") => `<input type="number" min="${min}" step="${step}" data-p="${path}" value="${v}">`;
+const txt = (path, v, wide = true) => `<input ${wide ? 'class="wide"' : ""} type="text" data-p="${path}" value="${esc(v)}">`;
+const row = (label, hint, ctl) => `<label class="row"><span>${label}${hint ? `<small>${hint}</small>` : ""}</span>${ctl}</label>`;
 const saveBar = `<div class="savebar"><button class="sec" onclick="start()">Discard</button><button class="main" onclick="save()">Save changes</button></div>`;
-async function save(){ collect(); try { const r = await api("PUT","/economy",{config:data.config}); data.config = r.config; toast("Saved. Players get it within a minute."); } catch(e){ toast("Not saved: " + e.message); } }
+async function save(){
+  collect();
+  try {
+    const r = await api("PUT","/economy",{config:data.config, version:data.version});
+    data.config = r.config; data.version = r.version; toast("Saved. Players get it within a minute.");
+  } catch(e){
+    if (e.status === 409 && e.body?.config) { data.config = e.body.config; data.version = e.body.version; toast("Not saved: another admin changed the settings. Their version is loaded; make your change again."); show(tab); }
+    else toast("Not saved: " + e.message);
+  }
+}
 
 async function overview(){
   $("#view").innerHTML = `<div class="card"><h2>Loading…</h2></div>`;
@@ -117,19 +160,73 @@ function economy(){
   ${Object.entries(ECO).map(([k,t]) => `<label class="row"><span>${t}</span><input type="number" min="0" step="1" data-p="economy.${k}" value="${data.config.economy[k]}"></label>`).join("")}</div>${saveBar}`;
 }
 function ads(){
-  const a = data.config.ads;
-  $("#view").innerHTML = `<div class="card"><h2>Ads</h2><p class="hint"><b>house</b> = built-in placeholder ad (works now, earns nothing). <b>h5</b> = Google H5 Games Ads in the browser (needs an approved AdSense account). <b>admob</b> = Google AdMob in the Android app (needs the AdMob app + ad units).</p>
-  <label class="row"><span>Provider</span><select data-p="ads.provider">${["house","h5","admob"].map((p) => `<option ${a.provider===p?"selected":""}>${p}</option>`).join("")}</select></label>
-  <label class="row"><span>H5 Games Ads client id<small>ca-pub-…</small></span><input class="wide" type="text" data-p="ads.h5_client_id" value="${esc(a.h5_client_id)}"></label>
-  <label class="row"><span>H5 test mode<small>Google shows test ads; nothing is earned</small></span>${sw("ads.h5_test_mode", a.h5_test_mode)}</label>
-  <label class="row"><span>AdMob app id</span><input class="wide" type="text" data-p="ads.admob_app_id" value="${esc(a.admob_app_id)}"></label>
-  <label class="row"><span>AdMob rewarded unit id</span><input class="wide" type="text" data-p="ads.admob_rewarded_unit" value="${esc(a.admob_rewarded_unit)}"></label>
-  <label class="row"><span>AdMob interstitial unit id</span><input class="wide" type="text" data-p="ads.admob_interstitial_unit" value="${esc(a.admob_interstitial_unit)}"></label>
-  <label class="row"><span>Interstitial every N levels</span><input type="number" min="1" data-p="ads.interstitial_every_levels" value="${a.interstitial_every_levels}"></label>
-  <label class="row"><span>Estimated eCPM, rewarded (USD)<small>for the ledger estimate only; the network's report is the truth</small></span><input type="number" min="0" step="0.1" data-p="ads.est_ecpm_rewarded_usd" value="${a.est_ecpm_rewarded_usd}"></label>
-  <label class="row"><span>Estimated eCPM, interstitial (USD)</span><input type="number" min="0" step="0.1" data-p="ads.est_ecpm_interstitial_usd" value="${a.est_ecpm_interstitial_usd}"></label>
-  </div>${saveBar}`;
+  const a = data.config.ads, E = data.config.economy, F = data.config.features, AU = a.audience, P = a.placements, nets = data.ad_networks || [];
+  const ids = nets.map((n) => n.id).join(", ");
+  const secRow = (n, x) => { const k = `ad_${n.id}_${x.k}`, st = data.ad_secrets?.[k] || {}; const src = st.source === "env" ? "set in the server environment" : st.source === "firestore" ? "stored in the database " + st.masked : st.source === "firestore-off" ? "a stored copy exists but saving keys in the database is off" : "not set"; return row(esc(x.label), `server only · env ${esc(st.env || "")} · ${src}`, `<input class="wide" type="password" data-sec="${k}" placeholder="${st.masked ? esc(st.masked) : "paste to save in the database"}" ${data.config.admin.allow_secrets_in_firestore && isOwner() ? "" : "disabled"}>`); };
+  const card = (n) => { const c = a.networks[n.id] || {}; return `<details class="card" style="margin-top:12px" ${c.enabled ? "open" : ""}><summary><b>${esc(n.label)}</b> <span class="tag ${c.enabled?"t-real":"t-test"}">${c.enabled?"on":"off"}</span>${c.enabled && c.test_mode ? ' <span class="tag t-test">test ads</span>' : ""}</summary>
+    <p class="hint">${esc(n.hint)} Max ad rating supported: ${n.rating ? "yes" : "set it in the network's own dashboard"} · non-personalised flag: ${n.npa ? "yes" : "no"}.</p>
+    ${row("Use this network", "its ads join the placements whose order lists <code>" + n.id + "</code>", sw(`ads.networks.${n.id}.enabled`, c.enabled))}
+    ${row("Test ads", "the network shows test ads; nothing is earned and the ledger marks them TEST", sw(`ads.networks.${n.id}.test_mode`, c.test_mode))}
+    ${n.fields.map((f) => row(esc(f.label), "sent to the game", txt(`ads.networks.${n.id}.${f.k}`, c[f.k] || ""))).join("")}
+    ${n.secrets.map((x) => secRow(n, x)).join("")}</details>`; };
+  const order = (p) => row("Network order", `first with an ad wins, the house ad is last; ids: ${esc(ids)}`, `<input class="wide" type="text" data-list data-p="ads.placements.${p}.order" value="${esc((P[p].order || []).join(", "))}">`);
+  $("#view").innerHTML = `
+  <div class="card"><h2>Ads</h2>
+  <div class="warn">Tinker is <b>13+</b> and <b>not in Google Play's Families programme</b>, so any network below may be used. Ads are capped at <b>Teen (T)</b> content, and the game asks no age, so everyone's age is unknown and gets <b>non-personalised</b> ads while that switch is on. Each network's sign-up and terms are yours to accept in its own dashboard; the Play Console "Contains ads" and Data safety answers are yours to submit (docs/play/DATA_SAFETY.md).</div>
+  ${row("Provider", "house = placeholder (earns nothing) · h5 = Google H5 Games Ads in the browser · admob = AdMob only · networks = the networks switched on below, in each placement's order", `<select data-p="ads.provider">${["house","h5","admob","networks"].map((p) => `<option ${a.provider===p?"selected":""}>${p}</option>`).join("")}</select>`)}
+  ${row("H5 Games Ads client id", "ca-pub-… (web build)", txt("ads.h5_client_id", a.h5_client_id))}
+  ${row("H5 test mode", "Google shows test ads; nothing is earned", sw("ads.h5_test_mode", a.h5_test_mode))}
+  </div>
+  <div class="card" style="margin-top:12px"><h2>Who sees ads</h2>
+  ${row("Max ad content rating", "AdMob's ceiling; T = Teen. MA only for an 18+ app", `<select data-p="ads.audience.max_content_rating">${["G","PG","T","MA"].map((r) => `<option ${AU.max_content_rating===r?"selected":""}>${r}</option>`).join("")}</select>`)}
+  ${row("Non-personalised ads when the age is unknown", "the game asks no age, so this is everyone", sw("ads.audience.npa_unknown_age", AU.npa_unknown_age))}
+  ${row("Non-personalised ads under 18", "when an age is known", sw("ads.audience.npa_under_18", AU.npa_under_18))}
+  ${row("Tag users under the age of consent (EEA/UK)", "AdMob TFUA: limited ads for everyone", sw("ads.audience.tag_under_age_of_consent", AU.tag_under_age_of_consent))}
+  </div>
+  <div class="card" style="margin-top:12px"><h2>Rewarded ads <small class="hint">(player chooses to watch)</small></h2>
+  ${row("On", "", sw("features.rewarded_ads", F.rewarded_ads))}
+  ${row("Coins for one ad", "0 = not offered for coins", num("economy.ad_reward_coins", E.ad_reward_coins))}
+  ${row("Tries for one ad", "0 = not offered for tries", num("economy.ad_reward_tries", E.ad_reward_tries))}
+  ${row("Hints for one ad", "0 = not offered for hints", num("economy.ad_reward_hints", E.ad_reward_hints))}
+  ${row("Most ads per player per day", "", num("economy.ads_per_day_cap", E.ads_per_day_cap))}
+  ${row("Most ads per session", "0 = no limit", num("ads.placements.rewarded.per_session_max", P.rewarded.per_session_max))}
+  ${row("Seconds between two ads", "checked by the server too", num("ads.placements.rewarded.cooldown_seconds", P.rewarded.cooldown_seconds))}
+  ${row("From level", "", num("ads.placements.rewarded.min_level", P.rewarded.min_level, 1))}
+  ${order("rewarded")}
+  ${row("Estimated eCPM (USD)", "for the ledger estimate only; the network's report is the truth", num("ads.est_ecpm_rewarded_usd", a.est_ecpm_rewarded_usd, 0, 0.1))}
+  </div>
+  <div class="card" style="margin-top:12px"><h2>Interstitial ads <small class="hint">(between levels, never during a run)</small></h2>
+  ${row("On", "", sw("features.interstitial_ads", F.interstitial_ads))}
+  ${row("Every N levels", "", num("ads.interstitial_every_levels", a.interstitial_every_levels, 1))}
+  ${row("Seconds between two", "", num("ads.placements.interstitial.cooldown_seconds", P.interstitial.cooldown_seconds))}
+  ${row("Most per session", "0 = no limit", num("ads.placements.interstitial.per_session_max", P.interstitial.per_session_max))}
+  ${row("Most per day", "0 = no limit", num("ads.placements.interstitial.per_day_max", P.interstitial.per_day_max))}
+  ${row("From level", "new players see none before this level", num("ads.placements.interstitial.min_level", P.interstitial.min_level, 1))}
+  ${order("interstitial")}
+  ${row("Estimated eCPM (USD)", "", num("ads.est_ecpm_interstitial_usd", a.est_ecpm_interstitial_usd, 0, 0.1))}
+  </div>
+  <div class="card" style="margin-top:12px"><h2>Banner ads</h2>
+  ${row("On", "never on the level screen while building or running", sw("ads.placements.banner.enabled", P.banner.enabled))}
+  ${row("Screens", "", `<select data-p="ads.placements.banner.screens">${["map","levels","map,levels"].map((r) => `<option ${P.banner.screens===r?"selected":""}>${r}</option>`).join("")}</select>`)}
+  ${row("From level", "", num("ads.placements.banner.min_level", P.banner.min_level, 1))}
+  ${order("banner")}
+  ${row("Estimated eCPM (USD)", "", num("ads.est_ecpm_banner_usd", a.est_ecpm_banner_usd, 0, 0.1))}
+  </div>
+  <div class="card" style="margin-top:12px"><h2>App-open ads <small class="hint">(when the game comes back to the front)</small></h2>
+  ${row("On", "", sw("ads.placements.app_open.enabled", P.app_open.enabled))}
+  ${row("Seconds between two", "14400 = 4 hours", num("ads.placements.app_open.cooldown_seconds", P.app_open.cooldown_seconds))}
+  ${row("Most per day", "0 = no limit", num("ads.placements.app_open.per_day_max", P.app_open.per_day_max))}
+  ${row("From level", "", num("ads.placements.app_open.min_level", P.app_open.min_level, 1))}
+  ${order("app_open")}
+  ${row("Estimated eCPM (USD)", "", num("ads.est_ecpm_app_open_usd", a.est_ecpm_app_open_usd, 0, 0.1))}
+  </div>
+  <h2 style="margin-top:20px">Networks</h2>
+  <p class="hint">Public ids go to the game. Server-only keys (reports, reward callbacks) belong in the server environment; saving them here works only when an owner allows keys in the database (Admins → Security).</p>
+  ${nets.map(card).join("")}
+  ${isOwner() && data.config.admin.allow_secrets_in_firestore ? `<div class="savebar"><button class="sec" onclick="saveAdSecrets()">Save server-only keys</button></div>` : ""}
+  ${saveBar}`;
 }
+async function saveAdSecrets(){ const b = {}; document.querySelectorAll("[data-sec]").forEach((el) => { if (el.value) b[el.dataset.sec] = el.value; }); if (!Object.keys(b).length) return toast("Nothing to save"); try { await api("PUT","/ad-secrets",b); data = await api("GET","/economy"); toast("Keys saved"); ads(); } catch(e){ toast(e.message); } }
 function store(){
   const p = data.config.payments;
   $("#view").innerHTML = `<div class="card"><h2>Payments</h2>
@@ -145,18 +242,24 @@ function store(){
   <label class="row"><span>Website</span><input class="wide" type="text" data-p="legal.website" value="${esc(data.config.legal.website)}"></label>
   <label class="row"><span>Policy date</span><input type="text" data-p="legal.updated" value="${esc(data.config.legal.updated)}"></label>
   </div>
-  <div class="card"><h2>Stripe keys</h2><p class="hint">Stored server-side, never shown again in full. Webhook URL: <code>${location.origin}/stripe/webhook</code> (events: checkout.session.completed, charge.refunded).</p>
+  <div class="card"><h2>Stripe keys</h2><p class="hint">Webhook URL: <code>${location.origin}/stripe/webhook</code> (events: checkout.session.completed, charge.refunded). Keys belong in the server's environment (Secret Manager: <code>STRIPE_SECRET_KEY</code>, <code>STRIPE_WEBHOOK_SECRET</code>); a key there always wins.</p>
+  <p class="hint">Secret key: <b>${srcLabel(data.secrets.source?.stripe_secret_key)}</b> · Webhook secret: <b>${srcLabel(data.secrets.source?.stripe_webhook_secret)}</b>${Object.values(data.secrets.source || {}).includes("firestore") && isOwner() ? ` · <button class="sec danger" onclick="delSecrets()">Delete the stored copy</button>` : ""}</p>
+  ${data.config.admin.allow_secrets_in_firestore ? "" : `<div class="warn">Saving keys here is off (Admins → Security). Put them in the server's environment instead.</div>`}
   <label class="row"><span>Secret key<small>${esc(data.secrets.stripe_secret_key) || "not set"}</small></span><input class="wide" type="password" id="sk" placeholder="sk_live_… or sk_test_…"></label>
   <label class="row"><span>Webhook signing secret<small>${esc(data.secrets.stripe_webhook_secret) || "not set"}</small></span><input class="wide" type="password" id="wh" placeholder="whsec_…"></label>
   <div style="text-align:right"><button class="sec" onclick="saveSecrets()">Save keys</button></div></div>
   <div class="card"><h2>Products</h2><p class="hint">The same ids are used in Google Play (and later the App Store). Prices here are what the shop shows and what the ledger books; store prices are set in each store's console.</p>
-  <div class="scroll"><table id="prod"><tr><th>Id</th><th>Title</th><th class="num">Coins</th><th class="num">No-ads days</th><th class="num">Price USD</th><th>Badge</th><th>Once</th><th>Active</th><th></th></tr>
+  <div class="scroll"><table id="prod"><tr><th>Id</th><th>Kind</th><th>Title</th><th class="num">Coins</th><th class="num">No-ads days</th><th class="num">Price USD</th><th class="num">Coin price</th><th>Grants<br><small>skins / worlds / entitlements</small></th><th>Badge</th><th>Once</th><th>Active</th><th></th></tr>
   ${data.config.products.map((x,i) => prodRow(x,i)).join("")}</table></div>
   <button class="sec" onclick="addProd()">+ Add product</button></div>${saveBar.replace("save()","saveProducts()")}`;
 }
-function prodRow(x,i){ return `<tr data-i="${i}"><td><input type="text" value="${esc(x.id)}" data-f="id"></td><td><input class="wide" type="text" value="${esc(x.title)}" data-f="title"></td><td class="num"><input type="number" min="0" value="${x.coins}" data-f="coins"></td><td class="num"><input type="number" min="0" value="${x.no_ads_days}" data-f="no_ads_days"></td><td class="num"><input type="number" min="0" step="0.01" value="${x.price_usd}" data-f="price_usd"></td><td><input type="text" value="${esc(x.badge||"")}" data-f="badge"></td><td><input type="checkbox" ${x.once?"checked":""} data-f="once"></td><td><input type="checkbox" ${x.active?"checked":""} data-f="active"></td><td><button class="sec danger" onclick="this.closest('tr').remove()">✕</button></td></tr>`; }
+const KINDS = ["coins","no_ads","skin","world","entitlement","bundle"];
+const list = (a) => (a || []).join(", ");
+function prodRow(x,i){ const g = x.grants || {}; return `<tr data-i="${i}"><td><input type="text" value="${esc(x.id)}" data-f="id"></td><td><select data-f="kind" style="width:110px">${KINDS.map((k) => `<option ${(x.kind||"coins")===k?"selected":""}>${k}</option>`).join("")}</select></td><td><input class="wide" type="text" value="${esc(x.title)}" data-f="title"></td><td class="num"><input type="number" min="0" value="${x.coins}" data-f="coins"></td><td class="num"><input type="number" min="0" value="${x.no_ads_days}" data-f="no_ads_days"></td><td class="num"><input type="number" min="0" step="0.01" value="${x.price_usd}" data-f="price_usd"></td><td class="num"><input type="number" min="0" value="${x.coin_price||0}" data-f="coin_price"><br><small class="hint">0 = money only</small></td><td><input type="text" placeholder="skins" value="${esc(list(g.skins))}" data-g="skins"><br><input type="text" placeholder="worlds" value="${esc(list(g.worlds))}" data-g="worlds"><br><input type="text" placeholder="entitlements" value="${esc(list(g.entitlements))}" data-g="entitlements"></td><td><input type="text" value="${esc(x.badge||"")}" data-f="badge"></td><td><input type="checkbox" ${x.once?"checked":""} data-f="once"></td><td><input type="checkbox" ${x.active?"checked":""} data-f="active"></td><td><button class="sec danger" onclick="this.closest('tr').remove()">✕</button></td></tr>`; }
 function addProd(){ $("#prod").insertAdjacentHTML("beforeend", prodRow({id:"new_product",title:"New product",coins:100,no_ads_days:0,price_usd:0.99,active:false},999)); }
-async function saveProducts(){ data.config.products = [...document.querySelectorAll("#prod tr[data-i]")].map((tr) => { const o = {}; tr.querySelectorAll("[data-f]").forEach((el) => o[el.dataset.f] = el.type==="checkbox" ? el.checked : el.type==="number" ? Number(el.value) : el.value.trim()); return o; }); await save(); }
+async function saveProducts(){ data.config.products = [...document.querySelectorAll("#prod tr[data-i]")].map((tr) => { const o = {grants:{}}; tr.querySelectorAll("[data-f]").forEach((el) => o[el.dataset.f] = el.type==="checkbox" ? el.checked : el.type==="number" ? Number(el.value) : el.value.trim()); tr.querySelectorAll("[data-g]").forEach((el) => o.grants[el.dataset.g] = el.value.split(",").map((v) => v.trim()).filter(Boolean)); return o; }); await save(); }
+const srcLabel = (s) => s === "env" ? "server environment" : s === "firestore" ? "stored in the database" : "not set";
+async function delSecrets(){ if (!confirm("Delete the Stripe keys stored in the database? Keys in the server environment are not touched.")) return; try { await api("DELETE","/secrets"); data = await api("GET","/economy"); toast("Stored keys deleted"); store(); } catch(e){ toast(e.message); } }
 async function saveSecrets(){ const b = {}; if ($("#sk").value) b.stripe_secret_key = $("#sk").value; if ($("#wh").value) b.stripe_webhook_secret = $("#wh").value; try { await api("PUT","/secrets",b); data = await api("GET","/economy"); toast("Keys saved"); store(); } catch(e){ toast(e.message); } }
 async function ledger(){
   $("#view").innerHTML = `<div class="card"><h2>Loading…</h2></div>`;
@@ -214,7 +317,7 @@ async function players(){
 function plCount(){ const e = $("#selc"); if (e) e.textContent = pl.sel.size + " selected"; }
 function plApply(){ pl.filter = $("#pf").value; pl.from = $("#pfrom").value; pl.to = $("#pto").value; pl.q = $("#pq").value.trim(); players(); }
 function plAll(on){ pl.rows.forEach((x) => on ? pl.sel.add(x.device_id) : pl.sel.delete(x.device_id)); document.querySelectorAll(".ps").forEach((c) => c.checked = on); plCount(); }
-async function plGrant(){ if (!pl.sel.size) return toast("Select players first"); const coins = Number($("#gc").value); try { const r = await api("POST","/grant-many",{device_ids:[...pl.sel], coins, note:"admin"}); toast(`Gave ${coins} coins to ${r.granted} player(s)`); players(); } catch(e){ toast(e.message); } }
+async function plGrant(){ if (!pl.sel.size) return toast("Select players first"); const coins = Number($("#gc").value); try { const r = await api("POST","/grant-many",{device_ids:[...pl.sel], coins, note:"admin", op: (pl.op = pl.op || opId())}); pl.op = null; toast(`Gave ${coins} coins to ${r.granted} player(s)`); players(); } catch(e){ toast(e.message); } }
 
 async function push(){
   const useSel = sessionStorage.getItem("pushsel") === "1" && pl.sel.size > 0;
@@ -238,11 +341,12 @@ async function push(){
 }
 async function sendPush(dry){
   const t = $("#ptg").value, b = { title: $("#pt").value, body: $("#pb").value, dry_run: dry };
+  if (!dry) b.op = sendPush.op = sendPush.op || opId();
   if (t === "selected") { b.target = "selected"; b.device_ids = [...pl.sel]; }
   else if (t.startsWith("filter:")) { b.target = "filter"; b.filter = t.slice(7); b.from = $("#pfr").value; b.to = $("#pto2").value; }
   else b.target = "all";
   if (!dry && !confirmSend(b)) return;
-  try { const r = await api("POST","/push",b); $("#pres").textContent = `${dry?"Dry run: ":""}${r.sent} sent, ${r.failed} failed, ${r.reachable} of ${r.targeted} players reachable (push on).`; if (!dry) setTimeout(push, 1500); } catch(e){ toast(e.message); }
+  try { const r = await api("POST","/push",b); if (!dry) sendPush.op = null; $("#pres").textContent = `${dry?"Dry run: ":""}${r.sent} sent, ${r.failed} failed, ${r.reachable} of ${r.targeted} players reachable (push on).`; if (!dry) setTimeout(push, 1500); } catch(e){ toast(e.message); }
 }
 function confirmSend(b){ const el = $("#pres"); if (el.dataset.ok === "1") { el.dataset.ok = ""; return true; } el.dataset.ok = "1"; el.innerHTML = "<b>Press Send again to confirm.</b>"; return false; }
 async function campaign(id){
@@ -252,6 +356,102 @@ async function campaign(id){
   $("#cdet").scrollIntoView({ behavior: "smooth" });
 }
 
+function server(){
+  const S = data.config.server, D = data.config.day, P = data.config.push, C = data.config.campaign;
+  const tzs = (Intl.supportedValuesOf ? Intl.supportedValuesOf("timeZone") : ["UTC"]);
+  if (!tzs.includes("UTC")) tzs.unshift("UTC");
+  $("#view").innerHTML = `<div class="card"><h2>New day</h2><p class="hint">When the Daily, the Daily bonus, tries and "today" roll over. Today is <b>${esc(data.today || "")}</b> for players.</p>
+  ${row("Time zone", "the day starts at the hour below in this zone", `<select class="wide" data-p="day.tz">${tzs.map((z) => `<option ${z===D.tz?"selected":""}>${esc(z)}</option>`).join("")}</select>`)}
+  ${row("Reset hour", "0 = midnight", `<input type="number" min="0" max="23" data-p="day.reset_hour" value="${D.reset_hour}">`)}
+  ${row("Serve the next Daily early by (minutes)", "for phones whose clock runs fast", num("server.daily_early_minutes", S.daily_early_minutes))}
+  ${row("Generator tries per day", "each try uses a new random level; when all fail an alert appears", num("server.generate_retries", S.generate_retries, 1))}</div>
+  <div class="card"><h2>Leaderboards</h2>
+  ${row("Board size", "rows on each board (the game shows Top N)", num("server.board_size", S.board_size, 10))}
+  ${row("Cache boards for (seconds)", "0 = off; a new score clears it at once", num("server.board_cache_seconds", S.board_cache_seconds))}
+  ${row("Hide test users", "demo players stay off boards and ranks", sw("server.hide_test_users", S.hide_test_users))}
+  ${row("Count only verified campaign progress", "progress proven by replay; older apps send unverified totals", sw("campaign.verified_only", C.verified_only))}
+  ${row("Two stars within (parts over par)", "three stars = par or fewer parts", num("campaign.two_star_slack", C.two_star_slack))}</div>
+  <div class="card"><h2>Score checks</h2><p class="hint">A Daily time faster than this is refused: minimum + per part + the machine's own run time × factor.</p>
+  ${row("Minimum (ms)", "", num("server.elapsed_min_ms", S.elapsed_min_ms))}
+  ${row("Per part placed (ms)", "", num("server.elapsed_ms_per_part", S.elapsed_ms_per_part))}
+  ${row("Run time factor", "1 = real time; lower allows fast-forward", num("server.elapsed_sim_factor", S.elapsed_sim_factor, 0, 0.05))}
+  ${row("Requests per player per minute", "ordinary calls", num("server.rate_limit_per_min", S.rate_limit_per_min, 1))}
+  ${row("Replays per player per minute", "score and level proofs; counted in the database, survives restarts", num("server.replay_per_min", S.replay_per_min, 1))}</div>
+  <div class="card"><h2>Players and push</h2>
+  ${row("Online means seen in the last (seconds)", "", num("server.online_seconds", S.online_seconds, 10))}
+  ${row("Invite codes work for (days)", "after a player first opens the game", num("server.invite_window_days", S.invite_window_days, 1))}
+  ${row("Daily push title", "{day} = Daily number", txt("push.daily_title", P.daily_title))}
+  ${row("Daily push text", "", txt("push.daily_body", P.daily_body))}</div>
+  <div class="card"><h2>Server address</h2><p class="hint">Leave empty to keep the built-in address. Set before moving the server (docs/VM_MOVE.md); must be https.</p>
+  ${row("Game API address", "apps switch on their next start", txt("server.api_base_url", S.api_base_url))}
+  ${row("Public link address", "used in invite and share links", txt("server.public_base_url", S.public_base_url))}</div>
+  <div class="card"><h2>Admin sign-in</h2>
+  ${row("Wrong sign-ins before a lockout", "", num("server.admin_lockout_attempts", S.admin_lockout_attempts, 1))}
+  ${row("Lockout (minutes)", "", num("server.admin_lockout_minutes", S.admin_lockout_minutes, 1))}</div>${saveBar}`;
+}
+function tries(){
+  const T = data.config.tries;
+  $("#view").innerHTML = `<div class="card"><h2>Tries per level</h2><p class="hint">A player starts with a pool of tries. Passing a level adds more. When the pool is empty they buy tries with coins or wait.</p>
+  ${row("Limit tries", "off = unlimited", sw("tries.enabled", T.enabled))}
+  ${row("Tries to start with", "", num("tries.start", T.start, 1))}
+  ${row("Added for each level passed", "", num("tries.bonus_per_pass", T.bonus_per_pass))}
+  ${row("Most tries a player can hold", "", num("tries.max_pool", T.max_pool, 1))}
+  ${row("Wait for a refill (hours)", "the pool refills to the start amount after this", num("tries.wait_hours", T.wait_hours, 0.25, 0.25))}
+  ${row("Free test runs", "runs that don't use a try (off by default)", sw("tries.free_test_runs", T.free_test_runs))}
+  ${row("Free test runs per level", "", num("tries.free_test_runs_per_level", T.free_test_runs_per_level))}
+  <p class="hint">Prices for one try and a full refill are in Prices &amp; rewards.</p></div>${saveBar}`;
+}
+function social(){
+  const X = data.config.social, E = data.env || {};
+  const need = (ok, name) => ok ? "" : ` · <b style="color:var(--bad)">${name} is not set on the server</b>`;
+  $("#view").innerHTML = `<div class="card"><h2>Friends</h2>
+  ${row("Friends", "friend codes, invite links, friends list", sw("social.friends", X.friends))}
+  ${row("Show friends on every board", "with their rank, even outside the top", sw("social.friends_on_boards", X.friends_on_boards))}
+  ${row("Most friends per player", "", num("social.max_friends", X.max_friends, 1))}
+  ${row("Friends ranked per board", "friends beyond this show without a rank", num("social.board_friends_max", X.board_friends_max, 1))}
+  ${row("Share on WhatsApp", "", sw("social.share_whatsapp", X.share_whatsapp))}
+  ${row("Share on Facebook", "", sw("social.share_facebook", X.share_facebook))}
+  ${row("Share message", "{code} = friend code, {link} = invite link", txt("social.share_text", X.share_text))}</div>
+  <div class="card"><h2>Sign in with Google Play Games</h2><p class="hint">Needs an OAuth web client in Google Cloud and Play Console → Play Games Services. The client secret goes in the server environment as <code>PLAY_GAMES_CLIENT_SECRET</code>${need(E.play_games_client_secret, "The secret")}.</p>
+  ${row("On", "", sw("social.play_games_signin", X.play_games_signin))}
+  ${row("OAuth client id", "…apps.googleusercontent.com", txt("social.play_games_client_id", X.play_games_client_id))}</div>
+  <div class="card"><h2>Sign in with Facebook</h2><p class="hint">Needs a Facebook developer app. The app secret goes in the server environment as <code>FACEBOOK_APP_SECRET</code>${need(E.facebook_app_secret, "The secret")}. Friends who also signed in become game friends.</p>
+  ${row("On", "", sw("social.facebook_signin", X.facebook_signin))}
+  ${row("Facebook app id", "digits only", txt("social.facebook_app_id", X.facebook_app_id))}</div>${saveBar}`;
+}
+async function alerts(){
+  const a = (await api("GET","/alerts")).alerts;
+  $("#view").innerHTML = `<div class="card"><h2>Alerts</h2><p class="hint">Problems the server found on its own, such as a Daily it could not generate. Fix one by curating that day's level or running Generate again.</p>
+  ${a.length ? a.map((x) => `<div class="player"><div style="flex:1"><b>${esc(x.message)}</b><br><small class="hint">${esc((x.created_at||"").slice(0,16).replace("T"," "))} · ${esc(x.kind)}${x.acknowledged ? " · seen by " + esc(x.acknowledged_by || "an admin") : ""}</small></div>${x.acknowledged ? "" : `<button class="sec" onclick="ackAlert('${esc(x.id)}')">Mark as seen</button>`}</div>`).join("") : `<p>No alerts.</p>`}</div>`;
+}
+async function ackAlert(id){ try { await api("POST","/alerts/" + encodeURIComponent(id) + "/ack"); alerts(); } catch(e){ toast(e.message); } }
+async function admins(){
+  const A = data.config.admin;
+  let list = [], audit = [];
+  if (isOwner()) [list, audit] = await Promise.all([api("GET","/admins").then((r) => r.admins), api("GET","/audit").then((r) => r.entries)]);
+  $("#view").innerHTML = `<div class="card"><h2>Your account</h2><p class="hint">${me.legacy ? "Signed in with the shared token. Create an owner account below, sign in with it, then turn the shared token off." : `${esc(me.email)} (${esc(me.role)})`}</p>
+  ${me.legacy ? "" : `${row("New password", "12 characters or more; signs you out everywhere else", `<input class="wide" type="password" id="npw" autocomplete="new-password">`)}<div style="text-align:right"><button class="sec" onclick="changePw()">Change password</button> <button class="sec" onclick="logoutAll()">Sign out everywhere</button></div>`}</div>
+  ${isOwner() ? `<div class="card"><h2>Admins</h2><p class="hint">Owners manage admins, security and keys. Editors change everything else.</p>
+  <div class="scroll"><table><tr><th>Email</th><th>Role</th><th>Last sign-in</th><th>Status</th><th></th></tr>
+  ${list.map((x) => `<tr><td>${esc(x.email)}</td><td><select onchange="setRole('${esc(x.email)}',this.value)" style="width:100px"><option ${x.role==="owner"?"selected":""}>owner</option><option ${x.role==="editor"?"selected":""}>editor</option></select></td><td>${esc((x.last_login||"").slice(0,16).replace("T"," ")) || "never"}</td><td>${x.disabled ? "disabled" : "active"}</td><td><button class="sec" onclick="setDisabled('${esc(x.email)}',${!x.disabled})">${x.disabled ? "Enable" : "Disable"}</button> <button class="sec danger" onclick="delAdmin('${esc(x.email)}')">Remove</button></td></tr>`).join("")}</table></div>
+  <h2 style="margin-top:14px">Add an admin</h2>
+  ${row("Email", "", `<input class="wide" type="email" id="nem">`)}${row("Password", "12 characters or more; share it with them privately", `<input class="wide" type="password" id="nap" autocomplete="new-password">`)}${row("Role", "", `<select id="nro"><option>editor</option><option>owner</option></select>`)}
+  <div style="text-align:right"><button class="main" onclick="addAdmin()">Add admin</button></div></div>
+  <div class="card"><h2>Security</h2>
+  ${row("Shared admin token works", "turn off once every admin has an account", sw("admin.legacy_token_enabled", A.legacy_token_enabled))}
+  ${row("Sessions last (hours)", "", num("admin.session_hours", A.session_hours, 1))}
+  ${row("Allow saving payment keys in the database", "off: keys only from the server environment", sw("admin.allow_secrets_in_firestore", A.allow_secrets_in_firestore))}
+  <div style="text-align:right"><button class="main" onclick="save()">Save security</button></div></div>
+  <div class="card"><h2>Change log</h2><p class="hint">Every change made in this console: who, what and when. Request contents are never stored.</p><div class="scroll"><table><tr><th>When</th><th>Who</th><th>Change</th><th>Result</th></tr>
+  ${audit.map((e) => `<tr><td>${esc((e.ts||"").slice(0,16).replace("T"," "))}</td><td>${esc(e.actor)}</td><td>${esc(e.method)} ${esc(e.path)}</td><td>${esc(e.status)}</td></tr>`).join("")}</table></div></div>` : ""}`;
+}
+async function addAdmin(){ try { await api("POST","/admins",{email:$("#nem").value.trim(), password:$("#nap").value, role:$("#nro").value}); toast("Admin added"); admins(); } catch(e){ toast(e.message); } }
+async function setRole(email, role){ try { await api("PUT","/admins/" + encodeURIComponent(email),{role}); toast("Role changed"); admins(); } catch(e){ toast(e.message); admins(); } }
+async function setDisabled(email, disabled){ try { await api("PUT","/admins/" + encodeURIComponent(email),{disabled}); admins(); } catch(e){ toast(e.message); } }
+async function delAdmin(email){ if (!confirm("Remove " + email + "?")) return; try { await api("DELETE","/admins/" + encodeURIComponent(email)); admins(); } catch(e){ toast(e.message); } }
+async function changePw(){ try { await api("PUT","/admins/" + encodeURIComponent(me.email),{password:$("#npw").value}); logout("Password changed. Sign in with the new one."); } catch(e){ toast(e.message); } }
+async function logoutAll(){ try { await api("POST","/logout-all"); logout("Signed out everywhere."); } catch(e){ toast(e.message); } }
+
 async function tools(){
   const s = await api("GET","/stats");
   $("#view").innerHTML = `<div class="card"><h2>Test users</h2><p class="hint">Twelve demo players with names, countries, Daily scores (today and yesterday) and campaign progress, so the leaderboards look alive while testing. Currently: <b>${s.test_users}</b>. Remove them before launch.</p>
@@ -259,7 +459,7 @@ async function tools(){
 }
 async function seed(){ try { const r = await api("POST","/test-users"); toast("Test users ready: " + r.made.length); tools(); } catch(e){ toast(e.message); } }
 async function unseed(){ try { const r = await api("DELETE","/test-users"); toast("Removed " + r.removed + " records"); tools(); } catch(e){ toast(e.message); } }
-if (token) start().catch(() => logout());
+if (auth) start().catch(() => logout());
 </script>
 </body>
 </html>

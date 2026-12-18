@@ -1,0 +1,28 @@
+{
+  "id": "t_water_rubber_floats",
+  "title": "A rubber ball floats low in the water",
+  "hint": "Archimedes: rubber (0.9) floats deep",
+  "test": true,
+  "goal": {
+    "type": "float",
+    "index": 1
+  },
+  "fixed": [
+    {
+      "part": "water_tank",
+      "x": 20,
+      "y": 40,
+      "rot": 0
+    },
+    {
+      "part": "rubber_ball",
+      "x": 20,
+      "y": 30,
+      "rot": 0
+    }
+  ],
+  "tray": [],
+  "slots": 0,
+  "reference_solution": [],
+  "expect": "goal"
+}

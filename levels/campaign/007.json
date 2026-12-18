@@ -1,70 +1,78 @@
 {
-  "id": "c007",
-  "world": 1,
-  "number": 7,
-  "title": "Wrecking ball",
-  "hint": "A rope ties two things together. Hang the ball from a pulley and let it swing.",
-  "teaches": "connectors",
+  "id": "c102",
+  "title": "Equal and opposite",
+  "hint": "A coil pushes both ways at once. Put it between the carts.",
+  "teaches": "action and reaction",
   "goal": {
-    "type": "basket",
-    "count": 1
+    "type": "displaced",
+    "min_dx": -300,
+    "index": 5
   },
   "fixed": [
     {
       "part": "plank",
-      "x": 9,
-      "y": 32,
-      "rot": 1
+      "x": 5,
+      "y": 40,
+      "rot": 0
     },
     {
-      "part": "ball",
-      "x": 12,
-      "y": 30,
+      "part": "plank",
+      "x": 15,
+      "y": 40,
       "rot": 0
     },
     {
       "part": "plank",
       "x": 25,
-      "y": 36,
+      "y": 40,
       "rot": 0
     },
     {
-      "part": "ball",
+      "part": "plank",
+      "x": 35,
+      "y": 40,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 45,
+      "y": 40,
+      "rot": 0
+    },
+    {
+      "part": "cart",
+      "x": 18,
+      "y": 38,
+      "rot": 0
+    },
+    {
+      "part": "heavy_cart",
       "x": 22,
-      "y": 34,
-      "rot": 0
-    },
-    {
-      "part": "basket",
-      "x": 31,
-      "y": 50,
+      "y": 38,
       "rot": 0
     }
   ],
   "tray": [
     {
-      "part": "rope",
-      "count": 1
-    },
-    {
-      "part": "pulley",
+      "part": "push_coil",
       "count": 1
     }
   ],
-  "slots": 2,
+  "slots": 1,
   "reference_solution": [
     {
-      "part": "pulley",
-      "x": 22,
-      "y": 16,
+      "part": "push_coil",
+      "x": 20,
+      "y": 38,
       "rot": 0
-    },
-    {
-      "part": "rope",
-      "x": 12,
-      "y": 30,
-      "rot": 20
     }
   ],
-  "expect": "goal"
+  "expect": "goal",
+  "world": 1,
+  "number": 7,
+  "note": {
+    "title": "Equal and opposite",
+    "law": "Newton's third law",
+    "text": "When something pushes, it gets pushed back just as hard. A rocket pushes gas down and the gas pushes the rocket up."
+  }
 }

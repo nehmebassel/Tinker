@@ -1,0 +1,28 @@
+{
+  "id": "wire",
+  "name": "Wire",
+  "group": "connector",
+  "description": "Place it on a terminal and aim it at another one: it connects them.",
+  "science": "A conductor: current flows through it with no loss here.",
+  "body": "none",
+  "shape": {
+    "type": "none"
+  },
+  "color": "#e85d04",
+  "script": "res://scripts/parts/wire.gd",
+  "electric": {
+    "role": "wire"
+  },
+  "interacts_with": [
+    "battery",
+    "bulb",
+    "switch",
+    "button",
+    "timer",
+    "motor",
+    "fan",
+    "electromagnet",
+    "cannon"
+  ],
+  "anchors": []
+}

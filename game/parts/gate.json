@@ -1,0 +1,27 @@
+{
+  "id": "gate",
+  "name": "Speed gate",
+  "group": "goal",
+  "description": "A light gate with a stopwatch. It times the first thing through it and reads its speed.",
+  "science": "Free fall: after falling h, t = sqrt(2h/g) and v = sqrt(2gh). The gate shows both, so you can check them.",
+  "body": "area",
+  "shape": {
+    "type": "rect",
+    "w": 24,
+    "h": 96
+  },
+  "color": "#7bd389",
+  "script": "res://scripts/parts/gate.gd",
+  "state": {
+    "min_speed": 0
+  },
+  "interacts_with": [
+    "ball",
+    "rubber_ball",
+    "steel_ball",
+    "wood_ball",
+    "cart",
+    "cannonball"
+  ],
+  "anchors": []
+}

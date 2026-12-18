@@ -1,0 +1,54 @@
+{
+  "id": "c126",
+  "title": "Gear up",
+  "hint": "A small gear turns a big one slowly. Mesh them.",
+  "teaches": "gears",
+  "goal": {
+    "type": "rotated",
+    "min_abs_rad": 1.5,
+    "index": 2
+  },
+  "fixed": [
+    {
+      "part": "motor",
+      "x": 12,
+      "y": 20,
+      "rot": 0
+    },
+    {
+      "part": "gear_small",
+      "x": 12,
+      "y": 20,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 18,
+      "y": 20,
+      "rot": 0
+    }
+  ],
+  "tray": [
+    {
+      "part": "gear_large",
+      "count": 1
+    }
+  ],
+  "slots": 1,
+  "reference_solution": [
+    {
+      "part": "gear_large",
+      "x": 18,
+      "y": 20,
+      "rot": 0
+    }
+  ],
+  "expect": "goal",
+  "world": 5,
+  "number": 45,
+  "note": {
+    "title": "Gears",
+    "law": "Gear ratio",
+    "text": "A small gear turning a big one makes it turn slower but stronger. Bikes use different gears for hills and flat roads."
+  }
+}

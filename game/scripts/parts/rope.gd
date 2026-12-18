@@ -77,7 +77,7 @@ static func _scan(parts: Array, from: Dictionary, dir: Vector2, max_px: float, p
 	var best := {}
 	var best_along := max_px
 	for a in anchors_of(parts, from.get("node")):
-		if pulleys_only and a["node"].get_meta("part_id") != "pulley":
+		if pulleys_only and not (a["node"].get_meta("part_id") in ["pulley", "pulley_block"]):
 			continue
 		var v: Vector2 = a["pos"] - from["pos"]
 		var along := v.dot(dir)
@@ -184,26 +184,36 @@ func _process(_delta: float) -> void:
 ## Where the rope meets an end: the snap point, or the top tangent point of a pulley wheel as seen
 ## from `other` (so the rope runs over the wheel, not into its axle).
 static func contact(end: Node2D, off: Vector2, other_world: Vector2) -> Vector2:
-	if end.get_meta("part_id", "") == "pulley":
+	var pid: String = end.get_meta("part_id", "")
+	if pid == "pulley":
 		return pulley_tangent(end.global_position, end.radius, other_world)
+	if pid == "pulley_block" and off == Vector2.ZERO:
+		return pulley_tangent(end.global_position, end.radius, other_world, true)
 	return end.to_global(off)
 
 
-static func pulley_tangent(c: Vector2, r: float, from: Vector2) -> Vector2:
+## Tangent point on a wheel facing `from`: the upper one (rope over a fixed pulley) or, with
+## `under`, the lower one (rope under a moving pulley block).
+static func pulley_tangent(c: Vector2, r: float, from: Vector2, under: bool = false) -> Vector2:
 	var v := from - c
 	var d := v.length()
 	if d <= r + 0.5:
-		return c + Vector2(0, -r)
+		return c + Vector2(0, r if under else -r)
 	var phi := v.angle()
 	var alpha := acos(r / d)
 	var p1 := c + Vector2.from_angle(phi + alpha) * r
 	var p2 := c + Vector2.from_angle(phi - alpha) * r
+	if under:
+		return p1 if p1.y > p2.y else p2
 	return p1 if p1.y < p2.y else p2
 
 
 func _draw() -> void:
 	if end_a == null or end_b == null:
 		_draw_loose()
+		return
+	if line != null and line.burnt:
+		_draw_burnt()
 		return
 	var slack_line: bool = line != null and line.is_slack()
 	modulate.a = 0.4 if slack_line else 1.0
@@ -230,7 +240,8 @@ func _draw() -> void:
 		draw_line(pts[i] - d, pts[i] + d, color.darkened(0.35), 1.5)
 	# Clips at the snap points (not at pulleys: there the rope runs over the wheel).
 	for e in [[end_a, pa], [end_b, pb]]:
-		if e[0].get_meta("part_id", "") != "pulley":
+		var pid: String = e[0].get_meta("part_id", "")
+		if pid != "pulley" and not (pid == "pulley_block" and (off_a if e[0] == end_a else off_b) == Vector2.ZERO):
 			_clip(e[1])
 	var _unused := span
 
@@ -253,3 +264,14 @@ func _draw_loose() -> void:
 	for k in [-1.0, 0.0, 1.0]:
 		draw_line(p1, p1 + Vector2(10, k * 7), color.darkened(0.3), 2.0)
 	_clip(p0)
+
+
+## Burnt through by focused light: two short charred stubs hang from the ends.
+func _draw_burnt() -> void:
+	modulate.a = 1.0
+	var n: int = line.chain.size()
+	for i in [0, n - 1]:
+		var p := to_local(line.pt(i))
+		draw_line(p, p + Vector2(0, 22), Art.INK, 7.0)
+		draw_line(p, p + Vector2(0, 22), color.darkened(0.5), 3.0)
+		draw_circle(p + Vector2(0, 24), 3.0, Color("3a2a1a"))

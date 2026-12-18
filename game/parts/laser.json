@@ -1,0 +1,46 @@
+{
+  "id": "laser",
+  "name": "Laser",
+  "group": "light",
+  "description": "Shines one thin beam of coloured light from its front. A switch turns it on and off.",
+  "science": "Light travels in straight lines until something reflects or bends it.",
+  "body": "static",
+  "shape": {
+    "type": "rect",
+    "w": 72,
+    "h": 24
+  },
+  "emitter": {
+    "rays": [
+      0
+    ],
+    "muzzle": 40,
+    "color": "red"
+  },
+  "state": {
+    "on": true,
+    "color": "red"
+  },
+  "color": "#7d86a8",
+  "script": "res://scripts/parts/light_source.gd",
+  "electric": {
+    "role": "load",
+    "terminals": [
+      [
+        -24,
+        24
+      ],
+      [
+        24,
+        24
+      ]
+    ]
+  },
+  "interacts_with": [
+    "mirror",
+    "glass_block",
+    "lens",
+    "prism",
+    "light_sensor"
+  ]
+}

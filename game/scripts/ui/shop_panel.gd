@@ -5,11 +5,16 @@ extends Control
 ##   Free coins: daily bonus (+ streak), watch an ad.
 ##   Coin packs and no-ads passes (bought through the Store: Google Play / Stripe / TEST mode).
 ##   Invite friends: your code + link, and a field to enter a friend's code.
+##   Items (item 38, 2026-12-18): hero skins, world packs and the schools edition, each set up in the
+##   admin console (Products: kind, price, coin price, what it grants). A coin price lets players buy
+##   it with coins; a money price goes through the Store like the coin packs.
 
 var _coins_lbl: Label
 var _status: Label
 var _last_say := ""
 var _body: VBoxContainer
+
+const ITEM_KINDS := {"skin": "Hero looks", "world": "World packs", "entitlement": "Editions"}
 
 
 static func open(parent: Node) -> ShopPanel:
@@ -116,7 +121,16 @@ func _build() -> void:
 		var test := App.store.method() == "test"
 		var coins_rows := []
 		var noads_rows := []
+		var item_rows := {}
 		for p in eco.products():
+			var kind := str(p.get("kind", "coins" if int(p.get("coins", 0)) > 0 else "no_ads"))
+			if kind in ITEM_KINDS:
+				var row := _item_row(p, test)
+				if row:
+					if not item_rows.has(kind):
+						item_rows[kind] = []
+					item_rows[kind].append(row)
+				continue
 			var once := bool(p.get("once", false)) and App.wallet.bought.has(str(p["id"]))
 			var price := "$%.2f" % float(p.get("price_usd", 0))
 			var sub := ""
@@ -138,6 +152,9 @@ func _build() -> void:
 		if not noads_rows.is_empty():
 			var title := "No ads" + (" (active)" if App.wallet.no_ads else "")
 			_section(title, noads_rows)
+		for k in ITEM_KINDS:
+			if item_rows.has(k):
+				_section(ITEM_KINDS[k], item_rows[k])
 		if test:
 			var t := UiKit.label("Test mode: nothing is charged; purchases are marked TEST.", 24, Color(UiKit.PANEL_TXT, 0.6))
 			t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -180,6 +197,38 @@ func _build() -> void:
 		enter.add_child(go)
 		rows.append(enter)
 		_section("Invite friends", rows)
+
+
+## One item card: owned, or the coin price and/or the money price as the action.
+func _item_row(p: Dictionary, test: bool) -> Control:
+	var id := str(p.get("id", ""))
+	var g: Dictionary = p.get("grants", {}) if p.get("grants") is Dictionary else {}
+	var have := App.wallet.bought.has(id)
+	for k in ["skins", "worlds", "entitlements"]:
+		for x in g.get(k, []):
+			have = have or App.wallet.owns(k, str(x))
+	var coin_price := int(p.get("coin_price", 0))
+	var usd := float(p.get("price_usd", 0))
+	var sub := str(p.get("badge", ""))
+	if coin_price > 0 and usd > 0 and not have:
+		sub = ("%s  ·  " % sub if sub != "" else "") + "or $%.2f" % usd
+	var action := "Owned" if have else ("%d coins" % coin_price if coin_price > 0 else ("TEST " if test else "") + "$%.2f" % usd)
+	if not have and coin_price <= 0 and usd <= 0:
+		return null
+	var b := _row_button(str(p.get("title", id)), sub, action, not have)
+	b.name = "Item_" + id
+	if coin_price > 0:
+		b.pressed.connect(func() -> void:
+			b.disabled = true
+			_say("Working…")
+			var r: Dictionary = await App.wallet.buy_item(id, coin_price)
+			_say("It's yours!" if r["ok"] else str(r["error"]))
+			if r["ok"]:
+				App.audio.sfx("goal")
+			_build())
+	else:
+		b.pressed.connect(_buy.bind(id, b))
+	return b.get_meta("row")
 
 
 func _buy(id: String, b: Button) -> void:

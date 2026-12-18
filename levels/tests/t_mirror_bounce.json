@@ -1,0 +1,36 @@
+{
+  "id": "t_mirror_bounce",
+  "title": "A mirror at 45 degrees turns the beam down to the sensor",
+  "hint": "laser -> mirror -> sensor",
+  "test": true,
+  "goal": {
+    "type": "state",
+    "index": 2,
+    "key": "ok",
+    "value": true
+  },
+  "fixed": [
+    {
+      "part": "laser",
+      "x": 6,
+      "y": 20,
+      "rot": 0
+    },
+    {
+      "part": "mirror",
+      "x": 20,
+      "y": 20,
+      "rot": 3
+    },
+    {
+      "part": "light_sensor",
+      "x": 20,
+      "y": 32,
+      "rot": 0
+    }
+  ],
+  "tray": [],
+  "slots": 0,
+  "reference_solution": [],
+  "expect": "goal"
+}
