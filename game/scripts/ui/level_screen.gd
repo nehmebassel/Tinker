@@ -15,6 +15,7 @@ extends Control
 const LEVEL_PATH_DEFAULT := "res://levels/campaign/001.json"
 const TOP_BAR_H := 236.0  # 72 title row + 132 buttons + margins
 const TRAY_H := 320.0
+const CAST_SCALE := 0.72  # Pip and Krook on the level screen, relative to their art size
 const TRAY_TAB_H := 72.0
 const BTN := 132.0  # touch target in px at design width
 const LIFT := Vector2(0, -Grid.TILE * 1.25)  # part floats above the finger
@@ -764,10 +765,24 @@ func _tray_left(part: String) -> int:
 	return int(level.tray.get(part, 0)) - used
 
 
+## Pip and Krook stand on the floor strip under the stage, a little smaller than their art size, and
+## Krook stops left of the RUN/STOP column, so neither covers the machine's buttons, the tray or the
+## top bar. While building the tray is up, so they stand above it.
+func _layout_cast(editing: bool) -> void:
+	if cast == null:
+		return
+	cast.scale_factor = CAST_SCALE
+	cast.bottom_margin = (TRAY_H + 20.0) if editing and not tray_collapsed else 16.0
+	var vw := get_viewport_rect().size.x
+	cast.right_margin = maxf(0.0, vw - play_btn.get_global_rect().position.x + 12.0) if play_btn else 0.0
+	cast.queue_redraw()
+
+
 func _refresh_hud() -> void:
 	var editing := not sim.running and not run_ended
 	if backdrop:
 		backdrop.set_building(editing)  # build grid only while placing parts
+	_layout_cast(editing)
 	counter_lbl.text = ("%d parts" % placements.size() if mode == "edit" else "%d / %d parts" % [placements.size(), level.slots]) if level else ""
 	undo_btn.disabled = history.is_empty() or not editing
 	redo_btn.disabled = future.is_empty() or not editing
@@ -1715,6 +1730,15 @@ func _present(ev: String) -> void:
 
 
 ## A themed scene per world (item 28). Daily, Sandbox and test levels get a theme picked by their seed.
+## The campaign world whose index lists this level file (0 when none does).
+static func _world_of_file(file: String) -> int:
+	for w in Campaign.worlds():
+		for l in w["levels"]:
+			if str(l["file"]) == file:
+				return int(w["number"])
+	return 0
+
+
 func _make_backdrop() -> void:
 	if backdrop:
 		backdrop.queue_free()
@@ -1722,6 +1746,8 @@ func _make_backdrop() -> void:
 	var seed_v := level_number
 	if mode == "campaign" and level_number > 0:
 		world_n = Campaign.world_of(level_number)
+	elif mode == "campaign" and level_path.begins_with(Campaign.DIR) and daily.is_empty():
+		world_n = _world_of_file(level_path.get_file())  # opened by path (--level, docs shots, CI)
 	elif not daily.is_empty():
 		seed_v = int(daily.get("day", 0))
 	else:
@@ -2656,6 +2682,9 @@ func _smoke_empty_point() -> Vector2:
 
 
 func _run_shot() -> void:
+	if _has_app():
+		App.tries.reset()  # docs shots share one save dir: start each with full tries, like the smoke run
+		tries_badge.queue_redraw()
 	for i in 3:
 		await get_tree().process_frame
 	_shot(shot_path)

@@ -47,6 +47,8 @@ const LINES := {
 }
 
 @export var bottom_margin := 340.0  # keep clear of the tray
+@export var right_margin := 0.0  # keep clear of a button column on the right (the level screen's RUN)
+@export var scale_factor := 1.0  # the level screen draws the cast a little smaller than the art size
 
 var unit := 1.0
 var _t := 0.0
@@ -150,7 +152,7 @@ func _process(delta: float) -> void:
 # ------------------------------------------------------------------ drawing
 
 func _draw() -> void:
-	unit = clampf(size.x / 1080.0, 0.4, 2.0)
+	unit = clampf(size.x / 1080.0, 0.4, 2.0) * scale_factor
 	var floor_y := size.y - bottom_margin
 	var u := unit
 	if _hero["show"] > 0.01:
@@ -163,7 +165,7 @@ func _draw() -> void:
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		_bubble(Vector2(hx + 40.0 * u, floor_y - 440.0 * u), _hero, Color("fff7e0"), HERO_NAME, false)
 	if _rival["show"] > 0.01:
-		var rx := lerpf(size.x + 280.0 * u, size.x - 190.0 * u, _rival["show"])
+		var rx := lerpf(size.x + 280.0 * u, size.x - right_margin - 190.0 * u, _rival["show"])
 		var shake := sin(_t * 40.0) * 4.0 * u if _rival["pose"] == "shock" else 0.0
 		var bob := absf(sin(_t * 12.0)) * -10.0 * u if _rival["pose"] == "laugh" else 0.0
 		draw_set_transform(Vector2(rx + shake, floor_y + bob), 0.0, Vector2(-u, u))  # faces left
@@ -193,7 +195,7 @@ func _bubble(anchor: Vector2, who: Dictionary, fill: Color, nm: String, right: b
 	var w := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 56.0 * unit
 	var h := 84.0 * unit
 	var x := anchor.x - (w - 70.0 * unit) if right else anchor.x - 70.0 * unit
-	x = clampf(x, 12.0, size.x - w - 12.0)
+	x = clampf(x, 12.0, maxf(12.0, size.x - right_margin - w - 12.0))
 	var r := Rect2(Vector2(x, anchor.y - h), Vector2(w, h))
 	var pop := 1.0 + 0.12 * (1.0 - clampf(who["say_t"] / 0.25, 0.0, 1.0))
 	draw_set_transform(r.get_center() * (1.0 - pop), 0.0, Vector2(pop, pop))
