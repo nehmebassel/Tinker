@@ -1,0 +1,43 @@
+# Tinker API on the AWS server (Lightsail "oncharge-otonomy", 2026-12-18): the Google Cloud billing
+# account was closed, so Cloud Run and Firestore stopped. Same server code; the data lives in one SQLite
+# file on this machine (/opt/tinker/data/tinker.db, copied every night to /opt/tinker/data/backups).
+# The image builds itself from this checkout (deploy/vm/Dockerfile); see docs/AWS_MOVE.md.
+#   sudo bash deploy/aws/install.sh
+name: tinker
+services:
+  tinker-api:
+    build:
+      context: ../..
+      dockerfile: deploy/vm/Dockerfile
+    image: tinker-api:aws
+    container_name: tinker-api
+    restart: unless-stopped
+    # Boot secrets only (admin token, session key), made on this machine by install.sh; mode 600, never committed.
+    env_file:
+      - /etc/tinker/tinker.env
+    environment:
+      PORT: "8080"
+      DB_PATH: /data/tinker.db
+      SCHEDULE_JOBS: "1"          # no Cloud Scheduler here: daily generate/notify + nightly backup run in the server
+      PUSH_ENABLED: "false"       # no Firebase credentials on this machine (docs/AWS_MOVE.md: turning push on)
+      REPLAY_CONCURRENCY: "1"     # 2 CPUs / 3 GB shared with the OnCharge and Otonomy standby
+    volumes:
+      - /opt/tinker/data:/data
+    ports:
+      - "127.0.0.1:8095:8080"
+    networks: [default, edge]
+    mem_limit: 1g
+    cpus: 1.5
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    logging:
+      driver: json-file
+      options: { max-size: "20m", max-file: "5" }
+networks:
+  # The stack's Caddy reaches the API by name (tinker-api:8080) on its network.
+  edge:
+    external: true
+    name: ${EDGE_NETWORK:-stack_default}

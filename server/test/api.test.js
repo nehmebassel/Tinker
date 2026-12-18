@@ -9,7 +9,7 @@ import { todayUtc } from "../src/config.js";
 
 // SAFETY: these tests delete whole collections. They must never touch a real Firestore. Refuse to run
 // unless the emulator is configured, before the app (and its Firestore client) is even used.
-if (!process.env.FIRESTORE_EMULATOR_HOST) {
+if (!process.env.FIRESTORE_EMULATOR_HOST && process.env.DB_PATH !== ":memory:") {
   throw new Error("Refusing to run: FIRESTORE_EMULATOR_HOST is not set. These tests wipe collections and must only run against the Firestore emulator.");
 }
 process.env.ADMIN_TOKEN = process.env.ADMIN_TOKEN || "test-admin";
@@ -26,7 +26,7 @@ const fakeFcm = {
 const fakeGenerate = async (date) => ({ ok: true, level: { ...level1, id: "d-" + date, title: "Daily " + date }, info: { template: "fake" } });
 
 before(async () => {
-  assert.ok(process.env.FIRESTORE_EMULATOR_HOST, "emulator required");
+  assert.ok(process.env.FIRESTORE_EMULATOR_HOST || process.env.DB_PATH === ":memory:", "emulator or in-memory store required");
   level1 = JSON.parse(await readFile(campaign, "utf8"));
   // Wipe emulator state for the collections we touch.
   for (const c of ["daily", "scores", "levels", "devices", "push", "wallets", "ledger", "settings"]) {

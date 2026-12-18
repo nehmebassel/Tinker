@@ -13,6 +13,7 @@ test("the API tests refuse to run without the emulator", async () => {
   const { spawnSync } = await import("node:child_process");
   const env = { ...process.env };
   delete env.FIRESTORE_EMULATOR_HOST;
+  delete env.DB_PATH;            // the SQLite store is the other way the API tests may run
   delete env.NODE_TEST_CONTEXT;  // else the child reports into this runner and exits 0
   const r = spawnSync(process.execPath, [new URL("./api.test.js", import.meta.url).pathname], { env, encoding: "utf8" });
   assert.notEqual(r.status, 0);

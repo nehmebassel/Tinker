@@ -116,6 +116,16 @@ jobs:
         run: godot --headless --path game --import || true
       - name: Server tests + full day cycle
         run: bash tools/ci_daily.sh
+      - name: Server tests on the SQLite store (AWS install)
+        run: cd server && DB_PATH=:memory: GOOGLE_CLOUD_PROJECT=tinker-ci ADMIN_TOKEN=ci-admin GODOT_BIN=godot npm test
+      - name: AWS image builds from a plain checkout and answers /health
+        run: |
+          docker build -f deploy/vm/Dockerfile -t tinker-api:aws .
+          docker run -d --name t -e ADMIN_TOKEN=ci -e DB_PATH=/tmp/t.db -p 127.0.0.1:8099:8080 tinker-api:aws
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8099/health && break; sleep 2; done
+          curl -fsS http://127.0.0.1:8099/health
+          curl -fsS -o /dev/null -w "play %{http_code}\n" http://127.0.0.1:8099/play/
+          docker logs t | tail -5
       - uses: actions/upload-artifact@v4
         if: always()
         with:

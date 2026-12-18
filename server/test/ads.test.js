@@ -3,7 +3,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 
-if (!process.env.FIRESTORE_EMULATOR_HOST) throw new Error("Refusing to run: FIRESTORE_EMULATOR_HOST is not set.");
+if (!process.env.FIRESTORE_EMULATOR_HOST && process.env.DB_PATH !== ":memory:") throw new Error("Refusing to run: FIRESTORE_EMULATOR_HOST is not set.");
 process.env.ADMIN_TOKEN = process.env.ADMIN_TOKEN || "test-admin";
 // Env-first ad keys. Test values only.
 process.env.AD_UNITY_S2S_SECRET = "unity-env-secret-9876";

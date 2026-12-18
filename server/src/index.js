@@ -1,7 +1,9 @@
 import { createApp } from "./app.js";
 import { config } from "./config.js";
+import { startSchedule } from "./schedule.js";
 
 const app = createApp();
 app.listen(config.port, () => {
-  console.log(`tinker-server listening on :${config.port} (project=${config.project || "-"}, emulator=${config.emulator}, godot=${config.godotBin})`);
+  startSchedule(config.port);
+  console.log(`tinker-server listening on :${config.port} (db=${config.dbBackend}${config.dbBackend === "sqlite" ? " " + config.dbPath : ""}, project=${config.project || "-"}, emulator=${config.emulator}, godot=${config.godotBin})`);
 });

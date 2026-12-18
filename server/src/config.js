@@ -5,6 +5,13 @@ export const config = {
   port: Number(env.PORT || 8080),
   project: env.GOOGLE_CLOUD_PROJECT || env.GCLOUD_PROJECT || "",
   database: env.FIRESTORE_DATABASE || "tinker",
+  // Where data lives: "firestore" (Google Cloud) or "sqlite" (one file on the machine, e.g. the AWS stack).
+  // DB_PATH is the SQLite file; keep it on a mounted volume. Nightly copies go to <dir>/backups.
+  dbBackend: (env.DB_BACKEND || (env.DB_PATH ? "sqlite" : "firestore")).toLowerCase(),
+  dbPath: env.DB_PATH || "/data/tinker.db",
+  // On a VM there is no Cloud Scheduler: SCHEDULE_JOBS=1 runs the daily generate/notify calls and the backup in-process.
+  scheduleJobs: env.SCHEDULE_JOBS === "1",
+  dbBackupKeep: Math.max(1, Number(env.DB_BACKUP_KEEP || 7)),
   adminToken: env.ADMIN_TOKEN || "",              // required for /admin/*; empty disables admin routes
   godotBin: env.GODOT_BIN || "godot",
   gameDir: env.GAME_DIR || new URL("../../game/", import.meta.url).pathname,

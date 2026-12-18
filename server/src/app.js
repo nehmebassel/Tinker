@@ -77,7 +77,7 @@ export function createApp({ replayFn = replay, generateFn = generateDaily, fcm =
   // Push client config for the web page and the Android plugin (both fetch it at runtime).
   app.get("/push/config", (_req, res) => {
     res.set("Cache-Control", "public, max-age=300");
-    res.json({ web: config.firebaseWeb, android: config.firebaseAndroid, vapidKey: config.vapidKey || null, topic: config.pushTopic });
+    res.json({ enabled: config.pushEnabled, web: config.firebaseWeb, android: config.firebaseAndroid, vapidKey: config.vapidKey || null, topic: config.pushTopic });
   });
   // The web push glue lives with the server (not the Godot export) so it ships with every deploy.
   const staticDir = new URL("../static/", import.meta.url).pathname;
@@ -287,6 +287,12 @@ export function createApp({ replayFn = replay, generateFn = generateDaily, fcm =
     if (!isFcmToken(token)) return res.status(400).json({ error: "bad token" });
     if (rateLimited("push:" + device_id)) return res.status(429).json({ error: "slow down" });
     const ref = col.devices().doc(device_id);
+    if (!config.pushEnabled) {
+      // No push sender on this server (e.g. a VM without Firebase credentials): keep the token so push can be
+      // switched on later, and answer OK so the game does not show an error.
+      await ref.set({ fcm_token: token, push_enabled: Boolean(enabled), push_updated_at: new Date().toISOString() }, { merge: true });
+      return res.json({ ok: true, topic: config.pushTopic, enabled: Boolean(enabled), skipped: "push disabled" });
+    }
     const prev = (await ref.get()).data() || {};
     if (prev.fcm_token && prev.fcm_token !== token && prev.push_enabled) {
       await fcm.unsubscribe(prev.fcm_token, config.pushTopic).catch(() => {});

@@ -13,7 +13,7 @@ const refSol = (n) => JSON.parse(readFileSync(new URL(`../../levels/campaign/${S
 const replays = [];
 const fakeReplay = async (level, sol) => { replays.push(level.number); return { ok: true, result: JSON.stringify(sol) === JSON.stringify(level.reference_solution) ? "goal" : "timeout", parts: sol.length }; };
 
-if (!process.env.FIRESTORE_EMULATOR_HOST) throw new Error("Refusing to run: FIRESTORE_EMULATOR_HOST is not set.");
+if (!process.env.FIRESTORE_EMULATOR_HOST && process.env.DB_PATH !== ":memory:") throw new Error("Refusing to run: FIRESTORE_EMULATOR_HOST is not set.");
 process.env.ADMIN_TOKEN = process.env.ADMIN_TOKEN || "test-admin";
 const ADMIN = { "x-admin-token": process.env.ADMIN_TOKEN };
 
