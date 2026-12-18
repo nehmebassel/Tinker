@@ -72,6 +72,22 @@ func _run() -> void:
 			cast.react(ev)
 			await _frames(40)
 			await _save("cast_" + ev)
+		cast.queue_free()
+		bg.queue_free()
+		await _frames(2)
+	if what in ["menu", "all"]:
+		var mb := WorkshopBg.new()
+		root.add_child(mb)
+		var lbl := Label.new()
+		lbl.text = "Settings\nMenu text sits on this backdrop."
+		lbl.add_theme_font_size_override("font_size", 40)
+		lbl.add_theme_color_override("font_color", Color("1f1a2e"))
+		lbl.position = Vector2(40, 200)
+		root.add_child(lbl)
+		await _save("menu_bg")
+		mb.queue_free()
+		lbl.queue_free()
+		await _frames(2)
 	if what in ["map", "all"]:
 		# The map with worlds 1 solved (varied part counts, so 1 to 3 stars) and world 2 half done.
 		# Uses the VM's own save file and resets it after.

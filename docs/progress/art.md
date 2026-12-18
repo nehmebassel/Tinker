@@ -19,7 +19,14 @@ Screenshots: docs/screenshots/art/ (rendered with `tests/art_shots.gd` under xvf
 - [x] 30 Three stars on solved map gears (Stars.for_level, read once per map) + star total on each world plate.
       The "N parts" label moved into the gear's tooltip.
 - [x] Hook 1 (SERVER_WORK_HOOKS): Friends button on the map, only when the console turns friends on
-- [ ] 33 Polish
+- [x] 33 Polish: menu backdrop (WorkshopBg, used by board, settings, sandbox) is now the world 1 attic at
+      menu strength (warm sky, sun rays, cel clouds, pegboard fading in); clouds everywhere drawn opaque so
+      their bumps no longer show see-through overlaps; cloud underside cel shade instead of a flat bar.
+
+## Checks (2026-12-18, this VM, Godot 4.5.1)
+- Headless tests `--replays=100`: 360 passed, 0 failed. `levels/hashes.txt` unchanged, this run's hashes match it.
+- UI smoke (001, t_ui_attach, 031, 034): 4 SMOKE PASS. Campaign flow: FLOW PASS.
+- Power check: map 11.8, level:1 12.2, level:34 13.2 frames rendered per second (CI limit 20).
 
 ## Not done here, waits for Bassel's yes
 - Voice lines for the cast (ElevenLabs credits). Lines are text in `Cast.LINES` so audio can be matched later.

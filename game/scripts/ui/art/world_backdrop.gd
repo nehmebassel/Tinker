@@ -182,7 +182,7 @@ func _draw_sky() -> void:
 
 func _draw_clouds() -> void:
 	for c in _cloud_specs:
-		Toon.cloud(_clouds, c["pos"], c["w"], Color(theme["cloud"], 0.95), _ink(0.35), 3.0)
+		Toon.cloud(_clouds, c["pos"], c["w"], theme["cloud"], Color(_ink()).lerp(theme["cloud"], 0.6), 3.0)
 
 
 func _draw_far() -> void:

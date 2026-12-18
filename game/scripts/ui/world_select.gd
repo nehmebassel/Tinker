@@ -436,7 +436,7 @@ func _draw_band_scenery(c: Control, band: Dictionary) -> void:
 	# Clouds (static here; the level backdrops are the ones that drift).
 	for k in 3:
 		var cp := Vector2(rng.randf_range(80, w - 80), y0 + rng.randf_range(120, maxf(140.0, (y1 - y0) * 0.6)))
-		Toon.cloud(c, cp, rng.randf_range(140, 220), Color(th["cloud"], 0.9), Color(ink, 0.45))
+		Toon.cloud(c, cp, rng.randf_range(140, 220), th["cloud"], Color(ink).lerp(th["cloud"], 0.5))
 
 
 func _draw_band_decor(c: Control, band: Dictionary) -> void:
