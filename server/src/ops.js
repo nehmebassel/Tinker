@@ -11,8 +11,7 @@
 // Honesty about "received": web push reports it from the service worker; on Android the system shows
 // the notification without running the game, so receipt is only known when the player opens it.
 import { randomBytes } from "node:crypto";
-import { FieldValue } from "@google-cloud/firestore";
-import { db } from "./db.js";
+import { db, FieldValue } from "./db.js";
 import { config, gameToday, addDays } from "./config.js";
 import { getEconomy, onceOp } from "./economy.js";
 import { isDeviceId, isCountry, isDate } from "./validate.js";

@@ -1,0 +1,12 @@
+# Add to the stack's Caddyfile (/opt/stack/Caddyfile), then reload Caddy. Caddy gets the certificate itself
+# once the DNS record for the host points at this machine.
+tinker.otono.my {
+	encode zstd gzip
+	# Score submissions wait for a Godot replay: allow for it.
+	reverse_proxy tinker-api:8080 {
+		transport http {
+			read_timeout 120s
+			write_timeout 120s
+		}
+	}
+}

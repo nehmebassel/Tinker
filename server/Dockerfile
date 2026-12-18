@@ -23,6 +23,7 @@ COPY server/package.json server/package-lock.json /app/server/
 RUN cd /app/server && npm ci --omit=dev
 COPY server/src/ /app/server/src/
 COPY server/static/ /app/server/static/
+COPY server/scripts/ /app/server/scripts/
 
 # Player-facing builds, exported by tools/build_clients.sh before the image is built.
 COPY build/web/ /app/web/

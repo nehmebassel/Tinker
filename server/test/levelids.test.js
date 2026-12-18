@@ -5,7 +5,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-if (!process.env.FIRESTORE_EMULATOR_HOST) throw new Error("Refusing to run: FIRESTORE_EMULATOR_HOST is not set.");
+if (!process.env.FIRESTORE_EMULATOR_HOST && process.env.DB_PATH !== ":memory:") throw new Error("Refusing to run: FIRESTORE_EMULATOR_HOST is not set.");
 process.env.ADMIN_TOKEN = process.env.ADMIN_TOKEN || "test-admin";
 const { createApp, db, publicId } = await import("../src/app.js");
 const { resolveLevel, oldNumberTarget, alreadyRewarded, legacyRewardKey } = await import("../src/levelids.js");

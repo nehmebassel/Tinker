@@ -5,7 +5,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-if (!process.env.FIRESTORE_EMULATOR_HOST) throw new Error("Refusing to run: FIRESTORE_EMULATOR_HOST is not set.");
+if (!process.env.FIRESTORE_EMULATOR_HOST && process.env.DB_PATH !== ":memory:") throw new Error("Refusing to run: FIRESTORE_EMULATOR_HOST is not set.");
 process.env.ADMIN_TOKEN = process.env.ADMIN_TOKEN || "test-admin";
 // Env-first secrets: these are read at import, so they are set before the app loads. Test values only.
 process.env.STRIPE_SECRET_KEY = "sk_test_envonly";
