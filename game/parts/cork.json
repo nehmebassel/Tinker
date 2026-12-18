@@ -1,0 +1,17 @@
+{
+  "id": "cork",
+  "name": "Cork",
+  "internal": true,
+  "group": "body",
+  "description": "A fizz bottle's cork.",
+  "body": "rigid",
+  "shape": {
+    "type": "rect",
+    "w": 18,
+    "h": 16
+  },
+  "mass": 1,
+  "density": 0.25,
+  "color": "#c08a52",
+  "script": "res://scripts/parts/cork.gd"
+}

@@ -41,6 +41,16 @@
     "glass_block",
     "lens",
     "prism",
-    "light_sensor"
+    "light_sensor",
+    "pendulum",
+    "bob",
+    "water_tank",
+    "syringe",
+    "plunger",
+    "fizz_bottle",
+    "cork",
+    "tablet",
+    "tone_box",
+    "wine_glass"
   ]
 }

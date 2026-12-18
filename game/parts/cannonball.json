@@ -31,5 +31,6 @@
     "water_tank",
     "cannon"
   ],
-  "anchors": []
+  "anchors": [],
+  "density": 7.8
 }

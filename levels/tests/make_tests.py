@@ -311,6 +311,61 @@ level("t_prism_wrong_color", "A green sensor in the red beam stays dark",
       [P("laser", 6, 24, 23, color="white"), P("prism", 20, 20), P("light_sensor", 35, 25, 0, color="green")],
       {"type": "state", "index": 2, "key": "ok", "value": True}, expect="stalled", note="colour sensor + prism")
 
+# ---------------------------------------------------------------- pendulum (24)
+level("t_pendulum_knock", "A pendulum let go from the side knocks the ball away",
+      floor(4, 20, 3) + [P("pendulum", 14, 10, 6), P("rubber_ball", 16, 18)],
+      {"type": "displaced", "index": 4, "min_dx": 150}, note="pendulum -> ball")
+level("t_pendulum_short", "A short pendulum swings back and forth four times",
+      [P("pendulum", 22, 10, 3, length=4)],
+      {"type": "at_least", "index": 0, "key": "swings", "value": 4}, note="period with L = 4 cells (T about 2.0 s)")
+level("t_pendulum_long", "A long pendulum takes longer for the same four swings",
+      [P("pendulum", 22, 10, 3, length=12)],
+      {"type": "at_least", "index": 0, "key": "swings", "value": 4}, note="period with L = 12 cells (T about 3.4 s)")
+
+# ---------------------------------------------------------------- water tank (13)
+level("t_water_wood_floats", "A wooden ball floats in the tank",
+      [P("water_tank", 20, 40), P("wood_ball", 20, 30)],
+      {"type": "float", "index": 1}, note="Archimedes: wood (0.6) floats")
+level("t_water_rubber_floats", "A rubber ball floats low in the water",
+      [P("water_tank", 20, 40), P("rubber_ball", 20, 30)],
+      {"type": "float", "index": 1}, note="Archimedes: rubber (0.9) floats deep")
+level("t_water_steel_sinks", "A steel ball sinks to the bottom",
+      [P("water_tank", 20, 40), P("steel_ball", 20, 30)],
+      {"type": "float", "index": 1}, expect="stalled", note="Archimedes: steel (7.8) sinks")
+
+# ---------------------------------------------------------------- syringes (12)
+level("t_syringe_boyle", "A steel ball squeezes the air to half its volume",
+      [P("syringe", 20, 40), P("steel_ball", 20, 28)],
+      {"type": "at_least", "index": 0, "key": "pressure_pct", "value": 200}, note="Boyle: P doubles when V halves")
+level("t_syringe_light", "A light ball cannot squeeze the air that far",
+      [P("syringe", 20, 40), P("rubber_ball", 20, 30)],
+      {"type": "at_least", "index": 0, "key": "pressure_pct", "value": 200}, expect="stalled", note="Boyle: less weight, less squeeze")
+level("t_syringe_pair", "Pressing one syringe pushes the other plunger out into the cart",
+      floor(20, 42, 2) + [P("syringe", 12, 40), P("syringe", 20, 40, 6), P("steel_ball", 12, 28), P("cart", 26, 41)],
+      {"type": "displaced", "index": 5, "min_dx": 60}, note="syringe -> hose -> syringe -> cart")
+
+# ---------------------------------------------------------------- fizz bottle (40)
+level("t_fizz_cork", "The fizzing bottle shoots its cork up",
+      [P("fizz_bottle", 14, 40, 0, tablet=True)],
+      {"type": "displaced", "index": 1, "min_dy": -250}, note="reaction -> pressure -> cork")
+level("t_fizz_tablet_drop", "A tablet falls in, the bottle fizzes, the cork pops",
+      [P("fizz_bottle", 14, 40), P("tablet", 14, 30)],
+      {"type": "displaced", "index": 2, "min_dy": -250}, note="tablet -> fizz bottle -> cork")
+level("t_fizz_no_tablet", "No tablet, no reaction",
+      [P("fizz_bottle", 14, 40)],
+      {"type": "displaced", "index": 1, "min_dy": -250}, expect="stalled", note="one reagent alone does nothing")
+
+# ---------------------------------------------------------------- resonance (41)
+level("t_tone_shatter", "The tone box plays the glass's own note and it shatters",
+      floor(4, 40, 3) + [P("tone_box", 10, 30, 4), P("wine_glass", 16, 30, 0, pitch=5), P("rubber_ball", 16, 27)],
+      {"type": "state", "index": 4, "key": "shattered", "value": True}, note="tone (pitch 5) -> glass (pitch 5)")
+level("t_tone_wrong_pitch", "One note off: the glass only hums",
+      floor(4, 40, 3) + [P("tone_box", 10, 30, 3), P("wine_glass", 16, 30, 0, pitch=5)],
+      {"type": "state", "index": 4, "key": "shattered", "value": True}, expect="stalled", note="tone (pitch 4) -> glass (pitch 5)")
+level("t_switch_tone", "A ball on the switch starts the tone and the glass breaks",
+      floor(4, 40, 3) + [P("tone_box", 10, 30, 4, on=False), P("wine_glass", 16, 30, 0, pitch=5), P("switch", 10, 36), P("ball", 10, 33)],
+      {"type": "state", "index": 4, "key": "shattered", "value": True}, note="ball -> switch -> tone -> glass")
+
 for l in levels:
     with open(os.path.join(OUT, l["id"] + ".json"), "w") as f:
         json.dump(l, f, indent=2)

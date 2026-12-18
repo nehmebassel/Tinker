@@ -1,0 +1,19 @@
+{
+  "id": "bob",
+  "name": "Pendulum bob",
+  "internal": true,
+  "group": "body",
+  "description": "The swinging weight of a pendulum.",
+  "body": "rigid",
+  "shape": {
+    "type": "circle",
+    "radius": 24
+  },
+  "mass": 5,
+  "bounce": 0.2,
+  "friction": 0.5,
+  "pattern": "steel",
+  "density": 7.8,
+  "color": "#9aa3b5",
+  "script": "res://scripts/parts/ball.gd"
+}

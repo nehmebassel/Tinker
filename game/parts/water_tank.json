@@ -1,0 +1,25 @@
+{
+  "id": "water_tank",
+  "name": "Water tank",
+  "group": "body",
+  "description": "An open tank of water. Light things float in it, heavy things sink.",
+  "science": "Archimedes: water pushes up with the weight of the water a body pushes aside.",
+  "body": "static",
+  "shape": {
+    "type": "rect",
+    "w": 240,
+    "h": 168
+  },
+  "state": {
+    "level": 0.75
+  },
+  "color": "#5fb4e8",
+  "script": "res://scripts/parts/water_tank.gd",
+  "interacts_with": [
+    "wood_ball",
+    "steel_ball",
+    "rubber_ball",
+    "cart",
+    "balloon"
+  ]
+}

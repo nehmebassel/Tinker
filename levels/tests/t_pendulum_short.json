@@ -1,0 +1,27 @@
+{
+  "id": "t_pendulum_short",
+  "title": "A short pendulum swings back and forth four times",
+  "hint": "period with L = 4 cells (T about 2.0 s)",
+  "test": true,
+  "goal": {
+    "type": "at_least",
+    "index": 0,
+    "key": "swings",
+    "value": 4
+  },
+  "fixed": [
+    {
+      "part": "pendulum",
+      "x": 22,
+      "y": 10,
+      "rot": 3,
+      "state": {
+        "length": 4
+      }
+    }
+  ],
+  "tray": [],
+  "slots": 0,
+  "reference_solution": [],
+  "expect": "goal"
+}

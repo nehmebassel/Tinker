@@ -54,6 +54,13 @@ DEMOS = {
     "lens": ("t_lens_candle", 4),
     "prism": ("t_prism_red", 3),
     "light_sensor": ("t_prism_red", 3),
+    "pendulum": ("t_pendulum_knock", 4),
+    "water_tank": ("t_water_wood_floats", 5),
+    "syringe": ("t_syringe_pair", 4),
+    "fizz_bottle": ("t_fizz_tablet_drop", 4),
+    "tablet": ("t_fizz_tablet_drop", 4),
+    "tone_box": ("t_tone_shatter", 4),
+    "wine_glass": ("t_tone_shatter", 4),
 }
 
 for part, (src, secs) in DEMOS.items():

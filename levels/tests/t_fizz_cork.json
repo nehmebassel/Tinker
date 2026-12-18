@@ -1,0 +1,26 @@
+{
+  "id": "t_fizz_cork",
+  "title": "The fizzing bottle shoots its cork up",
+  "hint": "reaction -> pressure -> cork",
+  "test": true,
+  "goal": {
+    "type": "displaced",
+    "index": 1,
+    "min_dy": -250
+  },
+  "fixed": [
+    {
+      "part": "fizz_bottle",
+      "x": 14,
+      "y": 40,
+      "rot": 0,
+      "state": {
+        "tablet": true
+      }
+    }
+  ],
+  "tray": [],
+  "slots": 0,
+  "reference_solution": [],
+  "expect": "goal"
+}

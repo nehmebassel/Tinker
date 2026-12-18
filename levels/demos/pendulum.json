@@ -1,0 +1,49 @@
+{
+  "id": "demo-pendulum",
+  "title": "A pendulum let go from the side knocks the ball away",
+  "hint": "pendulum -> ball",
+  "test": true,
+  "goal": {
+    "type": "displaced",
+    "index": 4,
+    "min_dx": 150
+  },
+  "fixed": [
+    {
+      "part": "plank",
+      "x": 9,
+      "y": 20,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 19,
+      "y": 20,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 29,
+      "y": 20,
+      "rot": 0
+    },
+    {
+      "part": "pendulum",
+      "x": 14,
+      "y": 10,
+      "rot": 6
+    },
+    {
+      "part": "rubber_ball",
+      "x": 16,
+      "y": 18,
+      "rot": 0
+    }
+  ],
+  "tray": [],
+  "slots": 0,
+  "reference_solution": [],
+  "expect": "goal",
+  "demo_seconds": 4,
+  "source": "t_pendulum_knock"
+}

@@ -44,6 +44,7 @@ var _links: Node2D  # joints and other helper nodes created by the attach pass
 var circuit: Circuit = null  # batteries, wires, switches, loads
 var gear_train: GearTrain = null  # meshing gears driven by motors
 var optics: Optics = null  # light sources, mirrors, lenses, glass, prisms, sensors
+var pneumatics: Pneumatics = null  # syringes sharing air through hoses (Boyle)
 
 
 func load_level(p_level: LevelData) -> void:
@@ -70,6 +71,7 @@ func rebuild() -> void:
 	circuit = null
 	gear_train = null
 	optics = null
+	pneumatics = null
 	for p in parts:
 		remove_child(p)
 		p.free()
@@ -119,6 +121,7 @@ func _attach_pass() -> void:
 	circuit = Circuit.build(self)
 	gear_train = GearTrain.build(self)
 	optics = Optics.build(self)
+	pneumatics = Pneumatics.build(self)
 
 
 ## Adds a body owned by another part (see _attach_pass). Returns the node, already in the tree.
@@ -178,6 +181,8 @@ func _physics_process(_delta: float) -> void:
 		gear_train.step()
 	if optics != null:
 		optics.step()
+	if pneumatics != null:
+		pneumatics.step()
 	for rl in rope_lines:
 		rl.enforce()
 	# Goal check.
@@ -250,6 +255,22 @@ func _goal_reached() -> bool:
 			if i < 0 or i >= parts.size():
 				return false
 			return parts[i].get(str(g.get("key", ""))) == g.get("value")
+		"at_least":
+			# {"type":"at_least","index":i,"key":"swings","value":4}: a number on a part reaches a value
+			var i := int(g.get("index", -1))
+			if i < 0 or i >= parts.size():
+				return false
+			var v = parts[i].get(str(g.get("key", "")))
+			return v != null and float(v) >= float(g.get("value", 0))
+		"float":
+			# {"type":"float","index":i}: that body rests in a water tank, partly under water
+			var i := int(g.get("index", -1))
+			if i < 0 or i >= parts.size():
+				return false
+			for p in parts:
+				if p.get_meta("part_id") == "water_tank" and p.is_floating(parts[i]):
+					return true
+			return false
 		"displaced":
 			# {"type":"displaced","index":i,"min_dx":200} and/or "min_dy" (signed; negative = up)
 			var i := int(g.get("index", -1))

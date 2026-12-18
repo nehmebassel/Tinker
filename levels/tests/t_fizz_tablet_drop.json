@@ -1,0 +1,29 @@
+{
+  "id": "t_fizz_tablet_drop",
+  "title": "A tablet falls in, the bottle fizzes, the cork pops",
+  "hint": "tablet -> fizz bottle -> cork",
+  "test": true,
+  "goal": {
+    "type": "displaced",
+    "index": 2,
+    "min_dy": -250
+  },
+  "fixed": [
+    {
+      "part": "fizz_bottle",
+      "x": 14,
+      "y": 40,
+      "rot": 0
+    },
+    {
+      "part": "tablet",
+      "x": 14,
+      "y": 30,
+      "rot": 0
+    }
+  ],
+  "tray": [],
+  "slots": 0,
+  "reference_solution": [],
+  "expect": "goal"
+}

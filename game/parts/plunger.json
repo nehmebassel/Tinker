@@ -1,0 +1,19 @@
+{
+  "id": "plunger",
+  "name": "Plunger",
+  "internal": true,
+  "group": "body",
+  "description": "A syringe's plunger.",
+  "body": "rigid",
+  "shape": {
+    "type": "rect",
+    "w": 72,
+    "h": 72
+  },
+  "mass": 2,
+  "linear_damp": 3.0,
+  "density": 1.2,
+  "color": "#e8505b",
+  "script": "res://scripts/parts/plunger.gd",
+  "gravity_scale": 0.0
+}

@@ -1,0 +1,35 @@
+{
+  "id": "tone_box",
+  "name": "Tone box",
+  "group": "mover",
+  "description": "Plays one steady note. Turn it to change the pitch (8 notes).",
+  "science": "Sound is a vibration. Every object has a natural frequency it likes to ring at.",
+  "body": "static",
+  "shape": {
+    "type": "rect",
+    "w": 48,
+    "h": 48
+  },
+  "state": {
+    "on": true
+  },
+  "color": "#6c5ce7",
+  "script": "res://scripts/parts/tone_box.gd",
+  "electric": {
+    "role": "load",
+    "terminals": [
+      [
+        -24,
+        24
+      ],
+      [
+        24,
+        24
+      ]
+    ]
+  },
+  "interacts_with": [
+    "wine_glass",
+    "switch"
+  ]
+}

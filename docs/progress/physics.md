@@ -22,14 +22,15 @@ Debug helper: `godot --headless --fixed-fps 60 --path game -s res://tests/trace_
 - [x] 21 Circuits: battery, wire, button, timer, bulb, wired switch; motor/fan/cannon as loads
 - [x] 39 Motor speed, gears (small/large), magnets, magnet cart, electromagnet
 - [x] 17-20 Optics: laser, sun lamp, mirror, glass block (Snell + total internal reflection), lens (focus burns: lights a candle, pops a balloon, cuts a rope), prism (dispersion), colour light sensor
-- [ ] 24 Pendulum
-- [ ] 13 Water tank (Archimedes)
-- [ ] 12 Syringe (Boyle)
-- [ ] 40 Fizz bottle (chemistry)
-- [ ] 41 Tone box + wine glass (resonance)
+- [x] 24 Pendulum (rod pendulum, bob extra, swings counter, period label)
+- [x] 13 Water tank (Archimedes: lift by displaced fraction × density; goal "float")
+- [x] 12 Syringe (Boyle: P·V constant, paired syringes by hose; goal "at_least")
+- [x] 40 Fizz bottle (tablet + water → pressure → cork launch)
+- [x] 41 Tone box + wine glass (pitch match shatters, off by one only wobbles)
 - [ ] 25 Rope drawing (rope_drawer.gd + hook)
 
 ## Tests
 - Group A: 9 new test levels, all pass; existing hashes unchanged.
 - Group B: 18 new test levels (circuits, button/timer, magnets, electromagnet, gears, motor speed), all pass; existing hashes unchanged (441 passed with --replays=5).
 - Group C: 12 new optics test levels, all pass; existing hashes unchanged (477 passed with --replays=5).
+- Group D: 15 new test levels (pendulum ×3, water ×3, syringe ×3, fizz ×3, tone ×3); 522 passed with --replays=5, existing hashes unchanged.

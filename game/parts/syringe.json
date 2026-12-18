@@ -1,0 +1,21 @@
+{
+  "id": "syringe",
+  "name": "Syringe",
+  "group": "mover",
+  "description": "Traps air under a plunger. Two syringes near each other share their air through a hose: push one in, the other comes out.",
+  "science": "Boyle's law: P x V stays the same. Halve the air's volume and its pressure doubles.",
+  "body": "static",
+  "shape": {
+    "type": "rect",
+    "w": 60,
+    "h": 104
+  },
+  "color": "#d7eefc",
+  "script": "res://scripts/parts/syringe.gd",
+  "interacts_with": [
+    "ball",
+    "steel_ball",
+    "cart",
+    "syringe"
+  ]
+}

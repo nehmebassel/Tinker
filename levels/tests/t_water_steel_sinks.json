@@ -1,0 +1,28 @@
+{
+  "id": "t_water_steel_sinks",
+  "title": "A steel ball sinks to the bottom",
+  "hint": "Archimedes: steel (7.8) sinks",
+  "test": true,
+  "goal": {
+    "type": "float",
+    "index": 1
+  },
+  "fixed": [
+    {
+      "part": "water_tank",
+      "x": 20,
+      "y": 40,
+      "rot": 0
+    },
+    {
+      "part": "steel_ball",
+      "x": 20,
+      "y": 30,
+      "rot": 0
+    }
+  ],
+  "tray": [],
+  "slots": 0,
+  "reference_solution": [],
+  "expect": "stalled"
+}
