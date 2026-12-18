@@ -14,6 +14,7 @@ var ref_code: String = ""
 var streak: int = 0
 var bonus_today: bool = false
 var ads_left_today: int = 0
+var free_hints: int = 0  # hints earned from rewarded ads (economy.ad_reward_hints); the server spends them before coins
 var bought: Array = []
 var owned: Dictionary = {"skins": [], "worlds": [], "entitlements": []}  # item 38: hero skins, world packs, schools edition
 var synced: bool = false
@@ -34,6 +35,7 @@ func _apply(w: Dictionary) -> void:
 	streak = int(w.get("streak", streak))
 	bonus_today = bool(w.get("bonus_today", bonus_today))
 	ads_left_today = int(w.get("ads_left_today", ads_left_today))
+	free_hints = int(w.get("free_hints", free_hints))
 	bought = w.get("bought", bought)
 	var o: Variant = w.get("owned", owned)
 	if o is Dictionary:
