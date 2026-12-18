@@ -9,8 +9,9 @@ Screenshots: docs/screenshots/art/ (rendered with `tests/art_shots.gd` under xvf
       life (bubbles, gulls, waves, sparkles, smoke), props bounce on `flash()`, per-level variation seeded by the
       level number (render only), build grid only while building (`set_building`), `flash(kind)` for
       win / lose / chain / boom / start.
-- [ ] 5, 6, 4 Cast: hero Pip, rival Vanta Krook, crowd strip, text bubbles (`scripts/ui/art/cast.gd`)
-- [ ] docs/ART_HOOKS.md: snippets for level_screen.gd (FEEL fork owns that file)
+- [x] 5, 6, 4 Cast: hero Pip, rival Vanta Krook, crowd strip, text bubbles (`scripts/ui/art/cast.gd`): idle, cheer, despair, wince, taunt, laugh and shock poses,
+      `react(event)` for start / near_miss / chain / win / lose / idle, crowd cheers, gasps and boos, touches pass through
+- [x] docs/ART_HOOKS.md: snippets for level_screen.gd (FEEL fork owns that file)
 - [ ] 29 Map story: themed world bands, path, story beat per world, rival's lair marker per world
 - [ ] 30 Three stars on map gears + world totals
 - [ ] Hook 1 (SERVER_WORK_HOOKS): Friends button on the map
