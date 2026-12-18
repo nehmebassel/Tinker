@@ -133,6 +133,9 @@ var view_punch := 1.0  # zoom multiplier added by _apply_view (RunFx push-in on 
 var _panel_due := -1.0  # seconds until the after-the-end tumble stops; < 0 = not tumbling
 var _panel_pending := false  # the result panel waits for the tumble to end
 var _idle_s := 0.0
+var share_btn: Button  # solved panel: share a link that plays my machine (item 43)
+var watch_btn: Button  # watch mode: "Try it yourself"
+var _watch: Dictionary = {}  # watch mode: the replay being shown (see App.open_replay)
 
 
 func _ready() -> void:
@@ -149,6 +152,10 @@ func _ready() -> void:
 	level_number = App.level_number if has_node("/root/App") else 0
 	daily = App.daily if has_node("/root/App") else {}
 	var sb: Dictionary = App.sandbox if has_node("/root/App") else {}
+	if has_node("/root/App") and not App.watch.is_empty():
+		_watch = App.watch
+		App.watch = {}
+		mode = "watch"
 	if not sb.is_empty():
 		mode = str(sb["mode"])
 		sandbox_index = int(sb.get("index", -1))
@@ -163,7 +170,9 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_on_resized)
 	_fit_camera()
 	_music("build")
-	if level_number == 1 and daily.is_empty() and has_node("/root/App") and not App.settings.tutorial_done and not smoke_mode and shot_path == "":
+	if mode == "watch":
+		_start_watch()
+	if level_number == 1 and daily.is_empty() and mode != "watch" and has_node("/root/App") and not App.settings.tutorial_done and not smoke_mode and shot_path == "":
 		tutorial = Tutorial.start(hud, self)
 		tutorial.top_offset = TOP_BAR_H
 		tutorial.bottom_offset = TRAY_H
@@ -416,7 +425,9 @@ func _build_scene() -> void:
 	again.add_child(icon)
 	again.pressed.connect(func() -> void:
 		result_panel.visible = false
-		_stop_run())
+		_stop_run()
+		if mode == "watch":
+			_start_run())
 	row.add_child(again)
 	again_btn = again
 	levels_btn = _button("Levels", BTN)
@@ -452,7 +463,13 @@ func _build_scene() -> void:
 	edit_btn.name = "EditButton"
 	edit_btn.pressed.connect(func() -> void: _save_draft_layout(); App.open_sandbox_level("edit", sandbox_index))
 	row.add_child(edit_btn)
-	for b in [publish_btn, copy_btn, remix_btn, edit_btn]:
+	share_btn = _go_button("Share", _share_replay)
+	share_btn.name = "ShareReplayButton"
+	row.add_child(share_btn)
+	watch_btn = _go_button("Try it", func() -> void: App.open_level(level_number))
+	watch_btn.name = "TryItButton"
+	row.add_child(watch_btn)
+	for b in [publish_btn, copy_btn, remix_btn, edit_btn, share_btn, watch_btn]:
 		b.visible = false
 	# Economy offers (admin console decides which exist): shown on failure / out of tries.
 	offers = VBoxContainer.new()
@@ -1300,13 +1317,13 @@ func _start_run() -> void:
 		_toast("Place a part first")
 		return
 	var try_key := "c%d" % level_number if mode == "campaign" else mode
-	if _has_app() and App.tries.left(_now()) <= 0 and App.tries.free_test_left(try_key) <= 0:
+	if _has_app() and mode != "watch" and App.tries.left(_now()) <= 0 and App.tries.free_test_left(try_key) <= 0:
 		_show_out_of_tries()
 		return
 	_cancel_drag()
 	# A try is spent when RUN is pressed (Bassel 2026-11-03: stopping a run early used to cost nothing,
 	# because only a failed run was counted). A solve refills them (economy switch), see _reward_solve.
-	if _has_app():
+	if _has_app() and mode != "watch":  # watching someone's replay costs nothing
 		# Free test runs (admin switch, off by default): use_free_test answers false when off.
 		if not App.tries.use_free_test(try_key):
 			App.tries.use(_now())
@@ -1358,8 +1375,13 @@ func _on_run_finished(outcome: Dictionary) -> void:
 		_tumble(false)
 		_refresh_hud()
 		return
-	for b in [publish_btn, copy_btn, remix_btn, edit_btn]:
+	for b in [publish_btn, copy_btn, remix_btn, edit_btn, share_btn, watch_btn]:
 		b.visible = false
+	if mode == "watch":
+		_watch_finished(outcome)
+		_tumble(true)
+		_refresh_hud()
+		return
 	match outcome["result"]:
 		"goal":
 			offers.visible = false
@@ -1439,6 +1461,55 @@ func _show_result_panel() -> void:
 	tw.tween_property(result_panel, "modulate:a", 1.0, 0.2)
 	if not calm:
 		tw.tween_property(result_panel, "scale", Vector2.ONE, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+# ------------------------------------------------------------------ replays (item 43)
+
+## Watch mode: someone's verified solution on this level, run for you. No tries, no rewards, no saves.
+func _start_watch() -> void:
+	placements = []
+	for p in _watch["solution"]:
+		placements.append(p.duplicate_placement())
+	sim.set_player_parts(placements)
+	var who := str(_watch.get("name", ""))
+	title_lbl.text = "%d · Watching %s" % [level_number, who if who != "" else "a player"]
+	tray_collapsed = true
+	_refresh_hud()
+	await get_tree().create_timer(1.0).timeout
+	if is_inside_tree() and not sim.running and not run_ended:
+		_start_run()
+
+
+func _watch_finished(outcome: Dictionary) -> void:
+	var who := str(_watch.get("name", ""))
+	var n := int(outcome["parts_used"])
+	result_face.visible = outcome["result"] != "goal"
+	if outcome["result"] == "goal":
+		result_lbl.text = "That's how %s did it:\n%d part%s. Your turn!" % [who if who != "" else "they", n, "" if n == 1 else "s"]
+	else:
+		result_lbl.text = "This replay didn't reach the goal here.\nTry the level yourself."
+	again_btn.text = "      Watch again"
+	again_btn.disabled = false
+	next_btn.visible = false
+	submit_btn.visible = false
+	offers.visible = false
+	levels_btn.visible = true
+	watch_btn.visible = true
+	result_panel.visible = true
+
+
+## Share a link that opens Tinker in the browser and plays my best solve of this level. The text
+## comes from the console (economy.social.replay_share_text, {level} {parts} {link}) when it has one.
+func _share_replay() -> void:
+	var link := App.replay_link(level_number)
+	var tpl := str(App.economy.social().get("replay_share_text", "I solved Tinker level {level} with {parts} part{s}. Watch my machine: {link}"))
+	var text := tpl.format({"level": level_number, "parts": placements.size(), "s": "" if placements.size() == 1 else "s", "link": link})
+	DisplayServer.clipboard_set(text)
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("navigator.share ? navigator.share({title: 'Tinker', text: %s}).catch(function(){}) : 0" % JSON.stringify(text), true)
+	elif App.economy.social_on("share_whatsapp"):
+		OS.shell_open("https://wa.me/?text=" + text.uri_encode())
+	_toast("Link copied")
 
 
 func _present(ev: String) -> void:
@@ -1537,6 +1608,7 @@ func _send_solve() -> void:
 	var r: Dictionary = await App.wallet.earn_campaign(level_number, placements.duplicate(), _solve_ms)
 	if not r["ok"] or not is_inside_tree():
 		return
+	share_btn.visible = last_result == "goal"  # the server has the solution now: the link will play it
 	var bits: Array[String] = []
 	if int(r.get("stars", 0)) > 0:
 		bits.append("%d★" % int(r["stars"]))

@@ -11,7 +11,12 @@
 //   order: stars, then levels solved, then fewer parts. Friends are listed with their rank on every board.
 //
 // Collections:
-//   progress_levels/{device}_{level}   best verified solve of one level: parts, stars, ms, world
+//   progress_levels/{device}_{level}   best verified solve of one level: parts, stars, ms, world, player
+//                                      (player = the public id, for shared replays; never the device id)
+//
+// Replays (item 43): GET /replay/{player}/{level} answers a player's best verified solution of a
+// campaign level, by public id (the same id the boards show). GET /r/{player}/{level} is the share
+// link: it opens the browser build with ?replay=player.level, which watches that machine run.
 //   progress/{device}                  totals: solved, parts, stars, worlds{n: stars}, score, verified
 //   progress_worlds/{device}_{world}   one world's totals for the world boards: world, country, score
 import { readFile } from "node:fs/promises";
@@ -107,12 +112,39 @@ export function mountCampaign(app, { rateLimited, durableLimited, publicId, repl
     const stars = starsFor(lv, r.parts, cfg.campaign.two_star_slack);
     const better = !prev || stars > prev.stars || (stars === prev.stars && r.parts < prev.parts);
     if (better) {
-      await ref.set({ device_id: d, level: n, world: await worldFor(n, lv), parts: r.parts, stars, hash: r.hash,
+      await ref.set({ device_id: d, player: publicId(d), level: n, world: await worldFor(n, lv), parts: r.parts, stars, hash: r.hash,
         ms: Number.isInteger(ms) && ms >= 0 ? ms : 0, solution, verified_at: new Date().toISOString() });
     }
     const totals = better ? await recompute(d, typeof name === "string" ? name.slice(0, 24) : "", country) : null;
     const reward = await app.locals.rewardLevel?.(d, n).catch((e) => { console.error("level reward", e); return null; });
     res.json({ ok: true, improved: better, stars: better ? stars : prev.stars, parts: better ? r.parts : prev.parts, totals, coins_added: reward?.coins_added || 0 });
+  });
+
+  // A player's best verified solution of one campaign level, by public id. Only what a watcher needs:
+  // no device id, no hash, no timestamps beyond the solve time.
+  const PLAYER_RE = /^[A-Za-z0-9_-]{10}$/;
+  app.get("/replay/:player/:level", async (req, res) => {
+    const { player } = req.params;
+    const n = Number(req.params.level);
+    if (!PLAYER_RE.test(player)) return bad(res, 400, "bad player");
+    if (!Number.isInteger(n) || n < 1 || n > 1000) return bad(res, 400, "bad level");
+    if (rateLimited("replay:" + (req.ip || "?"))) return bad(res, 429, "slow down");
+    const s = await PL().where("player", "==", player).where("level", "==", n).limit(1).get();
+    if (s.empty) return bad(res, 404, "no replay");
+    const x = s.docs[0].data();
+    const who = (await P().doc(x.device_id).get()).data() || {};
+    res.set("Cache-Control", "public, max-age=300");
+    res.json({ ok: true, player, level: n, world: x.world, parts: x.parts, stars: x.stars, ms: x.ms || 0,
+      solution: (x.solution || []).map(({ part, x: cx, y, rot }) => ({ part, x: cx, y, rot })),
+      name: who.name || "", country: who.country || "ZZ" });
+  });
+
+  // Share link for a replay: opens the browser build, which loads and runs it (/play/ reads ?replay=).
+  app.get("/r/:player/:level", (req, res) => {
+    const { player } = req.params;
+    const n = Number(req.params.level);
+    if (!PLAYER_RE.test(player) || !Number.isInteger(n) || n < 1 || n > 1000) return res.status(404).end();
+    res.redirect(302, "/play/?replay=" + encodeURIComponent(player + "." + n));
   });
 
   // The old totals endpoint (installed apps). Never overwrites verified progress.

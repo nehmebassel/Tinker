@@ -200,6 +200,28 @@ test("friends/add names the friend from their campaign progress when the device 
   assert.equal((await j("POST", "/friends/add", { device_id: DY, code })).body.result, "already");
 });
 
+test("replay: a player's best verified solution by public id, no device id; share link opens /play", async () => {
+  const { publicId } = await import("../src/app.js");
+  const DR = "dev-replay-sharer-01";
+  assert.equal((await j("POST", "/progress/level", { device_id: DR, level: 1, solution: level1.reference_solution, name: "Maya", country: "LB" })).status, 200);
+  const pid = publicId(DR);
+  const r = await j("GET", `/replay/${pid}/1`);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.player, pid);
+  assert.equal(r.body.level, 1);
+  assert.equal(r.body.name, "Maya");
+  assert.equal(r.body.stars, 3);
+  assert.deepEqual(r.body.solution, level1.reference_solution.map(({ part, x, y, rot }) => ({ part, x, y, rot })));
+  assert.ok(!JSON.stringify(r.body).includes(DR), "the device id never leaves the server");
+  assert.equal((await j("GET", `/replay/${pid}/2`)).status, 404, "no solve of that level");
+  assert.equal((await j("GET", "/replay/not-an-id!/1")).status, 400);
+  assert.equal((await j("GET", `/replay/${pid}/0`)).status, 400);
+  const link = await fetch(`${base}/r/${pid}/1`, { redirect: "manual" });
+  assert.equal(link.status, 302);
+  assert.equal(link.headers.get("location"), `/play/?replay=${encodeURIComponent(pid + ".1")}`);
+  assert.equal((await fetch(`${base}/r/bad/1`, { redirect: "manual" })).status, 404);
+});
+
 test("campaign: a verified level gives stars, world totals, a reward once, and legacy totals don't overwrite it", async () => {
   replays.length = 0;
   const r = await j("POST", "/progress/level", { device_id: D1, level: 1, solution: level1.reference_solution, name: "Lina", country: "LB" });

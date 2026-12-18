@@ -190,9 +190,11 @@ in `_ready()` where `_url` is made:
 
 and show the address in use under it: `App.api.base_url()`. No change to `_save()`.
 
-## 7. Later: replay-clip sharing (item 43)
+## 7. Replay-clip sharing (item 43): built on feel-work
 
-The server keeps every verified solution (`progress_levels/{device}_{level}`), and the Sandbox already
-has share links. A shared replay needs a `/replay/{player}/{level}` read route (public id, best
-solution) and a client "watch" mode that loads the level with those placements and presses RUN. That's
-not built yet. Kept out of launch scope with Bassel's "Not yet" on new launch items (2026-12-18).
+`GET /replay/{player}/{level}` (server/src/campaign.js) answers a player's best verified solution by
+public id, with no device id. `GET /r/{player}/{level}` is the share link: it opens `/play/?replay=player.level`.
+The game reads `?replay=`, loads the level in watch mode (no tries, no rewards, no saves), runs the
+machine and offers "Try it". The solved panel shows Share once the server has the solve. Solves saved
+before this change have no `player` field, so their replay links answer 404 until the player solves
+the level again with fewer parts or more stars.
