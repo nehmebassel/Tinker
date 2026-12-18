@@ -1,0 +1,24 @@
+{
+  "id": "magnet",
+  "name": "Magnet",
+  "group": "mover",
+  "description": "A permanent magnet. Pulls iron; pushes or pulls other magnets depending on how they face.",
+  "science": "Like poles repel, unlike poles attract. The force falls off with distance squared.",
+  "body": "static",
+  "shape": {
+    "type": "rect",
+    "w": 48,
+    "h": 36
+  },
+  "color": "#e63946",
+  "script": "res://scripts/parts/magnet.gd",
+  "electro": false,
+  "strength": 2.0,
+  "reach": 360.0,
+  "interacts_with": [
+    "steel_ball",
+    "cannonball",
+    "magnet_cart"
+  ],
+  "anchors": []
+}

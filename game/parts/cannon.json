@@ -1,0 +1,46 @@
+{
+  "id": "cannon",
+  "name": "Cannon",
+  "group": "mover",
+  "description": "Fires a cannonball along the barrel. Turn it in 15 degree steps; it fires at the start, or when a switch, button or circuit triggers it.",
+  "science": "Projectile motion: the ball leaves at a fixed speed and falls with g, so its path is a parabola. 45 degrees goes furthest on flat ground.",
+  "body": "static",
+  "shape": {
+    "type": "rect",
+    "w": 72,
+    "h": 36
+  },
+  "color": "#5b6a8f",
+  "script": "res://scripts/parts/cannon.gd",
+  "state": {
+    "charge": 2,
+    "delay": 20
+  },
+  "speeds": [
+    0,
+    650,
+    900,
+    1150
+  ],
+  "electric": {
+    "role": "load",
+    "terminals": [
+      [
+        -24,
+        24
+      ],
+      [
+        24,
+        24
+      ]
+    ]
+  },
+  "interacts_with": [
+    "cannonball",
+    "switch",
+    "button",
+    "timer",
+    "battery"
+  ],
+  "anchors": []
+}

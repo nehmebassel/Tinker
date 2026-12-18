@@ -1,0 +1,32 @@
+{
+  "id": "pulley_block",
+  "name": "Pulley block",
+  "group": "connector",
+  "description": "A pulley that moves. Hang it in a loop of rope and it lifts with twice the pull.",
+  "science": "Mechanical advantage: two rope segments hold the block, so each carries half the load. Pull 1 m of rope and the load rises 0.5 m; force × distance stays the same.",
+  "body": "rigid",
+  "shape": {
+    "type": "circle",
+    "radius": 24
+  },
+  "mass": 1.0,
+  "linear_damp": 0.0,
+  "density": 1.0,
+  "color": "#9aa7bd",
+  "script": "res://scripts/parts/pulley_block.gd",
+  "interacts_with": [
+    "rope",
+    "pulley",
+    "bucket"
+  ],
+  "anchors": [
+    [
+      0,
+      0
+    ],
+    [
+      0,
+      36
+    ]
+  ]
+}

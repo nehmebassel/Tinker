@@ -1,0 +1,30 @@
+{
+  "id": "t_lamp_no_lens",
+  "title": "Unfocused light is not hot enough to light a candle",
+  "hint": "no lens -> no fire",
+  "test": true,
+  "goal": {
+    "type": "candle"
+  },
+  "fixed": [
+    {
+      "part": "lamp",
+      "x": 4,
+      "y": 20,
+      "rot": 0
+    },
+    {
+      "part": "candle",
+      "x": 18,
+      "y": 22,
+      "rot": 0,
+      "state": {
+        "lit": false
+      }
+    }
+  ],
+  "tray": [],
+  "slots": 0,
+  "reference_solution": [],
+  "expect": "stalled"
+}

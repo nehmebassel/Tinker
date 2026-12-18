@@ -1,0 +1,31 @@
+{
+  "id": "fizz_bottle",
+  "name": "Fizz bottle",
+  "group": "mover",
+  "description": "Drop a tablet in: it fizzes, the pressure builds, and the cork shoots out.",
+  "science": "Chemistry: baking soda + vinegar make carbon dioxide gas. Trapped gas pushes harder and harder.",
+  "body": "static",
+  "shape": {
+    "type": "rect",
+    "w": 48,
+    "h": 96
+  },
+  "speeds": [
+    0,
+    600,
+    900,
+    1200
+  ],
+  "state": {
+    "strength": 2,
+    "tablet": false
+  },
+  "color": "#c9f0dc",
+  "script": "res://scripts/parts/fizz_bottle.gd",
+  "interacts_with": [
+    "tablet",
+    "basket",
+    "switch",
+    "balloon"
+  ]
+}

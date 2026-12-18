@@ -1,0 +1,47 @@
+{
+  "id": "t_gears_jam",
+  "title": "Two motors fighting through the gears jam them",
+  "hint": "gear train jam",
+  "test": true,
+  "goal": {
+    "type": "rotated",
+    "index": 4,
+    "min_abs_rad": 1.5
+  },
+  "fixed": [
+    {
+      "part": "motor",
+      "x": 12,
+      "y": 20,
+      "rot": 0
+    },
+    {
+      "part": "gear_small",
+      "x": 12,
+      "y": 20,
+      "rot": 0
+    },
+    {
+      "part": "motor",
+      "x": 18,
+      "y": 20,
+      "rot": 0
+    },
+    {
+      "part": "gear_large",
+      "x": 18,
+      "y": 20,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 18,
+      "y": 20,
+      "rot": 0
+    }
+  ],
+  "tray": [],
+  "slots": 0,
+  "reference_solution": [],
+  "expect": "stalled"
+}

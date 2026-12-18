@@ -45,11 +45,14 @@ func _run_all() -> void:
 	_test_grid()
 	_test_placement()
 	_test_registry()
+	var pids := PartRegistry.player_ids()
+	_check("registry: internal parts are hidden from players", not ("cannonball" in pids or "bob" in pids or "plunger" in pids or "cork" in pids) and "pulley_block" in pids)
 	_test_bus_layout()
 	_test_tries()
 	_test_server_work()
 	_test_skip_then_solve()
 	await _test_rope_snap()
+	await _test_rope_drawer()
 	await _test_editor_state()
 	await _test_levels()
 	await _test_sound_watcher()
@@ -116,6 +119,59 @@ func _test_editor_state() -> void:
 		many.append({"part": "ball", "x": 2 + (i % 20) * 2, "y": 2 + (i / 20) * 4, "rot": 0})
 	d["fixed"] = many + [{"part": "candle", "x": 10, "y": 50, "rot": 0, "state": {"lit": false}}]
 	_check("setup: more than %d layout parts is refused (server limit)" % SandboxStore.MAX_LAYOUT_PARTS, SandboxStore.problem(d).begins_with("Too many parts"))
+
+
+## Rope drawing (item 25): a drawn path becomes ordinary rope placements. Every rope line in every
+## existing level must be redrawable (same snap points tied), and a pulley block shows lift x2.
+func _test_rope_drawer() -> void:
+	var checked := 0
+	var bad: Array = []
+	for dir in ["res://levels/campaign", "res://levels/tests", "res://levels/demos"]:
+		var names := Array(DirAccess.get_files_at(dir))
+		names.sort()
+		for fname in names:
+			if not fname.ends_with(".json"):
+				continue
+			var path: String = dir + "/" + fname
+			if FileAccess.get_file_as_string(path).find("\"rope\"") < 0:
+				continue
+			var level := LevelData.load_from_file(path)
+			var sim := Simulation.new()
+			root.add_child(sim)
+			sim.load_level(level)
+			sim.set_player_parts(level.reference_solution)
+			var board: Array = []
+			for p in sim.parts:
+				if p.get_meta("part_id") != "rope":
+					board.append(p)
+			for rl in sim.rope_lines:
+				var plan := RopeDrawer.plan_stops(board, RopeDrawer.stops_of_line(rl), 30)
+				checked += 1
+				var ok: bool = plan["ok"] and plan["placements"].size() == rl.chain.size() - 1
+				if ok:
+					# The planned placements tie exactly the line's consecutive snap points.
+					var stops := RopeDrawer.stops_of_line(rl)
+					for k in plan["placements"].size():
+						var pl: Placement = plan["placements"][k]
+						var res: Dictionary = load("res://scripts/parts/rope.gd").resolve(board, pl.cell, pl.rot, 30)
+						var pair := [res["a"].get("node"), res["b"].get("node")]
+						if not (stops[k]["node"] in pair and stops[k + 1]["node"] in pair):
+							ok = false
+				if not ok:
+					bad.append(fname)
+			sim.free()
+	_log("rope drawer: %d rope lines checked, %d not redrawable %s" % [checked, bad.size(), str(bad)])
+	_check("rope drawer: every rope line in every level can be drawn (%d lines)" % checked, checked > 0 and bad.is_empty())
+	var lv := LevelData.load_from_file("res://levels/tests/t_block_lift.json")
+	var s2 := Simulation.new()
+	root.add_child(s2)
+	s2.load_level(lv)
+	var ma := 0.0
+	for rl in s2.rope_lines:
+		ma = maxf(ma, RopeDrawer.advantage(RopeDrawer.stops_of_line(rl)))
+	_check("rope drawer: a pulley block shows lift about x2 (%.2f)" % ma, ma > 1.9 and ma <= 2.0)
+	s2.free()
+	await process_frame
 
 
 ## Rope snap points + auto-aim (the editor and the simulation share these helpers).

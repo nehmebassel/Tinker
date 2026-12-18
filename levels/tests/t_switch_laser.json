@@ -1,0 +1,45 @@
+{
+  "id": "t_switch_laser",
+  "title": "A ball lands on the switch and the laser turns on",
+  "hint": "ball -> switch -> laser -> sensor",
+  "test": true,
+  "goal": {
+    "type": "state",
+    "index": 1,
+    "key": "ok",
+    "value": true
+  },
+  "fixed": [
+    {
+      "part": "laser",
+      "x": 6,
+      "y": 20,
+      "rot": 0,
+      "state": {
+        "on": false
+      }
+    },
+    {
+      "part": "light_sensor",
+      "x": 30,
+      "y": 20,
+      "rot": 0
+    },
+    {
+      "part": "switch",
+      "x": 10,
+      "y": 30,
+      "rot": 0
+    },
+    {
+      "part": "ball",
+      "x": 10,
+      "y": 24,
+      "rot": 0
+    }
+  ],
+  "tray": [],
+  "slots": 0,
+  "reference_solution": [],
+  "expect": "goal"
+}

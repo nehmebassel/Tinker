@@ -1,0 +1,32 @@
+{
+  "id": "bulb",
+  "name": "Light bulb",
+  "group": "goal",
+  "description": "Lights up when current flows through it.",
+  "science": "A load: it turns electrical energy into light. Two batteries make it brighter.",
+  "body": "static",
+  "shape": {
+    "type": "circle",
+    "radius": 18
+  },
+  "color": "#fff3b0",
+  "script": "res://scripts/parts/bulb.gd",
+  "electric": {
+    "role": "load",
+    "terminals": [
+      [
+        -24,
+        0
+      ],
+      [
+        24,
+        0
+      ]
+    ]
+  },
+  "interacts_with": [
+    "battery",
+    "wire"
+  ],
+  "anchors": []
+}

@@ -36,7 +36,9 @@ func configure(p_def: Dictionary) -> void:
 
 func on_attach(sim: Node) -> void:
 	_sim = sim
-	var m: Node2D = sim.part_at_cell(get_meta("cell"), self, 0, func(p): return p.get_meta("part_id") == "motor")
+	var m: Node2D = sim.part_at_cell(get_meta("cell"), self, 0, func(p): return p.is_in_group("gear"))
+	if m == null:
+		m = sim.part_at_cell(get_meta("cell"), self, 0, func(p): return p.get_meta("part_id") == "motor")
 	if m != null:
 		mode = Mode.PIVOT
 		motor = m

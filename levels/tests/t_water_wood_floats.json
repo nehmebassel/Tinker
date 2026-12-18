@@ -1,0 +1,28 @@
+{
+  "id": "t_water_wood_floats",
+  "title": "A wooden ball floats in the tank",
+  "hint": "Archimedes: wood (0.6) floats",
+  "test": true,
+  "goal": {
+    "type": "float",
+    "index": 1
+  },
+  "fixed": [
+    {
+      "part": "water_tank",
+      "x": 20,
+      "y": 40,
+      "rot": 0
+    },
+    {
+      "part": "wood_ball",
+      "x": 20,
+      "y": 30,
+      "rot": 0
+    }
+  ],
+  "tray": [],
+  "slots": 0,
+  "reference_solution": [],
+  "expect": "goal"
+}

@@ -1,0 +1,47 @@
+{
+  "id": "t_circuit_motor",
+  "title": "A battery drives a motor that turns a paddle",
+  "hint": "battery -> motor -> plank",
+  "test": true,
+  "goal": {
+    "type": "rotated",
+    "index": 2,
+    "min_abs_rad": 1.5
+  },
+  "fixed": [
+    {
+      "part": "battery",
+      "x": 10,
+      "y": 30,
+      "rot": 0
+    },
+    {
+      "part": "motor",
+      "x": 20,
+      "y": 30,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 20,
+      "y": 30,
+      "rot": 0
+    },
+    {
+      "part": "wire",
+      "x": 11,
+      "y": 30,
+      "rot": 0
+    },
+    {
+      "part": "wire",
+      "x": 19,
+      "y": 31,
+      "rot": 12
+    }
+  ],
+  "tray": [],
+  "slots": 0,
+  "reference_solution": [],
+  "expect": "goal"
+}

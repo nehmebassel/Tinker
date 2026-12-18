@@ -1,0 +1,91 @@
+{
+  "id": "demo-pulley_block",
+  "title": "A 10 kg ball lifts an 18 kg steel ball with a moving pulley",
+  "hint": "ball -> rope -> pulley -> block (x2) -> hook -> steel ball",
+  "test": true,
+  "goal": {
+    "type": "displaced",
+    "index": 4,
+    "min_dy": -48
+  },
+  "fixed": [
+    {
+      "part": "pulley",
+      "x": 16,
+      "y": 8,
+      "rot": 0
+    },
+    {
+      "part": "pulley",
+      "x": 24,
+      "y": 8,
+      "rot": 0
+    },
+    {
+      "part": "pulley_block",
+      "x": 20,
+      "y": 22,
+      "rot": 0
+    },
+    {
+      "part": "ball",
+      "x": 24,
+      "y": 18,
+      "rot": 0
+    },
+    {
+      "part": "steel_ball",
+      "x": 20,
+      "y": 30,
+      "rot": 0
+    },
+    {
+      "part": "rope",
+      "x": 16,
+      "y": 8,
+      "rot": 5
+    },
+    {
+      "part": "rope",
+      "x": 20,
+      "y": 22,
+      "rot": 19
+    },
+    {
+      "part": "rope",
+      "x": 24,
+      "y": 18,
+      "rot": 18
+    },
+    {
+      "part": "rope",
+      "x": 20,
+      "y": 30,
+      "rot": 18
+    },
+    {
+      "part": "plank",
+      "x": 9,
+      "y": 40,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 19,
+      "y": 40,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 29,
+      "y": 40,
+      "rot": 0
+    }
+  ],
+  "tray": [],
+  "slots": 0,
+  "reference_solution": [],
+  "expect": "goal",
+  "demo_seconds": 6,
+  "source": "t_block_lift"
+}

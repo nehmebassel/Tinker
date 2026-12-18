@@ -1,0 +1,30 @@
+{
+  "id": "gear_large",
+  "name": "Large gear",
+  "group": "connector",
+  "description": "Twice the size of the small gear, so it turns at half its speed.",
+  "science": "Gear ratio 2:1. Pin a plank to it and it turns slower but stronger.",
+  "body": "static",
+  "shape": {
+    "type": "circle",
+    "radius": 92
+  },
+  "pitch_radius": 96,
+  "teeth": 24,
+  "color": "#5aa469",
+  "script": "res://scripts/parts/gear.gd",
+  "interacts_with": [
+    "motor",
+    "gear_small",
+    "gear_large",
+    "plank",
+    "pulley",
+    "conveyor"
+  ],
+  "anchors": [
+    [
+      0,
+      0
+    ]
+  ]
+}

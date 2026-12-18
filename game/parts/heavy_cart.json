@@ -1,0 +1,43 @@
+{
+  "id": "heavy_cart",
+  "name": "Heavy cart",
+  "group": "body",
+  "description": "A cart loaded with three bricks: three times the mass.",
+  "science": "Three times the mass of a cart, so the same push gives it a third of the speed.",
+  "body": "rigid",
+  "shape": {
+    "type": "rect",
+    "w": 72,
+    "h": 36
+  },
+  "mass": 12.0,
+  "friction": 0.02,
+  "bounce": 0.0,
+  "gravity_scale": 1.0,
+  "wind_factor": 0.1,
+  "load": 3,
+  "color": "#3f8fb0",
+  "script": "res://scripts/parts/cart.gd",
+  "interacts_with": [
+    "plank",
+    "push_coil",
+    "fan",
+    "spring",
+    "magnet"
+  ],
+  "anchors": [
+    [
+      0,
+      0
+    ],
+    [
+      -36,
+      0
+    ],
+    [
+      36,
+      0
+    ]
+  ],
+  "density": 3.0
+}

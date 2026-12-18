@@ -1,0 +1,65 @@
+{
+  "id": "t_block_none",
+  "title": "Without the moving pulley the 18 kg ball wins",
+  "hint": "one fixed pulley: no advantage (the steel ball sinks and swings on its rope)",
+  "test": true,
+  "goal": {
+    "type": "displaced",
+    "index": 2,
+    "min_dy": -48
+  },
+  "fixed": [
+    {
+      "part": "pulley",
+      "x": 24,
+      "y": 8,
+      "rot": 0
+    },
+    {
+      "part": "ball",
+      "x": 24,
+      "y": 18,
+      "rot": 0
+    },
+    {
+      "part": "steel_ball",
+      "x": 20,
+      "y": 30,
+      "rot": 0
+    },
+    {
+      "part": "rope",
+      "x": 24,
+      "y": 18,
+      "rot": 18
+    },
+    {
+      "part": "rope",
+      "x": 20,
+      "y": 30,
+      "rot": 19
+    },
+    {
+      "part": "plank",
+      "x": 9,
+      "y": 40,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 19,
+      "y": 40,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 29,
+      "y": 40,
+      "rot": 0
+    }
+  ],
+  "tray": [],
+  "slots": 0,
+  "reference_solution": [],
+  "expect": "timeout"
+}

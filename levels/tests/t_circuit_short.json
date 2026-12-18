@@ -1,0 +1,48 @@
+{
+  "id": "t_circuit_short",
+  "title": "A short circuit starves the bulb",
+  "hint": "short circuit",
+  "test": true,
+  "goal": {
+    "type": "state",
+    "index": 1,
+    "key": "lit",
+    "value": true
+  },
+  "fixed": [
+    {
+      "part": "battery",
+      "x": 10,
+      "y": 30,
+      "rot": 0
+    },
+    {
+      "part": "bulb",
+      "x": 10,
+      "y": 20,
+      "rot": 0
+    },
+    {
+      "part": "wire",
+      "x": 11,
+      "y": 30,
+      "rot": 18
+    },
+    {
+      "part": "wire",
+      "x": 9,
+      "y": 30,
+      "rot": 18
+    },
+    {
+      "part": "wire",
+      "x": 9,
+      "y": 30,
+      "rot": 0
+    }
+  ],
+  "tray": [],
+  "slots": 0,
+  "reference_solution": [],
+  "expect": "stalled"
+}

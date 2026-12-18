@@ -1,0 +1,30 @@
+{
+  "id": "t_syringe_boyle",
+  "title": "A steel ball squeezes the air to half its volume",
+  "hint": "Boyle: P doubles when V halves",
+  "test": true,
+  "goal": {
+    "type": "at_least",
+    "index": 0,
+    "key": "pressure_pct",
+    "value": 200
+  },
+  "fixed": [
+    {
+      "part": "syringe",
+      "x": 20,
+      "y": 40,
+      "rot": 0
+    },
+    {
+      "part": "steel_ball",
+      "x": 20,
+      "y": 28,
+      "rot": 0
+    }
+  ],
+  "tray": [],
+  "slots": 0,
+  "reference_solution": [],
+  "expect": "goal"
+}

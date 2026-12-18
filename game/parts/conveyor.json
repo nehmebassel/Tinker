@@ -22,5 +22,6 @@
     "mouse",
     "cat"
   ],
-  "accel": 2400
+  "accel": 2400,
+  "science": "Friction between the belt and what sits on it drags the load along at the belt's speed."
 }

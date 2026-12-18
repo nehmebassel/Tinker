@@ -1,0 +1,50 @@
+{
+  "id": "lamp",
+  "name": "Sun lamp",
+  "group": "light",
+  "description": "Shines a wide beam of white light. A lens can focus it hot enough to burn.",
+  "science": "White light is a mix of colours. Focused light carries enough energy to heat a point.",
+  "body": "static",
+  "shape": {
+    "type": "rect",
+    "w": 48,
+    "h": 72
+  },
+  "emitter": {
+    "rays": [
+      -24,
+      -12,
+      0,
+      12,
+      24
+    ],
+    "muzzle": 28,
+    "color": "white"
+  },
+  "state": {
+    "on": true
+  },
+  "color": "#f2c14e",
+  "script": "res://scripts/parts/light_source.gd",
+  "electric": {
+    "role": "load",
+    "terminals": [
+      [
+        -24,
+        24
+      ],
+      [
+        24,
+        24
+      ]
+    ]
+  },
+  "interacts_with": [
+    "lens",
+    "mirror",
+    "prism",
+    "candle",
+    "balloon",
+    "rope"
+  ]
+}

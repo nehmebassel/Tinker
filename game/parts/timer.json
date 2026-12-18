@@ -1,0 +1,33 @@
+{
+  "id": "timer",
+  "name": "Timer switch",
+  "group": "connector",
+  "description": "Closes the circuit after a delay. Turn it to set the delay (half a second per step); turned past halfway it opens instead.",
+  "science": "Time is just another input: the circuit changes state at a known moment.",
+  "body": "static",
+  "shape": {
+    "type": "rect",
+    "w": 48,
+    "h": 48
+  },
+  "color": "#c3bef0",
+  "script": "res://scripts/parts/timer_switch.gd",
+  "electric": {
+    "role": "switch",
+    "terminals": [
+      [
+        -24,
+        0
+      ],
+      [
+        24,
+        0
+      ]
+    ]
+  },
+  "interacts_with": [
+    "wire",
+    "battery"
+  ],
+  "anchors": []
+}

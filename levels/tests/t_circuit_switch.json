@@ -1,0 +1,60 @@
+{
+  "id": "t_circuit_switch",
+  "title": "A ball lands on the switch and closes the loop",
+  "hint": "ball -> switch -> circuit -> bulb",
+  "test": true,
+  "goal": {
+    "type": "state",
+    "index": 2,
+    "key": "lit",
+    "value": true
+  },
+  "fixed": [
+    {
+      "part": "battery",
+      "x": 6,
+      "y": 30,
+      "rot": 6
+    },
+    {
+      "part": "switch",
+      "x": 12,
+      "y": 30,
+      "rot": 0
+    },
+    {
+      "part": "bulb",
+      "x": 17,
+      "y": 20,
+      "rot": 0
+    },
+    {
+      "part": "wire",
+      "x": 6,
+      "y": 31,
+      "rot": 23
+    },
+    {
+      "part": "wire",
+      "x": 14,
+      "y": 30,
+      "rot": 19
+    },
+    {
+      "part": "wire",
+      "x": 18,
+      "y": 20,
+      "rot": 10
+    },
+    {
+      "part": "ball",
+      "x": 12,
+      "y": 24,
+      "rot": 0
+    }
+  ],
+  "tray": [],
+  "slots": 0,
+  "reference_solution": [],
+  "expect": "goal"
+}
