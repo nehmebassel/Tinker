@@ -1,0 +1,17 @@
+# Web proxy on the Tinker machine (Lightsail otono-games). Copy to /opt/stack/Caddyfile.
+# Cloudflare proxies tinker.otono.my with SSL mode "Full", so a self-made certificate is enough here.
+(cf_origin) {
+	tls internal
+	encode gzip
+}
+
+tinker.otono.my {
+	import cf_origin
+	# Score submissions wait for a Godot replay: allow for it.
+	reverse_proxy tinker-api:8080 {
+		transport http {
+			read_timeout 120s
+			write_timeout 120s
+		}
+	}
+}

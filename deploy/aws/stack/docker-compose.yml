@@ -1,0 +1,18 @@
+# Caddy for the Tinker machine (Lightsail otono-games). Copy this folder to /opt/stack and run:
+#   sudo docker network create stack_default   # once; tinker-api joins it too
+#   cd /opt/stack && sudo docker compose up -d
+name: stack
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddydata:/data
+      - caddyconfig:/config
+volumes: { caddydata: {}, caddyconfig: {} }
+networks:
+  default:
+    external: true
+    name: stack_default
