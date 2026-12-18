@@ -1,0 +1,47 @@
+slot	file	model	generation_id	voice	prompt
+whoosh	game/assets/audio/whoosh.ogg	eleven_text_to_sound_v3	AMQ8UAKVXR6d4dTj5Itg		Quick light air swish of a small object flying past, clean, cartoon game
+whoosh_big	game/assets/audio/whoosh_big.ogg	eleven_text_to_sound_v3	h5VfcUebqtTo5DVLGbg0		Heavy slow swing of a big pendulum through air, deep whoosh
+clang	game/assets/audio/clang.ogg	eleven_text_to_sound_v3	g5sLPVMJbFdtYmu3EtXn		Big metal part hits a metal plate, loud clang with short ringing tail
+clang_small	game/assets/audio/clang_small.ogg	eleven_text_to_sound_v3	azwqs5ZfQvJCRpkMkMRl		Light metal tap, small bolt tapping a steel bar, crisp
+thud	game/assets/audio/thud.ogg	eleven_text_to_sound_v3	kqaqRogAIEMJ4sSC9oGL		Heavy wooden block drops onto a wooden floor, solid dull thud
+bounce	game/assets/audio/bounce.ogg	eleven_text_to_sound_v3	1w7pm77Y4DR6O4yuEVa8		Single rubber ball bounce on a hard floor, springy boing, cartoon
+roll_loop	game/assets/audio/roll_loop.ogg	eleven_text_to_sound_v3	DLlSuV6s4mjR8y5v4aXA		Ball rolling steadily on a wooden plank, smooth continuous wooden rumble, seamless loop
+splash	game/assets/audio/splash.ogg	eleven_text_to_sound_v3	ZUZUOgpStluonbMUAdnD		Small object drops into a tub of water, clear splash with droplets
+sizzle	game/assets/audio/sizzle.ogg	eleven_text_to_sound_v3	bpjjI0ZNmR8M0CcBlm8e		Candle flame touches a wet string, short hissing sizzle
+fizz	game/assets/audio/fizz.ogg	eleven_text_to_sound_v3	o5SNFlaznThxNUD5HWf2		Fizzy bubbling reaction building up inside a glass bottle, rising carbonated fizz
+zap	game/assets/audio/zap.ogg	eleven_text_to_sound_v3	SQQuD5CDqIjSDUjoi9Zi		Small electric spark zap when a circuit closes, crisp crackle
+magnet_hum_loop	game/assets/audio/magnet_hum_loop.ogg	eleven_text_to_sound_v3	HjYKDpSERdkDheVOqLls		Low steady electromagnet hum, soft electrical buzz, seamless loop
+cannon	game/assets/audio/cannon.ogg	eleven_text_to_sound_v3	yVNXPD6OcxbdEJelarm2		Small toy cannon shot, punchy cartoon pop-boom, playful not scary
+gear_click	game/assets/audio/gear_click.ogg	eleven_text_to_sound_v3	sFvnYhH0IW7SDTOYVmzj		One single small gear tooth click, tiny dry mechanical tick
+glass_ring	game/assets/audio/glass_ring.ogg	eleven_text_to_sound_v3	03Bgy8A66lGvevS1ctgI		Wine glass ringing at its pitch, pure sustained crystal tone fading
+glass_shatter	game/assets/audio/glass_shatter.ogg	eleven_text_to_sound_v3	zDAsmz7sGYxlotnlKkAe		Wine glass shatters, bright glass breaking with tinkling shards
+laser_hum_loop	game/assets/audio/laser_hum_loop.ogg	eleven_text_to_sound_v3	424yE2eDEME1UhiqVvnD		Soft high light-beam hum, gentle shimmering sci-fi tone, seamless loop
+pendulum_tick	game/assets/audio/pendulum_tick.ogg	eleven_text_to_sound_v3	bbubdTAChSLNzREFKmdH		Soft wooden clock pendulum tick, single short tick
+pressure_hiss	game/assets/audio/pressure_hiss.ogg	eleven_text_to_sound_v3	9xPuNdk13e3nZ7id4Ty5		Gas pressure releasing from a valve, short sharp hiss
+cork_pop	game/assets/audio/cork_pop.ogg	eleven_text_to_sound_v3	sEwxMQJIlbwMytSmgyFA		Cork pops out of a bottle, clean bright pop
+chain_hit	game/assets/audio/chain_hit.ogg	eleven_text_to_sound_v3	2COtYBNTrlASKSXfQeBd		Quick metallic hit, small metal piece knocks another, bright short tonk
+combo_1	game/assets/audio/combo_1.ogg	eleven_text_to_sound_v3	iQfr53ypWKZaDb6FcuVp		Rising two-note bright marimba stinger, quick, cheerful game combo
+combo_2	game/assets/audio/combo_2.ogg	eleven_text_to_sound_v3	h4abV3zllwqCiOpTjkOh		Rising three-note bright marimba and bell stinger, quick ascending, cheerful game combo
+combo_3	game/assets/audio/combo_3.ogg	eleven_text_to_sound_v3	5h9HmXU82gBgVIU9rhcs		Rising four-note sparkling bell and synth stinger, fast ascending arpeggio, exciting game combo
+star_1	game/assets/audio/star_1.ogg	eleven_text_to_sound_v3	FyoYL42QsaPKBISak1xW		Single soft bell chime, warm, game star earned, first star
+star_2	game/assets/audio/star_2.ogg	eleven_text_to_sound_v3	aYbLSqyK8SrWKYYz7m5w		Single bright higher bell chime with sparkle, game second star earned
+star_3	game/assets/audio/star_3.ogg	eleven_text_to_sound_v3	8YCtsFIwHa985IrL1JiW		Big high bell chime with shimmering sparkle burst, triumphant, game third star earned
+near_miss	game/assets/audio/near_miss.ogg	eleven_text_to_sound_v3	lYo4WpzMjvRZwaBNgJZB		So close two-note cartoon sting, quick suspenseful near miss, xylophone
+result_win	game/assets/audio/result_win.ogg	eleven_text_to_sound_v3	YQrmyBN7yXnMlYJIc4hx		Short triumphant brass and bell fanfare, game level complete, bright and happy
+result_lose	game/assets/audio/result_lose.ogg	eleven_text_to_sound_v3	1EH0d1pq9uuxAZa271Cb		Short falling cartoon trombone phrase, gentle aww, game try again, comic not sad
+panel_in	game/assets/audio/panel_in.ogg	eleven_text_to_sound_v3	hMUmoIbGJTMcoQfuhQH1		Soft UI swoosh of a panel sliding in, airy and clean
+toast	game/assets/audio/toast.ogg	eleven_text_to_sound_v3	zR7RIkrfwTmcjghc54ve		Tiny soft notification chime, single gentle ding, UI
+crowd_cheer	game/assets/audio/crowd_cheer.ogg	eleven_text_to_sound_v3	3pJX8TjnvxeLTXnmbgEP		Small arena crowd cheering and whistling, excited applause burst
+crowd_boo	game/assets/audio/crowd_boo.ogg	eleven_text_to_sound_v3	kRzGfQ5oGiP6wJf27nDi		Playful comic crowd boo, good-natured teasing, small audience
+crowd_gasp	game/assets/audio/crowd_gasp.ogg	eleven_text_to_sound_v3	kfclLr15GIxzP5bRrWiI		Small crowd gasps together in surprise, short sharp intake of breath
+crowd_ooh	game/assets/audio/crowd_ooh.ogg	eleven_text_to_sound_v3	yk0T1SY0H6ULPbdqkAiU		Small crowd ooooh in anticipation, rising together
+crowd_clap	game/assets/audio/crowd_clap.ogg	eleven_text_to_sound_v3	ArauVuUQrjhLV3hyOLGs		Small audience applause, warm clapping
+crowd_murmur_loop	game/assets/audio/crowd_murmur_loop.ogg	eleven_text_to_sound_v3	YVqPI87fDk66DsGSPtL4		Quiet indoor crowd murmur, soft background chatter, no distinct words, seamless loop
+hero_cheer	game/assets/audio/hero_cheer.ogg	eleven_v4	rxAR8V67yQKAnGJ6bVDI	VALF loY1uopAz31XyhAEhNSa	[excited, triumphant shout] Yes! I did it!
+hero_hmm	game/assets/audio/hero_hmm.ogg	eleven_v4	4zpR6NAEfR9Ewt40B0VN	VALF loY1uopAz31XyhAEhNSa	[thinking, curious] Hmmm...
+villain_laugh	game/assets/audio/villain_laugh.ogg	eleven_v4	5S0CZrpB8wrUvuukrwxO	Alan Ace 1riC9LCgsmhq4ZULTvAz	[theatrical evil laugh] Mwahahaha!
+villain_grumble	game/assets/audio/villain_grumble.ogg	eleven_v4	NlCcdMQeb9yFvIdjUtBS	Alan Ace 1riC9LCgsmhq4ZULTvAz	[annoyed grumble] Grrr... not again!
+music_menu	game/assets/audio/music_menu.ogg	eleven_music_v2_5	CNRIuV8FFfKn8vyTp5fa		Upbeat anime-style game title theme, light and hopeful, bright synth lead, piano, acoustic guitar strums, bouncy drums, 128 BPM, major key, instrumental, loopable with no fade-out
+music_map	game/assets/audio/music_map.ogg	eleven_music_v2_5	srcWXArNeFbNHfvAu3hZ		Adventurous world-map game theme, playful orchestral pop, pizzicato strings, flute melody, marimba, light snare march, 110 BPM, major key, curious and exciting, instrumental, loopable with no fade-out
+music_build	game/assets/audio/music_build.ogg	eleven_music_v2_5	dsuuePkApA4HpnHtQs1t		Calm curious puzzle-building music, soft lo-fi, warm Rhodes piano, gentle plucked bass, light brushed drums, music box accents, 90 BPM, relaxed and thoughtful, instrumental, loopable with no fade-out
+music_run	game/assets/audio/music_run.ogg	eleven_music_v2_5	XmCzmvBQKEW9vWYSIOkC		Energetic playful chase music for a running contraption, fast upbeat cartoon funk, slap bass, brass stabs, driving drums, xylophone runs, 150 BPM, exciting and fun, instrumental, loopable with no fade

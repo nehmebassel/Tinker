@@ -13,7 +13,7 @@ extends Node
 ##   Every button in the game taps (node_added hook), unless it carries meta "no_tap".
 ##
 ## Audio never touches the simulation: it is fed by observers, so replays stay bit-identical.
-## Assets: res://assets/audio — music by Lyria (Vertex AI), effects by ElevenLabs (see docs/DESIGN.md).
+## Assets: res://assets/audio — music, effects and voices by ElevenLabs (see docs/SOUND_SLOTS.md).
 
 const DIR := "res://assets/audio/"
 const MUSIC := {"menu": "music_menu.ogg", "map": "music_map.ogg", "build": "music_build.ogg", "run": "music_run.ogg"}
