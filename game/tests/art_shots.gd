@@ -72,4 +72,23 @@ func _run() -> void:
 			cast.react(ev)
 			await _frames(40)
 			await _save("cast_" + ev)
+	if what in ["map", "all"]:
+		# The map with worlds 1 solved (varied part counts, so 1 to 3 stars) and world 2 half done.
+		# Uses the VM's own save file and resets it after.
+		var app: Node = root.get_node("App")
+		for n in range(1, 16):
+			app.save.record_solve(n, 2 + (n % 4), 1000, [])
+		var ws: Control = load("res://scenes/world_select.tscn").instantiate()
+		root.add_child(ws)
+		await _frames(10)
+		var sc: ScrollContainer = ws.get("_scroll")
+		var ch: float = (ws.get("_canvas") as Control).custom_minimum_size.y
+		var k := 0
+		for y in [0.0, 900.0, 1800.0, 2700.0, 3600.0, ch]:
+			sc.scroll_vertical = int(y)
+			await _frames(6)
+			await _save("map_%d" % k)
+			k += 1
+		ws.queue_free()
+		app.save.reset()
 	quit(0)

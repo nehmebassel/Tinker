@@ -110,6 +110,6 @@ static func cloud(ci: CanvasItem, c: Vector2, w: float, fill: Color, ink: Color,
 		ci.draw_circle(c + bumps[i] * w, radii[i] * w + ow, ink)
 	for i in bumps.size():
 		ci.draw_circle(c + bumps[i] * w, radii[i] * w, fill)
-	ci.draw_rect(Rect2(c + Vector2(-0.45 * w, 0.06 * w), Vector2(0.9 * w, 0.14 * w)), WorldThemes.shade(fill, 0.08))
-	ci.draw_line(c + Vector2(-0.45 * w, 0.2 * w), c + Vector2(0.45 * w, 0.2 * w), ink, ow)
+	# Cel shade on the underside: a slightly darker lens inside the lower bumps.
+	ci.draw_colored_polygon(ellipse(c + Vector2(0.0, 0.17) * w, Vector2(0.4, 0.1) * w, 20), WorldThemes.shade(fill, 0.07))
 	ci.draw_circle(c + Vector2(-0.2, -0.3) * w, 0.08 * w, Color(1, 1, 1, 0.6))

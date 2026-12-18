@@ -12,9 +12,13 @@ Screenshots: docs/screenshots/art/ (rendered with `tests/art_shots.gd` under xvf
 - [x] 5, 6, 4 Cast: hero Pip, rival Vanta Krook, crowd strip, text bubbles (`scripts/ui/art/cast.gd`): idle, cheer, despair, wince, taunt, laugh and shock poses,
       `react(event)` for start / near_miss / chain / win / lose / idle, crowd cheers, gasps and boos, touches pass through
 - [x] docs/ART_HOOKS.md: snippets for level_screen.gd (FEEL fork owns that file)
-- [ ] 29 Map story: themed world bands, path, story beat per world, rival's lair marker per world
-- [ ] 30 Three stars on map gears + world totals
-- [ ] Hook 1 (SERVER_WORK_HOOKS): Friends button on the map
+- [x] 29 Map story: each world is a cel-shaded scene in its level palette (sky, sun, skyline, ground, clouds),
+      the marble track is the path between worlds, a story card from Pip under each world plate, and
+      Krook's lair (boss marker) beside each world's last gear; it shows "Lair cleared!" once beaten.
+      The rival's level gear gets a spiky magenta ring.
+- [x] 30 Three stars on solved map gears (Stars.for_level, read once per map) + star total on each world plate.
+      The "N parts" label moved into the gear's tooltip.
+- [x] Hook 1 (SERVER_WORK_HOOKS): Friends button on the map, only when the console turns friends on
 - [ ] 33 Polish
 
 ## Not done here, waits for Bassel's yes
