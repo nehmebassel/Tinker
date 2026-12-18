@@ -24,7 +24,7 @@ func _ready() -> void:
 
 	# The server field is a developer / tester tool: shown in debug builds only (store builds are release).
 	var server_lbl := UiKit.label("Server", 36)
-	_url = _edit(App.settings.server_url, "Leave empty to use Tinker's server")
+	_url = _edit(App.settings.server_url if App.settings._saved_url else "", "Leave empty to use Tinker's server")
 	var in_use := UiKit.label("In use: %s" % App.api.base_url(), 24, Color(UiKit.INK, 0.6))
 	in_use.name = "ServerInUse"
 	in_use.clip_text = true
@@ -246,7 +246,7 @@ func _edit(text: String, placeholder: String) -> LineEdit:
 
 
 func _save() -> void:
-	App.settings.server_url = _url.text.strip_edges()
+	App.settings.set_typed_url(_url.text)
 	App.settings.name = _name.text.strip_edges().substr(0, 24)
 	App.settings.push_enabled = _push.button_pressed
 	App.settings.save()
@@ -264,7 +264,7 @@ func _save() -> void:
 
 
 func _test() -> void:
-	App.settings.server_url = _url.text.strip_edges()
+	App.settings.set_typed_url(_url.text)
 	_status.text = "Testing…"
 	var r: Dictionary = await App.api.get_json("/health")
 	_status.text = ("Connected. Server day: %s" % r["body"].get("today", "?")) if r["ok"] else ("Failed: " + str(r["error"]))

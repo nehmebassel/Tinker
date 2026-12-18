@@ -365,5 +365,6 @@ Why: the Cloud Run deploy of 0.4.0 stopped because every Google Cloud billing ac
 - [x] Self-building image `deploy/vm/Dockerfile` (exports the browser game inside the build; no prebuilt files needed), `deploy/aws/` compose + install.sh + Caddy snippet, docs/AWS_MOVE.md
 - [x] CI: server tests also on SQLite; AWS image built from a plain checkout and checked on /health and /play/
 - [x] Deploy behind tinker.otono.my: first on `oncharge-otonomy`, then on its own $12 machine `otono-games` (13.63.169.71), with the ElevenLabs sounds (a992fd5); deploy/aws/stack/ for its Caddy
+- [x] Apps point at https://tinker.otono.my (built-in address); fixed: builds before 0.4.0 saved the built-in address on first launch, so it looked typed, pinned installs to the old Cloud Run address and blocked the console's API address. Now only a typed address is stored, and the old one is listed in `tinker/retired_server_urls` and ignored. Game tests 678 pass
 - [ ] 0.4.0 bundle built with the new address and uploaded; production release prepared
 - Known: scoreboards and friends start empty (Firestore data cannot be read while billing is closed); level progress lives on phones and is kept.
