@@ -214,9 +214,66 @@ Bassel: "I lose the ability to control the items by touch. Once I leave them, un
 - [x] Root cause found: a part picked up **from the stage** floated `LIFT` (1.25 tiles) above the finger and landed there, so the next touch where the finger was missed it. Zooming in made the part big enough to hit once, then it jumped again
 - [x] Fix: a stage part keeps the spot the finger grabbed (`drag["grab"]`, `_float_offset()`); a tray part still floats above the finger so the finger doesn't hide it
 - [x] Smoke regression `_smoke_regrab`: drags the dropped part 6 times from where the finger let go, no zoom (failed before the fix, passes on all 4 smoke levels)
-- [ ] Bassel picks from the proposed list (feel, characters, real-world levels, cannon); build those in this PR
+- [x] Bassel picked from the proposed list: "Build everything" (all 43 items, no player voice chat), see the next section
 - [ ] CI green, screenshots, merge
 - [ ] Ask Bassel before any new Play upload
+
+### Build everything (2026-12-18, PR #14)
+Bassel's call on 2026-12-18: "Build everything" from the 43-item list, with no player voice chat; one PR (#14, branch
+`touch-fix-and-juice`). The work was split into forks (feel, art, physics, levels, server) and then joined and
+finished on `integrate-work` and `finish-work`. Their progress sheets are folded in here (the per-fork files in
+`docs/progress/` were removed after the fold; they're in git history). The server half is listed item by item under
+"Online and backend" at the end of this file.
+
+Feel and characters
+- [x] 1 More sounds: 42 original slots made in code (`core/synth.gd`), sound watcher layers (whoosh, clang/thud, bounce, `sfx_events` for any part); a file `assets/audio/<slot>.ogg|.wav` replaces a slot with no code change
+- [x] 2 Wilder chain reaction (`ui/run_fx.gd`, watch only): sparks and dust per hit, part bursts, speed streaks, screen shake, "CHAIN xN" with rising stingers, camera push-in and flash, near-miss gasp. Slow motion is presentation only so replays still match
+- [x] 3 Pieces keep moving after the end (Settings "After the end", default 3 s, 0 = off); result and hash are worked out first; a tap skips
+- [x] 4 Crowd: murmur in the run, cheer and clap on a win, boo on a loss (softer after a near miss); crowd strip drawn in `ui/art/cast.gd`
+- [x] 5 Villain Vanta Krook and 6 hero Pip (`ui/art/cast.gd`): poses, text bubbles, `react(event)`; Settings "Show Pip and Krook". Boss levels: Krook taunts at the start, a bigger win celebration (`level_screen.gd` `_is_boss_level`, `boss_open`, `boss_win`, big confetti)
+
+Science levels and parts (physics in `game/scripts/parts/` and `core/`, levels made by `levels/campaign/make_campaign.py`)
+- [x] 7 Free fall (c101) · 8-10 Newton 1/2/3 (c002, c103, c102; cart, heavy cart, push coil) · 11 speed, direction and displacement (c004, c019; speed gate)
+- [x] 12 Boyle (syringes, `core/pneumatics.gd`; c117, c118) · 13 Archimedes (water tank, goal `float`; c116) · 14 Pythagoras (c125)
+- [x] 15 Cannon with a real arc and recoil (`parts/cannon.gd`; c133-c135)
+- [x] 16 Real-world note on every level (`"note"` in the level JSON), shown on the solved panel with a Science button to reopen it
+- [x] 17 Reflection (c104, c110) · 18 refraction (c106) · 19 lens (c105, c112, c121, c143) · 20 prism and colour sensor (c107, c113, c139); ray tracing in `core/optics.gd`
+- [x] 21 Circuits (`core/circuit.gd`; battery, wire, button, timer, bulb, switch; c108, c109, c111)
+- [x] 22 Magnets, magnet cart, electromagnet (`core/magnetism.gd`) · 23 gears and motor speed (`core/gear_train.gd`; c126-c131) · 39 the same motors, gears and magnets as parts
+- [x] 24 Pendulum (c123) · 27 rubber, steel and wood balls (c144)
+- [x] 25 Draw your own rope (`ui/rope_drawer.gd`, "Draw" toggle on the rope tray item), moving pulley block with the ×2 saving shown (c124)
+- [x] 40 Chemistry: fizz bottle pops a cork (c119) · 41 sound and pitch: tone box shatters the glass at its note (c136, c137)
+- [x] 26 Clean-up: weak and repeated levels cut, 11, 14, 15, 27 redesigned (c141, c120, c142, c143). Old 10 and 17 retired: the cat replacements never reached the goal in a full search
+- [x] 42 Harder as you go: 64 levels in 6 worlds (Attic workshop, Glow lab, Gull harbour, Sky-high building site, Clockwork castle, Star lab in orbit), each teaches, combines, then chains; a Krook boss ends each world (11, 22, 33, 44, 55, 64). Every level solver-checked (`tests/check_levels.gd`: 64 levels, 0 bad)
+- [x] Stable level ids (`c001`..`c040` old, `c101`..`c144` new) and save migration (`core/save_data.gd` v2, `Campaign.id_of`)
+
+Look, map and modes
+- [x] 28 A scene behind every level (`ui/art/world_backdrop.gd`, `world_themes.gd`, `toon.gd`): parallax, moving life, props that react, grid only while building
+- [x] 29 Map story: a scene per world, story card from Pip, Krook's lair beside each world's last level · 30 three stars on solved levels and a star total per world (`core/stars.gd`)
+- [x] 31 Sandbox: every player part, a "Look" picker (6 world themes), four new goals; the chosen theme now shows behind the level (it was never applied before `finish-work`)
+- [x] 32 Scoreboard: stars and world totals, country boards (server, see "Online and backend")
+- [x] 33 Polish: anime menu backdrop, cel clouds, squash buttons, bouncing result panel, haptics, Screen shake and Calm motion settings
+- [x] 36 ElevenLabs list written (`docs/SOUND_SLOTS.md`); generating it waits for Bassel's yes (credits, commercial-use plan)
+
+Online (details under "Online and backend")
+- [x] 34 Online side fixed and sped up · 35 VM stack prepared, nothing moved · 37 tries settings · 38 shop items (inactive until Bassel turns them on) · 43 friends, friends on every board, replay sharing (`/replay/{player}/{level}`, Watch mode, Share button)
+- [x] Ads admin tab: ten networks, placements, caps, 13+ audience, max ad rating Teen, rewarded hints
+
+Integration and finish (`integrate-work`, `finish-work`)
+- [x] Level screen wiring: backdrops, Pip and Krook, sound cues for new parts, science note, rope Draw toggle, gears attach to motors, `player_ids()` in tray and editor palette, server validator reads part ids from the game's part files
+- [x] Server by level id (`server/src/levelids.js`): `/progress/level` and `/wallet/earn` take `level_id`; an old 0.3.0 number maps to its id, a retired or replaced one answers 410 "update the app", an unknown one 404; rewards keyed by id and an old `cN` key still counts, so nobody is paid twice; replay routes take an id or a number; validator takes `at_least`, `float` and themes 0-6; game sends `level_id`. Tests: `server/test/levelids.test.js`
+- [x] Migration for live data: `node server/scripts/migrate-level-ids.js` (dry run by default; `--apply` needs `--project=<id>` off the emulator). Rekeys wallet reward keys, moves `progress_levels` rows to the new numbers with `level_id`, parks retired rows in `progress_levels_retired`, rebuilds world totals. Idempotent. Tested on the emulator only
+- [x] Fixed: sandbox theme never applied (the check only allowed campaign and daily modes); tray counts drawn over long part icons (magnet cart, push button) — the icon now sits in a clipped band with the count under it
+- [x] Full checks (2026-12-18, this VM, Godot 4.5.1, Node 22, Firestore emulator): game tests `--replays=100` 673 passed, 0 failed, hashes match `levels/hashes.txt`; smoke 001, t_ui_attach, 035, 032: 4 SMOKE PASS; flow: FLOW PASS; power: map 11.9, level:1 13.8, level:34 14.0 frames per second (limit 20); server tests 85 pass; `tools/ci_daily.sh` DAILY, SANDBOX, ECON, SOCIAL PASS; Play upload guard refuses production
+- [x] Screenshots looked at: `docs/screenshots/finish/` (a world 5 and a world 6 level before and during the run, boss levels 22 and 64 at the start and on the win, sandbox with themes 3 and 6), plus `docs/screenshots/integrate/` and `docs/screenshots/levels/`
+- [x] Version 0.4.0 (`game/project.godot`); `tools/build_aab.sh` sets the versionCode at build time (minutes since 2026-01-01 + 1,000,000), so any build from now on is above 0.3.0's 1504348. Release notes in `docs/play/LISTING.md`
+- [ ] CI green on PR #14, emulator test, merge
+- [ ] Deploy the server to Cloud Run, then run the migration with `--apply` on the live project (needs Bassel's yes, in that order: the new server first so 0.3.0 players keep working)
+- [ ] Production release 0.4.0 in Play Console, full rollout (after merge)
+
+Known and left as is
+- Level 47 "Like poles" has no marker on the stage for where the cart must end up (the goal is a distance). Worth a marker later.
+- Player voice chat: not built, on Bassel's word.
 
 ### M7 Store (not started)
 
@@ -232,6 +289,16 @@ Bassel: "I lose the ability to control the items by touch. Once I leave them, un
 
 ## Open for Bassel
 
+Build everything (PR #14), each needs his yes or his hands:
+- Deploy the new server to Cloud Run, then run the level id migration on the live project (`node server/scripts/migrate-level-ids.js` dry run first, then `--apply --project=gen-lang-client-0293187856`). Needs his yes
+- ElevenLabs sounds, music and voice lines: list in `docs/SOUND_SLOTS.md`. Uses his credits and needs a plan that allows commercial use. Needs his yes
+- Ad network SDK plugin is not in the Android build yet: ads stay on house ads until it is added, and Data safety changes when it is (advertising ID)
+- Play declarations: Data safety, content rating, target audience 13+, ads (`docs/play/DATA_SAFETY.md`, `docs/play/LISTING.md`)
+- Facebook sign-in needs a Facebook developer app (switch is off until then)
+- Moving the backend to the VM stack (`docs/VM_MOVE.md`). Needs his yes
+
+Earlier:
+
 1. Install `build/tinker-debug.apk` (from the CI artifact once the workflow runs, or ask me to send it) on your phone. Place a plank. Feel review → go / no-go for M2.
 2. Merge PR #1 (M2) then PR #2 (M3); PR #2 is stacked on #1 and retargets to main when #1 merges.
 3. Test on phones: /play/ in any browser, or the APK from /download/tinker.apk
@@ -240,6 +307,7 @@ Bassel: "I lose the ability to control the items by touch. Once I leave them, un
 
 ## Session log
 
+- **2026-12-18 (session 1p)** Build everything finished on `finish-work`: server keyed by stable level id (410 for retired 0.3.0 numbers, no double rewards, migration script with dry run), boss level hook, sandbox theme bug and tray label overlap fixed, full CI checks and emulator daily run pass, fresh screenshots checked, fork progress sheets folded in here, version 0.4.0 and release notes.
 - **2026-12-18 (session 1o)** Touch bug from Bassel's call reproduced in the smoke test and fixed at the root (stage parts no longer jump above the finger on pick-up). Proposed list of feel, character and real-world level changes sent to Bassel to pick from.
 
 - **2026-12-17 (session 1n)** On Bassel's "Add the upload job": `.github/workflows/play-upload.yml` (workflow_dispatch) builds the signed R8 bundle and uploads it to internal testing; `play_upload.py` gained service-account JSON key auth (signed locally with openssl, stdlib only) and a `PLAY_ALLOWED_TRACKS` guard; CI checks the guard refuses production. Not run yet: the secret names Bassel used can't be read from here, and the upload keystore + Firebase config are not repo secrets yet.
