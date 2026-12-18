@@ -40,6 +40,9 @@ var _goal_hit_tick: int = -1
 var _start_positions: Array[Vector2] = []
 var _start_rotations: Array[float] = []
 var _links: Node2D  # joints and other helper nodes created by the attach pass
+## Systems that span several parts, rebuilt by every attach pass (see _attach_pass):
+var circuit: Circuit = null  # batteries, wires, switches, loads
+var gear_train: GearTrain = null  # meshing gears driven by motors
 
 
 func load_level(p_level: LevelData) -> void:
@@ -63,6 +66,8 @@ func rebuild() -> void:
 	_goal_hit_tick = -1
 	outcome = {}
 	rope_lines.clear()
+	circuit = null
+	gear_train = null
 	for p in parts:
 		remove_child(p)
 		p.free()
@@ -99,11 +104,37 @@ func _spawn(pl: Placement, index: int, is_fixed: bool) -> void:
 
 
 ## Resolve every link in creation order. Parts implement on_attach(sim) and use the finders below.
+## A part may add EXTRA bodies during its on_attach (a cannon's ball, a pendulum's bob, a bottle's
+## cork). They are appended after every placed part, in the order their owners attach, so the
+## creation order stays fixed. Iterating by a frozen count keeps extras out of this loop.
 func _attach_pass() -> void:
-	for p in parts:
+	var n := parts.size()
+	for i in n:
+		var p: Node2D = parts[i]
 		if p.has_method("on_attach"):
 			p.on_attach(self)
 	_build_rope_lines()
+	circuit = Circuit.build(self)
+	gear_train = GearTrain.build(self)
+
+
+## Adds a body owned by another part (see _attach_pass). Returns the node, already in the tree.
+func add_extra_part(node: Node2D, part_id: String, owner: Node2D) -> Node2D:
+	var index := parts.size()
+	node.name = "%s_%d" % [part_id, index]
+	node.set_meta("part_id", part_id)
+	node.set_meta("part_index", index)
+	node.set_meta("is_fixed", true)
+	node.set_meta("extra_of", int(owner.get_meta("part_index")))
+	node.set_meta("cell", Grid.world_to_cell(node.position))
+	node.set_meta("rot", 0)
+	node.set_meta("state", {})
+	node.add_to_group("parts")
+	if node.has_method("configure"):
+		node.configure(PartRegistry.get_def(part_id))
+	add_child(node)
+	parts.append(node)
+	return node
 
 
 func start() -> void:
@@ -136,6 +167,12 @@ func _physics_process(_delta: float) -> void:
 	ticks += 1
 	tick.emit(ticks)
 	_freeze_escapees()
+	# Multi-part systems step before the parts' own _physics_process (the simulation is their
+	# parent, so it runs first), so every part reads this tick's power and gear speeds.
+	if circuit != null:
+		circuit.solve(ticks)
+	if gear_train != null:
+		gear_train.step()
 	for rl in rope_lines:
 		rl.enforce()
 	# Goal check.
@@ -255,6 +292,11 @@ func _anything_moving() -> bool:
 				return true
 	for rl in rope_lines:
 		if rl.is_winching():
+			return true
+	# A part that is still about to act (a cannon waiting on its fuse, a fizzing bottle, a tone
+	# ringing a glass) keeps the run alive even when no body moves yet.
+	for p in parts:
+		if p.has_method("is_busy") and p.is_busy():
 			return true
 	return false
 

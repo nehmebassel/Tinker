@@ -1,0 +1,67 @@
+{
+  "id": "demo-wood_ball",
+  "title": "Wooden ball bounces a little",
+  "hint": "wood ball -> plank, stops at the basket (restitution 0.35)",
+  "test": true,
+  "goal": {
+    "type": "displaced",
+    "index": 5,
+    "min_dx": 700
+  },
+  "fixed": [
+    {
+      "part": "plank",
+      "x": 5,
+      "y": 50,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 15,
+      "y": 50,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 25,
+      "y": 50,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 35,
+      "y": 50,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 45,
+      "y": 50,
+      "rot": 0
+    },
+    {
+      "part": "wood_ball",
+      "x": 12,
+      "y": 22,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 12,
+      "y": 30,
+      "rot": 3
+    },
+    {
+      "part": "basket",
+      "x": 30,
+      "y": 49,
+      "rot": 0
+    }
+  ],
+  "tray": [],
+  "slots": 0,
+  "reference_solution": [],
+  "expect": "stalled",
+  "demo_seconds": 5,
+  "source": "t_wood_ball_bounce"
+}

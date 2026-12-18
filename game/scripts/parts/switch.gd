@@ -1,9 +1,9 @@
 extends StaticBody2D
 ## Switch — a pressure plate. When a body lands on it, it toggles its target: the NEAREST
-## fan, motor or conveyor (cell distance; ties go to the lowest part index). Re-arms when the
+## fan, motor, conveyor, cannon, tone box or laser (cell distance; ties go to the lowest part index). Re-arms when the
 ## plate is empty again. The link is drawn as a dashed line while building.
 
-const TOGGLEABLE := ["fan", "motor", "conveyor"]
+const TOGGLEABLE := ["fan", "motor", "conveyor", "cannon", "tone_box", "laser"]
 
 var def: Dictionary
 var size: Vector2 = Vector2(96, 24)

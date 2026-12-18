@@ -28,6 +28,15 @@ DEMOS = {
     "cheese": ("t_mouse_cheese", 6),
     "mouse": ("t_mouse_cheese", 6),
     "cat": ("t_cat_catches_mouse", 7),
+    # PHYSICS fork
+    "rubber_ball": ("t_rubber_ball_bounce", 5),
+    "steel_ball": ("t_steel_ball_dead", 5),
+    "wood_ball": ("t_wood_ball_bounce", 5),
+    "cannon": ("t_cannon_basket", 4),
+    "gate": ("t_gate_free_fall", 4),
+    "cart": ("t_newton_carts", 4),
+    "heavy_cart": ("t_newton_carts", 4),
+    "push_coil": ("t_newton_carts", 4),
 }
 
 for part, (src, secs) in DEMOS.items():

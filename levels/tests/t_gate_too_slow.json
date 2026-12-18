@@ -1,0 +1,45 @@
+{
+  "id": "t_gate_too_slow",
+  "title": "The same drop is not fast enough for a 900 px/s gate",
+  "hint": "ball -> gate (too slow)",
+  "test": true,
+  "goal": {
+    "type": "state",
+    "index": 3,
+    "key": "ok",
+    "value": true
+  },
+  "fixed": [
+    {
+      "part": "plank",
+      "x": 15,
+      "y": 40,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 25,
+      "y": 40,
+      "rot": 0
+    },
+    {
+      "part": "ball",
+      "x": 20,
+      "y": 10,
+      "rot": 0
+    },
+    {
+      "part": "gate",
+      "x": 20,
+      "y": 24,
+      "rot": 6,
+      "state": {
+        "min_speed": 900
+      }
+    }
+  ],
+  "tray": [],
+  "slots": 0,
+  "reference_solution": [],
+  "expect": "stalled"
+}

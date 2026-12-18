@@ -163,6 +163,41 @@ level("t_reg_winch_motor_first", "Winch works when the motor is created before t
       [P("motor", 20, 10, 0), P("pulley", 20, 10), P("bucket", 20, 22), P("rope", 20, 17, 18)],
       {"type": "displaced", "index": 2, "min_dy": -100}, note="rope must tie to the pulley, not the co-located motor")
 
+# ================================================================ PHYSICS fork (docs/progress/physics.md)
+# ---------------------------------------------------------------- balls (27)
+def bounce_rig(kind):
+    return floor(0, 50, 5) + [P(kind, 12, 22), P("plank", 12, 30, 3), P("basket", 30, 49)]
+level("t_rubber_ball_bounce", "Rubber ball bounces right over the basket",
+      bounce_rig("rubber_ball"), {"type": "displaced", "index": 5, "min_dx": 700}, note="rubber ball -> plank -> basket rim (restitution 0.85)")
+level("t_steel_ball_dead", "Steel ball barely bounces",
+      bounce_rig("steel_ball"), {"type": "displaced", "index": 5, "min_dx": 700}, expect="stalled", note="steel ball -> plank, stops at the basket (restitution 0.05)")
+level("t_wood_ball_bounce", "Wooden ball bounces a little",
+      bounce_rig("wood_ball"), {"type": "displaced", "index": 5, "min_dx": 700}, expect="stalled", note="wood ball -> plank, stops at the basket (restitution 0.35)")
+
+# ---------------------------------------------------------------- cannon (15)
+level("t_cannon_basket", "Cannon at 45 degrees lobs into the basket",
+      floor(0, 50, 5) + [P("cannon", 6, 48, 21, charge=1, delay=10), P("basket", 26, 49)],
+      {"type": "basket", "count": 1}, note="cannon -> cannonball -> basket")
+level("t_switch_cannon", "A ball on the switch fires the cannon",
+      floor(0, 50, 5) + [P("cannon", 6, 48, 21, charge=1, delay=-1), P("basket", 26, 49), P("switch", 40, 49, 0), P("ball", 40, 30)],
+      {"type": "basket", "count": 1}, note="ball -> switch -> cannon")
+
+# ---------------------------------------------------------------- free fall / speed (7-11)
+level("t_gate_free_fall", "Free fall: the gate reads about 767 px/s after a 300 px drop",
+      floor(10, 40, 2) + [P("ball", 20, 10), P("gate", 20, 24, 6, min_speed=700)],
+      {"type": "state", "index": 3, "key": "ok", "value": True}, note="ball -> gate (v = sqrt(2gh))")
+level("t_gate_too_slow", "The same drop is not fast enough for a 900 px/s gate",
+      floor(10, 40, 2) + [P("ball", 20, 10), P("gate", 20, 24, 6, min_speed=900)],
+      {"type": "state", "index": 3, "key": "ok", "value": True}, expect="stalled", note="ball -> gate (too slow)")
+
+# ---------------------------------------------------------------- Newton 3 (7-11)
+level("t_newton_carts", "A spring pushes a light and a heavy cart apart",
+      floor(0, 40, 5) + [P("cart", 18, 38), P("push_coil", 20, 38), P("heavy_cart", 22, 38)],
+      {"type": "displaced", "index": 5, "min_dx": -300}, note="push_coil -> cart + heavy_cart")
+level("t_newton_heavy_slow", "The heavy cart gets the same push but a third of the speed",
+      floor(0, 40, 5) + [P("cart", 18, 38), P("push_coil", 20, 38), P("heavy_cart", 22, 38)],
+      {"type": "displaced", "index": 7, "min_dx": 80}, note="heavy cart recoils the other way")
+
 for l in levels:
     with open(os.path.join(OUT, l["id"] + ".json"), "w") as f:
         json.dump(l, f, indent=2)

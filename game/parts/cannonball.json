@@ -1,0 +1,35 @@
+{
+  "id": "cannonball",
+  "name": "Cannonball",
+  "group": "body",
+  "internal": true,
+  "description": "Fired by the cannon.",
+  "body": "rigid",
+  "shape": {
+    "type": "circle",
+    "radius": 18
+  },
+  "mass": 6.0,
+  "friction": 0.6,
+  "bounce": 0.2,
+  "gravity_scale": 1.0,
+  "wind_factor": 0.05,
+  "pattern": "cannonball",
+  "ferrous": true,
+  "color": "#4a4670",
+  "script": "res://scripts/parts/cannonball.gd",
+  "interacts_with": [
+    "plank",
+    "basket",
+    "fan",
+    "conveyor",
+    "spring",
+    "bucket",
+    "switch",
+    "gate",
+    "magnet",
+    "water_tank",
+    "cannon"
+  ],
+  "anchors": []
+}
