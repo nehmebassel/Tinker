@@ -51,6 +51,8 @@ func _run_all() -> void:
 	_test_tries()
 	_test_server_work()
 	_test_skip_then_solve()
+	_test_save_migration()
+	_test_campaign_index()
 	await _test_rope_snap()
 	await _test_rope_drawer()
 	await _test_editor_state()
@@ -64,6 +66,66 @@ func _run_all() -> void:
 		_log("FAIL: " + f)
 	_write_files()
 	quit(0 if failures.is_empty() else 1)
+
+
+## Campaign shape (items 16, 26, 42): unique stable ids, one boss closing every world, a real-world
+## note on every level, numbers 1..N with no gap, world names from the art themes.
+func _test_campaign_index() -> void:
+	var ids := {}
+	var notes_ok := true
+	var bosses_ok := true
+	var numbers_ok := true
+	var n := 0
+	for w in Campaign.worlds():
+		var lv: Array = w["levels"]
+		var bosses := 0
+		for e in lv:
+			n += 1
+			numbers_ok = numbers_ok and int(e["number"]) == n
+			ids[str(e["id"])] = true
+			if e.get("boss", false):
+				bosses += 1
+			var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(Campaign.path_for(int(e["number"]))))
+			var note: Dictionary = d.get("note", {}) if d is Dictionary else {}
+			if str(note.get("title", "")) == "" or str(note.get("text", "")) == "" or str(note.get("law", "")) == "" \
+					or str(d.get("id", "")) != str(e["id"]):
+				notes_ok = false
+				_log("  campaign: level %d (%s) has no note or a wrong id" % [n, e["id"]])
+		bosses_ok = bosses_ok and bosses == 1 and lv[-1].get("boss", false)
+	_check("campaign: %d levels in %d worlds, numbered 1..N" % [n, Campaign.worlds().size()], numbers_ok and n == Campaign.level_count() and n >= 60)
+	_check("campaign: every level id is unique", ids.size() == n)
+	_check("campaign: every world ends with one boss level", bosses_ok)
+	_check("campaign: every level has a real-world note {title, text, law}", notes_ok)
+	var names_ok := Campaign.worlds().size() == 6
+	for w in Campaign.worlds():
+		names_ok = names_ok and str(WorldThemes.for_world(int(w["number"])).get("title", "")) == str(w["name"])
+	_check("campaign: world names follow the art themes", names_ok)
+
+
+## Save version 1 (keyed by the old level numbers) moves to version 2 (keyed by stable level ids).
+func _test_save_migration() -> void:
+	var path := "user://save_migrate_test.json"
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string(JSON.stringify({"version": 1, "levels": {
+		"1": {"solved": true, "best_parts": 1, "best_ms": 900, "solution": [{"part": "plank", "x": 18, "y": 39, "rot": 4}]},
+		"6": {"solved": true, "best_parts": 2, "best_ms": 3000, "solution": []},
+		"11": {"solved": true, "best_parts": 1, "best_ms": 5000, "solution": [{"part": "fan", "x": 10, "y": 38, "rot": 0}], "hint": true},
+		"40": {"solved": true, "best_parts": 2, "best_ms": 8000, "solution": []}}}))
+	f.close()
+	var s := SaveData.load_or_new(path)
+	var n1 := Campaign.number_of("c001")
+	var n40 := Campaign.number_of("c040")
+	var n141 := Campaign.number_of("c141")  # "Pick one" replaces old level 11
+	_check("save v1->v2: kept level keeps its record under its id", s.is_solved(n1) and int(s.best(n1)["best_parts"]) == 1)
+	_check("save v1->v2: kept level found at its NEW number", n40 > 0 and n40 != 40 and s.is_solved(n40))
+	_check("save v1->v2: reworked level stays solved (no old score), hint kept",
+		n141 > 0 and s.is_solved(n141) and s.best(n141).get("skipped", false) and s.has_hint(n141))
+	_check("save v1->v2: retired level kept aside, not counted", s.retired.has("c006") and not s.levels.has("6") and not s.levels.has("c006"))
+	_check("save v1->v2: board counts only kept real solves", s.board_progress()["solved"] == 2)
+	var again := SaveData.load_or_new(path)
+	_check("save v1->v2: written back as version 2", again.levels.has("c001") and again.retired.has("c006")
+		and int(JSON.parse_string(FileAccess.get_file_as_string(path)).get("version", 0)) == 2)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 
 
 ## A level skipped with coins, then solved for real: the real score replaces the skip (Codex PR #9).
@@ -119,6 +181,28 @@ func _test_editor_state() -> void:
 		many.append({"part": "ball", "x": 2 + (i % 20) * 2, "y": 2 + (i / 20) * 4, "rot": 0})
 	d["fixed"] = many + [{"part": "candle", "x": 10, "y": 50, "rot": 0, "state": {"lit": false}}]
 	_check("setup: more than %d layout parts is refused (server limit)" % SandboxStore.MAX_LAYOUT_PARTS, SandboxStore.problem(d).begins_with("Too many parts"))
+	# Sandbox upgrade (item 31): new goals aim at the first matching layout part; old goals and old
+	# shares pass through unchanged; a theme survives a round trip; every player part is offered.
+	var g := SandboxStore.new_draft()
+	g["fixed"] = [{"part": "laser", "x": 5, "y": 20, "rot": 0}, {"part": "light_sensor", "x": 30, "y": 20, "rot": 0}]
+	g["tray"] = [{"part": "mirror", "count": 1}]
+	g["goal"] = {"type": "sensor"}
+	g["theme"] = 2
+	var gl := SandboxStore.to_level(g)
+	_check("sandbox: sensor goal becomes state ok on the sensor", gl["goal"] == {"type": "state", "key": "ok", "value": true, "index": 1})
+	_check("sandbox: theme is carried into the level", int(gl.get("theme", 0)) == 2)
+	_check("sandbox: sensor goal with a sensor is accepted", SandboxStore.problem(g) == "")
+	var back := SandboxStore.remix_of(gl, "ABC")
+	_check("sandbox: remix turns the goal back into its sandbox name", back["goal"] == {"type": "sensor"} and int(back["theme"]) == 2)
+	g["fixed"] = [{"part": "laser", "x": 5, "y": 20, "rot": 0}]
+	_check("sandbox: sensor goal without a sensor on the board is refused", SandboxStore.problem(g).begins_with("This goal needs"))
+	var old := {"title": "Old share", "goal": {"type": "pop"}, "fixed": [{"part": "balloon", "x": 9, "y": 9, "rot": 0}],
+		"tray": [{"part": "plank", "count": 1}], "slots": 1}
+	var od := SandboxStore.remix_of(old, "OLD1")
+	_check("sandbox: an old share keeps its goal and has no theme", od["goal"] == {"type": "pop"} and not SandboxStore.to_level(od).has("theme"))
+	PartRegistry.ensure_loaded()
+	var ids := PartRegistry.player_ids()
+	_check("sandbox: every player part is offered, internal ones are not", ids.has("cannon") and ids.has("lens") and not ids.has("cannonball"))
 
 
 ## Rope drawing (item 25): a drawn path becomes ordinary rope placements. Every rope line in every
@@ -177,7 +261,7 @@ func _test_rope_drawer() -> void:
 ## Rope snap points + auto-aim (the editor and the simulation share these helpers).
 func _test_rope_snap() -> void:
 	var Rope: GDScript = load("res://scripts/parts/rope.gd")
-	var level := LevelData.load_from_file("res://levels/campaign/007.json")
+	var level := Campaign.load_level(Campaign.number_of("c007"))  # Wrecking ball, by its stable id
 	var sim := Simulation.new()
 	root.add_child(sim)
 	sim.load_level(level)

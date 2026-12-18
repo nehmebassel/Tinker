@@ -59,6 +59,49 @@ static func is_unlocked(number: int, save: SaveData) -> bool:
 	return save.is_solved(number - 1)
 
 
+## Stable id ("c001", "c101", ...) of level `number`, or "" when there is no such level.
+## Save files and server rows key progress by id, so renumbering the campaign keeps them valid.
+static func id_of(number: int) -> String:
+	var e := entry(number)
+	return str(e["id"]) if not e.is_empty() else ""
+
+
+## Current number of the level with this id, or 0 when no level has it (retired).
+static func number_of(id: String) -> int:
+	for w in worlds():
+		for l in w["levels"]:
+			if str(l["id"]) == id:
+				return int(l["number"])
+	return 0
+
+
+## The current level that took over a retired id ("replaces" in index.json), or "".
+static func replaced_by(old_id: String) -> String:
+	for w in worlds():
+		for l in w["levels"]:
+			if str(l.get("replaces", "")) == old_id:
+				return str(l["id"])
+	return ""
+
+
+## Old saves and old server rows were keyed by the level NUMBER of the first campaign; the
+## first 40 ids are exactly those numbers ("c%03d"), so an old number maps to an id directly.
+static func legacy_id(old_number: int) -> String:
+	return "c%03d" % old_number
+
+
+## The last level of each world is a boss level against Vanta Krook.
+static func is_boss(number: int) -> bool:
+	return bool(entry(number).get("boss", false))
+
+
+static func world_name(world_number: int) -> String:
+	for w in worlds():
+		if int(w["number"]) == world_number:
+			return str(w.get("name", ""))
+	return ""
+
+
 static func world_of(number: int) -> int:
 	for w in worlds():
 		for l in w["levels"]:
