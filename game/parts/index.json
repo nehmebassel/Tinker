@@ -24,6 +24,16 @@
     "gate",
     "cart",
     "heavy_cart",
-    "push_coil"
+    "push_coil",
+    "battery",
+    "wire",
+    "bulb",
+    "button",
+    "timer",
+    "electromagnet",
+    "magnet",
+    "magnet_cart",
+    "gear_small",
+    "gear_large"
   ]
 }

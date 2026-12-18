@@ -18,8 +18,8 @@ Debug helper: `godot --headless --fixed-fps 60 --path game -s res://tests/trace_
 - [x] 27 Bouncing balls: rubber_ball, steel_ball, wood_ball (restitution / mass / ferrous / density)
 - [x] 15 Cannon (+ internal cannonball): angle in 15 degree steps, charge 1..3, fires at a delay, on a switch, or on circuit power
 - [x] 7-11 Speed gate (stopwatch + speed, `min_speed` goal via state `ok`), cart, heavy_cart, push_coil (Newton 3)
-- [ ] 21 Circuits: battery, wire, button, timer, bulb, wired switch; motor/fan/cannon as loads
-- [ ] 39 Motor speed, gears (small/large), magnets, magnet cart, electromagnet
+- [x] 21 Circuits: battery, wire, button, timer, bulb, wired switch; motor/fan/cannon as loads
+- [x] 39 Motor speed, gears (small/large), magnets, magnet cart, electromagnet
 - [ ] 17-20 Optics: laser, mirror, glass block, lens, prism, light sensor
 - [ ] 24 Pendulum
 - [ ] 13 Water tank (Archimedes)
@@ -30,3 +30,4 @@ Debug helper: `godot --headless --fixed-fps 60 --path game -s res://tests/trace_
 
 ## Tests
 - Group A: 9 new test levels, all pass; existing hashes unchanged.
+- Group B: 18 new test levels (circuits, button/timer, magnets, electromagnet, gears, motor speed), all pass; existing hashes unchanged (441 passed with --replays=5).

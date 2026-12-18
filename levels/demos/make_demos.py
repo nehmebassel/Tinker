@@ -37,6 +37,16 @@ DEMOS = {
     "cart": ("t_newton_carts", 4),
     "heavy_cart": ("t_newton_carts", 4),
     "push_coil": ("t_newton_carts", 4),
+    "battery": ("t_circuit_switch", 4),
+    "wire": ("t_circuit_switch", 4),
+    "bulb": ("t_circuit_switch", 4),
+    "button": ("t_button_cannon", 4),
+    "timer": ("t_timer_bulb", 4),
+    "electromagnet": ("t_electromagnet_pull", 4),
+    "magnet": ("t_magnet_steel", 4),
+    "magnet_cart": ("t_magnet_carts_repel", 4),
+    "gear_small": ("t_gears_ratio", 5),
+    "gear_large": ("t_gears_ratio", 5),
 }
 
 for part, (src, secs) in DEMOS.items():

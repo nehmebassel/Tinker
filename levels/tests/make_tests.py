@@ -198,6 +198,80 @@ level("t_newton_heavy_slow", "The heavy cart gets the same push but a third of t
       floor(0, 40, 5) + [P("cart", 18, 38), P("push_coil", 20, 38), P("heavy_cart", 22, 38)],
       {"type": "displaced", "index": 7, "min_dx": 80}, note="heavy cart recoils the other way")
 
+# ---------------------------------------------------------------- circuits (21)
+import math
+def aim(ax, ay, bx, by):
+    """rot step (15 degrees) that points from cell A to cell B."""
+    return int(round(math.degrees(math.atan2(by - ay, bx - ax)) / 15.0)) % 24
+
+def loop(extra=(), w2=True):
+    # battery at (10,30): - (9,30), + (11,30); bulb at (10,20): a (9,20), b (11,20)
+    f = [P("battery", 10, 30), P("bulb", 10, 20), P("wire", 11, 30, 18)]
+    if w2:
+        f.append(P("wire", 9, 30, 18))
+    return f + list(extra)
+
+level("t_circuit_bulb", "A closed loop lights the bulb",
+      loop(), {"type": "state", "index": 1, "key": "lit", "value": True}, note="battery -> wire -> bulb -> wire")
+level("t_circuit_open", "An open loop does not",
+      loop(w2=False), {"type": "state", "index": 1, "key": "lit", "value": True}, expect="stalled", note="open circuit")
+level("t_circuit_short", "A short circuit starves the bulb",
+      loop([P("wire", 9, 30, 0)]), {"type": "state", "index": 1, "key": "lit", "value": True}, expect="stalled", note="short circuit")
+# switch in series: battery upright at (6,30): - (6,29), + (6,31); switch (12,30): (10,30), (14,30); bulb (17,20): (16,20), (18,20)
+level("t_circuit_switch", "A ball lands on the switch and closes the loop",
+      [P("battery", 6, 30, 6), P("switch", 12, 30), P("bulb", 17, 20), P("wire", 6, 31, aim(6, 31, 10, 30)),
+       P("wire", 14, 30, aim(14, 30, 16, 20)), P("wire", 18, 20, aim(18, 20, 6, 29)), P("ball", 12, 24)],
+      {"type": "state", "index": 2, "key": "lit", "value": True}, note="ball -> switch -> circuit -> bulb")
+level("t_circuit_motor", "A battery drives a motor that turns a paddle",
+      [P("battery", 10, 30), P("motor", 20, 30), P("plank", 20, 30), P("wire", 11, 30, aim(11, 30, 19, 31)), P("wire", 19, 31, aim(19, 31, 9, 30))],
+      {"type": "rotated", "index": 2, "min_abs_rad": 1.5}, note="battery -> motor -> plank")
+level("t_circuit_motor_unwired", "A wired motor with a broken loop stays still",
+      [P("battery", 10, 30), P("motor", 20, 30), P("plank", 20, 30), P("wire", 11, 30, aim(11, 30, 19, 31))],
+      {"type": "rotated", "index": 2, "min_abs_rad": 1.5}, expect="stalled", note="open circuit -> motor off")
+level("t_button_cannon", "A ball holds the push button down and the cannon fires",
+      floor(0, 50, 5) + [P("cannon", 6, 48, 21, charge=1, delay=-1), P("basket", 26, 49), P("battery", 6, 40), P("button", 14, 40),
+                         P("ball", 14, 34), P("wire", 7, 40, 0), P("wire", 15, 40, 9), P("wire", 6, 49, 17)],
+      {"type": "basket", "count": 1}, note="ball -> button -> circuit -> cannon")
+level("t_timer_bulb", "A timer closes the loop after two seconds",
+      [P("battery", 10, 30), P("bulb", 10, 20), P("wire", 11, 30, 18), P("timer", 9, 25, 4), P("wire", 9, 30, aim(9, 30, 8, 25)), P("wire", 10, 25, aim(10, 25, 9, 20))],
+      {"type": "state", "index": 1, "key": "lit", "value": True}, note="timer (rot 4 = 2 s) -> bulb")
+
+# ---------------------------------------------------------------- magnets and electromagnets (39)
+def emag(ball, wired=True, turns=2):
+    f = floor(10, 40, 3) + [P(ball, 14, 38), P("electromagnet", 24, 38, 12, turns=turns), P("battery", 24, 30), P("wire", 25, 30, 6)]
+    if wired:
+        f.append(P("wire", 23, 30, 6))
+    return f
+level("t_electromagnet_pull", "A live electromagnet pulls the steel ball",
+      emag("steel_ball"), {"type": "displaced", "index": 3, "min_dx": 150}, note="battery -> electromagnet -> steel ball")
+level("t_electromagnet_off", "No current, no pull",
+      emag("steel_ball", wired=False), {"type": "displaced", "index": 3, "min_dx": 150}, expect="stalled", note="open circuit -> electromagnet off")
+level("t_electromagnet_wood", "Wood is not magnetic",
+      emag("wood_ball"), {"type": "displaced", "index": 3, "min_dx": 150}, expect="stalled", note="electromagnet ignores wood")
+level("t_magnet_steel", "A permanent magnet pulls the steel ball",
+      floor(10, 40, 3) + [P("steel_ball", 14, 38), P("magnet", 24, 38, 12)],
+      {"type": "displaced", "index": 3, "min_dx": 150}, note="magnet -> steel ball")
+level("t_magnet_carts_repel", "Like poles push the magnet carts apart",
+      floor(0, 40, 5) + [P("magnet_cart", 19, 38, 0), P("magnet_cart", 23, 38, 12)],
+      {"type": "displaced", "index": 5, "min_dx": -150}, note="magnet cart <-> magnet cart (repel)")
+level("t_magnet_carts_attract", "Unlike poles pull the magnet carts together",
+      floor(0, 40, 5) + [P("magnet_cart", 16, 38, 0), P("magnet_cart", 24, 38, 0)],
+      {"type": "displaced", "index": 5, "min_dx": 40}, note="magnet cart <-> magnet cart (attract)")
+
+# ---------------------------------------------------------------- gears and motor speed (39)
+level("t_gears_ratio", "A small gear drives a large one at half speed",
+      [P("motor", 12, 20), P("gear_small", 12, 20), P("gear_large", 18, 20), P("plank", 18, 20)],
+      {"type": "rotated", "index": 3, "min_abs_rad": 1.5}, note="motor -> small gear -> large gear -> plank")
+level("t_gears_jam", "Two motors fighting through the gears jam them",
+      [P("motor", 12, 20), P("gear_small", 12, 20), P("motor", 18, 20), P("gear_large", 18, 20), P("plank", 18, 20)],
+      {"type": "rotated", "index": 4, "min_abs_rad": 1.5}, expect="stalled", note="gear train jam")
+level("t_motor_fast", "Motor speed setting 3 spins twice as fast",
+      [P("motor", 20, 30, 0, level=3), P("plank", 20, 30)],
+      {"type": "rotated", "index": 1, "min_abs_rad": 1.0}, note="motor level 3")
+level("t_motor_slow", "Motor speed setting 1 spins at half speed",
+      [P("motor", 20, 30, 0, level=1), P("plank", 20, 30)],
+      {"type": "rotated", "index": 1, "min_abs_rad": 1.0}, note="motor level 1")
+
 for l in levels:
     with open(os.path.join(OUT, l["id"] + ".json"), "w") as f:
         json.dump(l, f, indent=2)

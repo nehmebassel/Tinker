@@ -19,5 +19,23 @@
     "plank",
     "pulley",
     "conveyor"
+  ],
+  "electric": {
+    "role": "load",
+    "terminals": [
+      [
+        -24,
+        24
+      ],
+      [
+        24,
+        24
+      ]
+    ]
+  },
+  "levels": [
+    0.5,
+    1.0,
+    2.0
   ]
 }

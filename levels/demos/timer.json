@@ -1,0 +1,56 @@
+{
+  "id": "demo-timer",
+  "title": "A timer closes the loop after two seconds",
+  "hint": "timer (rot 4 = 2 s) -> bulb",
+  "test": true,
+  "goal": {
+    "type": "state",
+    "index": 1,
+    "key": "lit",
+    "value": true
+  },
+  "fixed": [
+    {
+      "part": "battery",
+      "x": 10,
+      "y": 30,
+      "rot": 0
+    },
+    {
+      "part": "bulb",
+      "x": 10,
+      "y": 20,
+      "rot": 0
+    },
+    {
+      "part": "wire",
+      "x": 11,
+      "y": 30,
+      "rot": 18
+    },
+    {
+      "part": "timer",
+      "x": 9,
+      "y": 25,
+      "rot": 4
+    },
+    {
+      "part": "wire",
+      "x": 9,
+      "y": 30,
+      "rot": 17
+    },
+    {
+      "part": "wire",
+      "x": 10,
+      "y": 25,
+      "rot": 17
+    }
+  ],
+  "tray": [],
+  "slots": 0,
+  "reference_solution": [],
+  "expect": "goal",
+  "demo_seconds": 4,
+  "source": "t_timer_bulb"
+}

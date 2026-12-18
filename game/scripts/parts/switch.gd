@@ -14,6 +14,9 @@ var toggles: int = 0
 var running: bool = false
 var _plate: Area2D
 var _empty_ticks: int = 0
+var occupied: bool = false  # something rests on the plate right now
+var wired: bool = false  # part of a circuit: then it opens/closes the loop instead of toggling a target
+var closed_at_start: bool = false
 const REARM_TICKS := 20
 
 
@@ -29,6 +32,7 @@ func configure(p_def: Dictionary) -> void:
 	cs.shape = slab
 	cs.position = Vector2(0, size.y / 2.0 - 5.0)
 	add_child(cs)
+	closed_at_start = bool(PartFactory.state_of(self, "closed", false))
 	_plate = Area2D.new()
 	_plate.name = "Plate"
 	_plate.monitorable = false
@@ -52,6 +56,18 @@ func on_attach(sim: Node) -> void:
 			target = m
 
 
+## Wired into a circuit (Circuit.build): the switch now opens and closes the loop; each press
+## flips it. It no longer toggles a remote target.
+func set_wired(w: bool) -> void:
+	wired = w
+	if w:
+		target = null
+
+
+func circuit_closed(_tick: int) -> bool:
+	return closed_at_start != (toggles % 2 == 1)
+
+
 func get_link_target() -> Node2D:
 	return target
 
@@ -59,13 +75,14 @@ func get_link_target() -> Node2D:
 func set_running(p_running: bool) -> void:
 	running = p_running
 	pressed = false
+	occupied = false
 	_empty_ticks = 0
 
 
 func _physics_process(_delta: float) -> void:
 	if not running:
 		return
-	var occupied := false
+	occupied = false
 	for body in PartFactory.sorted_bodies(_plate):
 		if body is RigidBody2D and not body.freeze:
 			occupied = true

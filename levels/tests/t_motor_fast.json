@@ -1,0 +1,32 @@
+{
+  "id": "t_motor_fast",
+  "title": "Motor speed setting 3 spins twice as fast",
+  "hint": "motor level 3",
+  "test": true,
+  "goal": {
+    "type": "rotated",
+    "index": 1,
+    "min_abs_rad": 1.0
+  },
+  "fixed": [
+    {
+      "part": "motor",
+      "x": 20,
+      "y": 30,
+      "rot": 0,
+      "state": {
+        "level": 3
+      }
+    },
+    {
+      "part": "plank",
+      "x": 20,
+      "y": 30,
+      "rot": 0
+    }
+  ],
+  "tray": [],
+  "slots": 0,
+  "reference_solution": [],
+  "expect": "goal"
+}

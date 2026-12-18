@@ -22,5 +22,18 @@
     "balloon",
     "mouse",
     "plank"
-  ]
+  ],
+  "electric": {
+    "role": "load",
+    "terminals": [
+      [
+        -24,
+        24
+      ],
+      [
+        24,
+        24
+      ]
+    ]
+  }
 }

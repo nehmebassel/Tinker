@@ -1,0 +1,59 @@
+{
+  "id": "t_magnet_carts_attract",
+  "title": "Unlike poles pull the magnet carts together",
+  "hint": "magnet cart <-> magnet cart (attract)",
+  "test": true,
+  "goal": {
+    "type": "displaced",
+    "index": 5,
+    "min_dx": 40
+  },
+  "fixed": [
+    {
+      "part": "plank",
+      "x": 5,
+      "y": 40,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 15,
+      "y": 40,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 25,
+      "y": 40,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 35,
+      "y": 40,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 45,
+      "y": 40,
+      "rot": 0
+    },
+    {
+      "part": "magnet_cart",
+      "x": 16,
+      "y": 38,
+      "rot": 0
+    },
+    {
+      "part": "magnet_cart",
+      "x": 24,
+      "y": 38,
+      "rot": 0
+    }
+  ],
+  "tray": [],
+  "slots": 0,
+  "reference_solution": [],
+  "expect": "goal"
+}

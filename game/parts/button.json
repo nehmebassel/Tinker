@@ -1,0 +1,36 @@
+{
+  "id": "button",
+  "name": "Push button",
+  "group": "connector",
+  "description": "Closes the circuit only while something presses it.",
+  "science": "A momentary switch: the loop is closed only while the plate is held down.",
+  "body": "static",
+  "shape": {
+    "type": "rect",
+    "w": 72,
+    "h": 24
+  },
+  "color": "#ff5d73",
+  "script": "res://scripts/parts/button.gd",
+  "momentary": true,
+  "electric": {
+    "role": "switch",
+    "terminals": [
+      [
+        -36,
+        0
+      ],
+      [
+        36,
+        0
+      ]
+    ]
+  },
+  "interacts_with": [
+    "ball",
+    "bucket",
+    "mouse",
+    "wire"
+  ],
+  "anchors": []
+}

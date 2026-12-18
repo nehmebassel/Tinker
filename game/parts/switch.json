@@ -20,5 +20,18 @@
     "fan",
     "motor",
     "conveyor"
-  ]
+  ],
+  "electric": {
+    "role": "switch",
+    "terminals": [
+      [
+        -48,
+        0
+      ],
+      [
+        48,
+        0
+      ]
+    ]
+  }
 }

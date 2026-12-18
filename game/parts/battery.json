@@ -1,0 +1,40 @@
+{
+  "id": "battery",
+  "name": "Battery",
+  "group": "connector",
+  "description": "Pushes current round a closed loop of wire. Two in a row give twice the push.",
+  "science": "A circuit only works as a closed loop: current leaves the + end, passes through the loads and comes back to the - end. Wire the ends straight together and it is a short circuit: nothing else gets power.",
+  "body": "static",
+  "shape": {
+    "type": "rect",
+    "w": 48,
+    "h": 24
+  },
+  "color": "#ffd166",
+  "script": "res://scripts/parts/battery.gd",
+  "electric": {
+    "role": "source",
+    "terminals": [
+      [
+        -24,
+        0
+      ],
+      [
+        24,
+        0
+      ]
+    ]
+  },
+  "interacts_with": [
+    "wire",
+    "bulb",
+    "motor",
+    "fan",
+    "electromagnet",
+    "cannon",
+    "switch",
+    "button",
+    "timer"
+  ],
+  "anchors": []
+}

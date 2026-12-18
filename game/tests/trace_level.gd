@@ -35,7 +35,10 @@ func _run(path: String, every: int, only: Array) -> void:
 			var line := "t=%d" % t
 			for i in sim.parts.size():
 				if only.is_empty() or i in only:
-					line += " | " + sim.parts[i].snapshot()
+					var q: Node = sim.parts[i]
+					line += " | " + q.snapshot()
+					if q is RigidBody2D:
+						line += " [v=%.1f w=%.3f]" % [q.linear_velocity.length(), q.angular_velocity]
 			print(line)
 	print("END ", done[1])
 	quit()

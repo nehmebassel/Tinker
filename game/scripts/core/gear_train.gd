@@ -27,6 +27,10 @@ static func build(sim: Node) -> GearTrain:
 		g.drivers.append(m)
 		if m != null:
 			m.attached = gi
+			# The motor sits behind its gear: whatever the gear drives (a pinned plank) must not
+			# collide with the motor's hub.
+			m.collision_layer = 0
+			m.collision_mask = 0
 	for i in g.gears.size():
 		for j in range(i + 1, g.gears.size()):
 			var a: Node2D = g.gears[i]

@@ -38,6 +38,20 @@ func configure(p_def: Dictionary) -> void:
 	queue_redraw()
 
 
+var wired: bool = false
+
+
+func set_wired(w: bool) -> void:
+	wired = w
+	if w and on:
+		toggle()
+
+
+func set_power(p_on: bool, _current: int) -> void:
+	if p_on != on:
+		toggle()
+
+
 func toggle() -> void:
 	on = not on
 	queue_redraw()

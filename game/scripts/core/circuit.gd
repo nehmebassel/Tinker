@@ -8,8 +8,8 @@ extends RefCounted
 ## Parts take part through an "electric" block in their JSON:
 ##   {"role": "source" | "load" | "switch" | "wire", "terminals": [[x, y], [x, y]]}
 ## Terminals are local pixel offsets (multiples of 24, so they land on cell centres).
-##   * wire   : its two ends snap to the nearest other terminal within SNAP_PX (like a rope end),
-##              otherwise stay where they are; wire ends within JOIN_PX of each other join.
+##   * wire   : placed like a rope: end A on the terminal at its cell, end B on the terminal it is
+##              aimed at (15 degree steps). See build().
 ##   * terminals of different parts within JOIN_PX of each other touch (a bulb set on a battery).
 ##   * switch : closed when node.circuit_closed(tick) is true (switch plate, button, timer).
 ## A load is POWERED when, for some source, one load terminal reaches the source's + side and the
@@ -20,6 +20,9 @@ extends RefCounted
 
 const SNAP_PX := 40.0
 const JOIN_PX := 14.0
+const AIM_DEG := 30
+const REACH_PX := 384.0  # 16 cells
+const FREE_PX := 96.0  # a wire aimed at nothing sticks out 4 cells
 
 var elements: Array = []  # {node, role, a, b} a/b = point ids
 var _n_points := 0
@@ -47,29 +50,41 @@ static func build(sim: Node) -> Circuit:
 		c.elements.append(e)
 	if c.elements.is_empty() and wires.is_empty():
 		return null
-	var n_fixed := pts.size()
-	# Wires: each end snaps to the nearest non-wire terminal (lowest id on ties).
+	# Wires, in creation order. End A snaps to the nearest terminal within SNAP_PX of the wire's
+	# cell. End B goes to the terminal BEST ALIGNED with the wire's facing (smallest angle, whole
+	# degrees; ties: nearest, then lowest id) within AIM_DEG and REACH_PX. Earlier wires' ends are
+	# terminals too, so wires can be chained into corners.
 	for w in wires:
-		var ends: Array = w.raw_ends()
-		var e := {"node": w, "role": "wire", "a": -1, "b": -1}
-		var snapped: Array = []
-		for k in 2:
-			var best := -1
-			var bd := SNAP_PX
-			for i in n_fixed:
-				var dd: float = pts[i].distance_to(ends[k])
-				if dd < bd - 0.001:
-					bd = dd
-					best = i
-			var pos: Vector2 = pts[best] if best >= 0 else ends[k]
-			snapped.append(pos)
-			pts.append(pos)
-			owner_of.append(c.elements.size())
-			if k == 0:
-				e["a"] = pts.size() - 1
-			else:
-				e["b"] = pts.size() - 1
-		w.set_ends(snapped[0], snapped[1])
+		var ei := c.elements.size()
+		var a_pos: Vector2 = w.global_position
+		var bd := SNAP_PX
+		for i in pts.size():
+			var dd: float = pts[i].distance_to(w.global_position)
+			if dd < bd - 0.001:
+				bd = dd
+				a_pos = pts[i]
+		var dir := Vector2.RIGHT.rotated(w.global_rotation)
+		var b_pos: Vector2 = a_pos + dir * FREE_PX
+		var best_dev := AIM_DEG + 1
+		var best_d := INF
+		for i in pts.size():
+			var v: Vector2 = pts[i] - a_pos
+			var dist := v.length()
+			if dist <= JOIN_PX or dist > REACH_PX:
+				continue
+			var dev := int(roundi(rad_to_deg(absf(dir.angle_to(v)))))
+			if dev > AIM_DEG:
+				continue
+			if dev < best_dev or (dev == best_dev and dist < best_d - 0.001):
+				best_dev = dev
+				best_d = dist
+				b_pos = pts[i]
+		var e := {"node": w, "role": "wire", "a": pts.size(), "b": pts.size() + 1}
+		pts.append(a_pos)
+		pts.append(b_pos)
+		owner_of.append(ei)
+		owner_of.append(ei)
+		w.set_ends(a_pos, b_pos)
 		c.elements.append(e)
 	c._n_points = pts.size()
 	c._base_parent.resize(c._n_points)
@@ -80,18 +95,27 @@ static func build(sim: Node) -> Circuit:
 		for j in range(i + 1, c._n_points):
 			if owner_of[i] != owner_of[j] and pts[i].distance_to(pts[j]) <= JOIN_PX:
 				_union(c._base_parent, i, j)
-	# Wired = shares a junction with another element.
+	# An element takes part in the circuit only when a terminal of it shares a junction with a wire
+	# or a battery. So a motor, fan or switch that merely sits next to another one (every level
+	# before circuits existed) keeps behaving exactly as before.
+	var live := {}
+	for e in c.elements:
+		if e["role"] == "wire" or e["role"] == "source":
+			live[_find(c._base_parent, int(e["a"]))] = true
+			live[_find(c._base_parent, int(e["b"]))] = true
 	for ei in c.elements.size():
 		var e: Dictionary = c.elements[ei]
 		var wired := false
-		for k in ["a", "b"]:
-			var r := _find(c._base_parent, int(e[k]))
-			for i in c._n_points:
-				if owner_of[i] != ei and _find(c._base_parent, i) == r:
-					wired = true
-					break
-			if wired:
-				break
+		if e["role"] == "wire":
+			wired = true
+		elif e["role"] == "source":
+			for k in ["a", "b"]:
+				var r := _find(c._base_parent, int(e[k]))
+				for i in c._n_points:
+					if owner_of[i] != ei and _find(c._base_parent, i) == r:
+						wired = true
+		else:
+			wired = live.has(_find(c._base_parent, int(e["a"]))) or live.has(_find(c._base_parent, int(e["b"])))
 		e["wired"] = wired
 		if e["node"].has_method("set_wired"):
 			e["node"].set_wired(wired)

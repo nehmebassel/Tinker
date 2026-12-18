@@ -1,0 +1,36 @@
+{
+  "id": "t_circuit_open",
+  "title": "An open loop does not",
+  "hint": "open circuit",
+  "test": true,
+  "goal": {
+    "type": "state",
+    "index": 1,
+    "key": "lit",
+    "value": true
+  },
+  "fixed": [
+    {
+      "part": "battery",
+      "x": 10,
+      "y": 30,
+      "rot": 0
+    },
+    {
+      "part": "bulb",
+      "x": 10,
+      "y": 20,
+      "rot": 0
+    },
+    {
+      "part": "wire",
+      "x": 11,
+      "y": 30,
+      "rot": 18
+    }
+  ],
+  "tray": [],
+  "slots": 0,
+  "reference_solution": [],
+  "expect": "stalled"
+}

@@ -1,0 +1,42 @@
+{
+  "id": "electromagnet",
+  "name": "Electromagnet",
+  "group": "mover",
+  "description": "A coil round an iron core. Pulls iron only while current flows through it.",
+  "science": "Current in a coil makes a magnetic field. More turns or more current make it stronger; cut the current and the pull stops.",
+  "body": "static",
+  "shape": {
+    "type": "rect",
+    "w": 48,
+    "h": 36
+  },
+  "color": "#b5838d",
+  "script": "res://scripts/parts/magnet.gd",
+  "electro": true,
+  "strength": 1.0,
+  "reach": 360.0,
+  "state": {
+    "turns": 2
+  },
+  "electric": {
+    "role": "load",
+    "terminals": [
+      [
+        -24,
+        24
+      ],
+      [
+        24,
+        24
+      ]
+    ]
+  },
+  "interacts_with": [
+    "steel_ball",
+    "cannonball",
+    "magnet_cart",
+    "battery",
+    "wire"
+  ],
+  "anchors": []
+}

@@ -1,0 +1,41 @@
+{
+  "id": "t_circuit_motor_unwired",
+  "title": "A wired motor with a broken loop stays still",
+  "hint": "open circuit -> motor off",
+  "test": true,
+  "goal": {
+    "type": "rotated",
+    "index": 2,
+    "min_abs_rad": 1.5
+  },
+  "fixed": [
+    {
+      "part": "battery",
+      "x": 10,
+      "y": 30,
+      "rot": 0
+    },
+    {
+      "part": "motor",
+      "x": 20,
+      "y": 30,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 20,
+      "y": 30,
+      "rot": 0
+    },
+    {
+      "part": "wire",
+      "x": 11,
+      "y": 30,
+      "rot": 0
+    }
+  ],
+  "tray": [],
+  "slots": 0,
+  "reference_solution": [],
+  "expect": "stalled"
+}
