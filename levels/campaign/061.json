@@ -1,0 +1,66 @@
+{
+  "id": "c144",
+  "title": "Bounce pad",
+  "hint": "Rubber bounces back almost as high as it fell. Give it something to bounce off.",
+  "teaches": "elastic bounce",
+  "goal": {
+    "type": "displaced",
+    "min_dx": 700,
+    "index": 3
+  },
+  "fixed": [
+    {
+      "part": "plank",
+      "x": 5,
+      "y": 50,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 15,
+      "y": 50,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 25,
+      "y": 50,
+      "rot": 0
+    },
+    {
+      "part": "rubber_ball",
+      "x": 12,
+      "y": 22,
+      "rot": 0
+    },
+    {
+      "part": "basket",
+      "x": 30,
+      "y": 49,
+      "rot": 0
+    }
+  ],
+  "tray": [
+    {
+      "part": "plank",
+      "count": 1
+    }
+  ],
+  "slots": 1,
+  "reference_solution": [
+    {
+      "part": "plank",
+      "x": 12,
+      "y": 30,
+      "rot": 3
+    }
+  ],
+  "expect": "goal",
+  "world": 6,
+  "number": 61,
+  "note": {
+    "title": "Bouncing",
+    "law": "Elastic collisions",
+    "text": "A rubber ball gives back most of its energy when it bounces; a steel one hardly bounces on a hard floor. Tennis balls are tested by dropping them."
+  }
+}

@@ -1,0 +1,72 @@
+{
+  "id": "c128",
+  "title": "Like poles",
+  "hint": "Two magnets push apart when the same ends face each other.",
+  "teaches": "like poles repel",
+  "goal": {
+    "type": "displaced",
+    "min_dx": -150,
+    "index": 5
+  },
+  "fixed": [
+    {
+      "part": "plank",
+      "x": 5,
+      "y": 40,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 15,
+      "y": 40,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 25,
+      "y": 40,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 35,
+      "y": 40,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 45,
+      "y": 40,
+      "rot": 0
+    },
+    {
+      "part": "magnet_cart",
+      "x": 19,
+      "y": 38,
+      "rot": 0
+    }
+  ],
+  "tray": [
+    {
+      "part": "magnet_cart",
+      "count": 1
+    }
+  ],
+  "slots": 1,
+  "reference_solution": [
+    {
+      "part": "magnet_cart",
+      "x": 23,
+      "y": 38,
+      "rot": 12
+    }
+  ],
+  "expect": "goal",
+  "world": 5,
+  "number": 47,
+  "note": {
+    "title": "Magnetic poles",
+    "law": "Like poles repel",
+    "text": "Every magnet has a north and a south end. Same ends push apart and opposite ends pull together; maglev trains float this way."
+  }
+}

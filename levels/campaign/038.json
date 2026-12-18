@@ -1,102 +1,106 @@
 {
-  "id": "c038",
-  "world": 4,
-  "number": 38,
-  "title": "Winch it up",
-  "hint": "A ball on the switch starts the winch. Get it there.",
-  "teaches": "switch + motor winch",
+  "id": "c124",
+  "title": "Double the pull",
+  "hint": "A moving pulley shares the load between two ropes. Hang the counterweight.",
+  "teaches": "mechanical advantage",
   "goal": {
-    "type": "pop"
+    "type": "displaced",
+    "min_dy": -48,
+    "index": 3
   },
   "fixed": [
     {
       "part": "pulley",
-      "x": 22,
-      "y": 8,
-      "rot": 0
-    },
-    {
-      "part": "motor",
-      "x": 22,
-      "y": 8,
-      "rot": 0,
-      "state": {
-        "on": false
-      }
-    },
-    {
-      "part": "bucket",
-      "x": 22,
-      "y": 34,
-      "rot": 0
-    },
-    {
-      "part": "rope",
-      "x": 22,
-      "y": 29,
-      "rot": 18
-    },
-    {
-      "part": "balloon",
       "x": 16,
+      "y": 8,
+      "rot": 0
+    },
+    {
+      "part": "pulley",
+      "x": 24,
+      "y": 8,
+      "rot": 0
+    },
+    {
+      "part": "pulley_block",
+      "x": 20,
+      "y": 22,
+      "rot": 0
+    },
+    {
+      "part": "steel_ball",
+      "x": 20,
       "y": 30,
       "rot": 0
     },
     {
       "part": "rope",
       "x": 16,
-      "y": 32,
-      "rot": 23
+      "y": 8,
+      "rot": 5
     },
     {
-      "part": "candle",
-      "x": 14,
-      "y": 16,
-      "rot": 12
+      "part": "rope",
+      "x": 20,
+      "y": 22,
+      "rot": 19
     },
     {
-      "part": "plank",
-      "x": 38,
-      "y": 24,
-      "rot": 22
+      "part": "rope",
+      "x": 24,
+      "y": 18,
+      "rot": 18
     },
     {
-      "part": "ball",
-      "x": 40,
-      "y": 21,
-      "rot": 0
-    },
-    {
-      "part": "switch",
-      "x": 32,
-      "y": 43,
-      "rot": 0
+      "part": "rope",
+      "x": 20,
+      "y": 30,
+      "rot": 18
     },
     {
       "part": "plank",
-      "x": 32,
-      "y": 45,
+      "x": 9,
+      "y": 40,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 19,
+      "y": 40,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 29,
+      "y": 40,
       "rot": 0
     }
   ],
   "tray": [
     {
-      "part": "plank",
+      "part": "ball",
       "count": 1
     },
     {
-      "part": "ball",
+      "part": "wood_ball",
       "count": 1
     }
   ],
   "slots": 1,
   "reference_solution": [
     {
-      "part": "plank",
-      "x": 32,
-      "y": 30,
+      "part": "ball",
+      "x": 24,
+      "y": 18,
       "rot": 0
     }
   ],
-  "expect": "goal"
+  "expect": "goal",
+  "world": 4,
+  "number": 38,
+  "note": {
+    "title": "Moving pulleys",
+    "law": "Mechanical advantage",
+    "text": "A pulley that moves with the load halves the pull you need, but you pull twice as far. Cranes stack many pulleys to lift tonnes."
+  }
 }

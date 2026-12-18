@@ -1,79 +1,77 @@
 {
-  "id": "c017",
-  "world": 2,
-  "number": 17,
-  "title": "Guard cat",
-  "hint": "The cat sleeps by the cheese. Scare it off before the mouse arrives.",
-  "teaches": "actors + slots",
+  "id": "c109",
+  "title": "Light switch",
+  "hint": "The loop has a gap. A switch closes it when something lands on it.",
+  "teaches": "a switch in the loop",
   "goal": {
-    "type": "cheese"
+    "type": "state",
+    "key": "lit",
+    "value": true,
+    "index": 1
   },
   "fixed": [
     {
-      "part": "plank",
-      "x": 5,
-      "y": 44,
-      "rot": 0
+      "part": "battery",
+      "x": 6,
+      "y": 30,
+      "rot": 6
     },
     {
-      "part": "plank",
-      "x": 12,
-      "y": 44,
-      "rot": 0
-    },
-    {
-      "part": "plank",
+      "part": "bulb",
       "x": 17,
-      "y": 46,
+      "y": 20,
       "rot": 0
     },
     {
-      "part": "basket",
-      "x": 27,
-      "y": 46,
-      "rot": 0
+      "part": "wire",
+      "x": 6,
+      "y": 31,
+      "rot": 23
     },
     {
-      "part": "cheese",
-      "x": 27,
-      "y": 44,
-      "rot": 0
+      "part": "wire",
+      "x": 14,
+      "y": 30,
+      "rot": 19
     },
     {
-      "part": "mouse",
-      "x": 3,
-      "y": 42,
-      "rot": 0
+      "part": "wire",
+      "x": 18,
+      "y": 20,
+      "rot": 10
     },
     {
-      "part": "cat",
+      "part": "ball",
       "x": 12,
-      "y": 42,
+      "y": 24,
       "rot": 0
     }
   ],
   "tray": [
     {
-      "part": "candle",
-      "count": 1
-    },
-    {
-      "part": "fan",
-      "count": 1
-    },
-    {
       "part": "switch",
+      "count": 1
+    },
+    {
+      "part": "wire",
       "count": 1
     }
   ],
   "slots": 1,
   "reference_solution": [
     {
-      "part": "candle",
+      "part": "switch",
       "x": 12,
-      "y": 38,
+      "y": 30,
       "rot": 0
     }
   ],
-  "expect": "goal"
+  "expect": "goal",
+  "world": 2,
+  "number": 17,
+  "note": {
+    "title": "Switches in a circuit",
+    "law": "Open and closed",
+    "text": "A switch is a gap you can close. Light switches in your house open and close the loop to the bulb."
+  }
 }

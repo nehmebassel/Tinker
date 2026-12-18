@@ -1,51 +1,75 @@
 {
-  "id": "c006",
-  "world": 1,
-  "number": 6,
-  "title": "Pop goes the balloon",
-  "hint": "Balloons float. Steer yours into the flame.",
-  "teaches": "floating bodies, second goal type",
+  "id": "c005",
+  "title": "Long way round",
+  "hint": "Small errors compound. Chain the fans.",
+  "teaches": "chains",
   "goal": {
-    "type": "pop"
+    "type": "basket",
+    "count": 1
   },
   "fixed": [
     {
-      "part": "candle",
-      "x": 30,
-      "y": 6,
-      "rot": 12
+      "part": "plank",
+      "x": 5,
+      "y": 14,
+      "rot": 0
+    },
+    {
+      "part": "ball",
+      "x": 5,
+      "y": 12,
+      "rot": 0
     },
     {
       "part": "plank",
-      "x": 22,
-      "y": 20,
+      "x": 18,
+      "y": 34,
+      "rot": 0
+    },
+    {
+      "part": "basket",
+      "x": 31,
+      "y": 50,
       "rot": 0
     }
   ],
   "tray": [
     {
-      "part": "balloon",
-      "count": 1
-    },
-    {
       "part": "fan",
       "count": 2
+    },
+    {
+      "part": "plank",
+      "count": 1
     }
   ],
   "slots": 3,
   "reference_solution": [
     {
-      "part": "balloon",
-      "x": 10,
-      "y": 50,
+      "part": "fan",
+      "x": 0,
+      "y": 12,
       "rot": 0
     },
     {
       "part": "fan",
-      "x": 6,
-      "y": 44,
-      "rot": 23
+      "x": 12,
+      "y": 32,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 28,
+      "y": 42,
+      "rot": 3
     }
   ],
-  "expect": "goal"
+  "expect": "goal",
+  "world": 1,
+  "number": 6,
+  "note": {
+    "title": "Chain reactions",
+    "law": "Energy transfer",
+    "text": "Each part hands its energy to the next. Dominoes topple a long line with one small tap."
+  }
 }

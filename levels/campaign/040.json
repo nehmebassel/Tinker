@@ -1,74 +1,72 @@
 {
-  "id": "c040",
-  "world": 4,
-  "number": 40,
-  "title": "Master rigger",
-  "hint": "Pulley, rope and timing. Two slots.",
-  "teaches": "world 4 finale",
+  "id": "c016",
+  "title": "Seesaw",
+  "hint": "A plank on a motor that is off is just a seesaw. Drop something on the other end.",
+  "teaches": "see-saw launch",
   "goal": {
-    "type": "basket",
-    "count": 1
+    "type": "caught",
+    "index": 2
   },
   "fixed": [
     {
-      "part": "plank",
-      "x": 38,
-      "y": 18,
-      "rot": 23
-    },
-    {
-      "part": "ball",
-      "x": 36,
-      "y": 16,
-      "rot": 0
-    },
-    {
-      "part": "plank",
-      "x": 17,
-      "y": 26,
-      "rot": 0
-    },
-    {
-      "part": "ball",
+      "part": "motor",
       "x": 20,
-      "y": 24,
+      "y": 36,
+      "rot": 0,
+      "state": {
+        "on": false
+      }
+    },
+    {
+      "part": "plank",
+      "x": 20,
+      "y": 36,
+      "rot": 0
+    },
+    {
+      "part": "cheese",
+      "x": 16,
+      "y": 34,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 11,
+      "y": 37,
       "rot": 0
     },
     {
       "part": "basket",
-      "x": 11,
-      "y": 44,
+      "x": 30,
+      "y": 36,
       "rot": 0
     }
   ],
   "tray": [
     {
-      "part": "pulley",
+      "part": "ball",
       "count": 1
     },
     {
-      "part": "rope",
-      "count": 1
-    },
-    {
-      "part": "spring",
+      "part": "plank",
       "count": 1
     }
   ],
-  "slots": 2,
+  "slots": 1,
   "reference_solution": [
     {
-      "part": "pulley",
+      "part": "ball",
       "x": 22,
-      "y": 4,
+      "y": 10,
       "rot": 0
-    },
-    {
-      "part": "rope",
-      "x": 36,
-      "y": 16,
-      "rot": 14
     }
   ],
-  "expect": "goal"
+  "expect": "goal",
+  "world": 4,
+  "number": 40,
+  "note": {
+    "title": "Seesaws",
+    "law": "Lever",
+    "text": "A plank on a pivot turns a push down on one end into a lift on the other. Seesaws and crowbars are levers."
+  }
 }

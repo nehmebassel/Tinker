@@ -1,0 +1,65 @@
+{
+  "id": "c134",
+  "title": "Over the wall",
+  "hint": "Aim the cannon. Steeper goes higher, flatter goes farther.",
+  "teaches": "launch angle",
+  "goal": {
+    "type": "basket",
+    "count": 1
+  },
+  "fixed": [
+    {
+      "part": "plank",
+      "x": 5,
+      "y": 50,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 15,
+      "y": 50,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 25,
+      "y": 50,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 16,
+      "y": 44,
+      "rot": 6
+    },
+    {
+      "part": "basket",
+      "x": 28,
+      "y": 49,
+      "rot": 0
+    }
+  ],
+  "tray": [
+    {
+      "part": "cannon",
+      "count": 1
+    }
+  ],
+  "slots": 1,
+  "reference_solution": [
+    {
+      "part": "cannon",
+      "x": 8,
+      "y": 32,
+      "rot": 19
+    }
+  ],
+  "expect": "goal",
+  "world": 6,
+  "number": 57,
+  "note": {
+    "title": "Launch angle",
+    "law": "Range",
+    "text": "Aim higher and it flies higher but lands closer; about 45 degrees goes farthest. Shot-putters aim close to that angle."
+  }
+}

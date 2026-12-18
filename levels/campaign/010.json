@@ -1,54 +1,29 @@
 {
-  "id": "c010",
-  "world": 1,
-  "number": 10,
-  "title": "Cat and mouse",
-  "hint": "The mouse wants the cheese. The cat wants the mouse. Cats hate candles.",
-  "teaches": "actors",
+  "id": "c009",
+  "title": "Paddle",
+  "hint": "A plank on a motor spins. Use it to whack the ball across.",
+  "teaches": "combinatorial toolbox",
   "goal": {
-    "type": "cheese"
+    "type": "basket",
+    "count": 1
   },
   "fixed": [
     {
       "part": "plank",
-      "x": 5,
-      "y": 44,
-      "rot": 0
+      "x": 6,
+      "y": 30,
+      "rot": 1
     },
     {
-      "part": "plank",
-      "x": 12,
-      "y": 44,
-      "rot": 0
-    },
-    {
-      "part": "plank",
-      "x": 17,
-      "y": 46,
+      "part": "ball",
+      "x": 6,
+      "y": 28,
       "rot": 0
     },
     {
       "part": "basket",
-      "x": 27,
-      "y": 46,
-      "rot": 0
-    },
-    {
-      "part": "cheese",
-      "x": 27,
-      "y": 44,
-      "rot": 0
-    },
-    {
-      "part": "mouse",
-      "x": 3,
-      "y": 42,
-      "rot": 0
-    },
-    {
-      "part": "cat",
-      "x": 10,
-      "y": 42,
+      "x": 28,
+      "y": 50,
       "rot": 0
     }
   ],
@@ -58,22 +33,35 @@
       "count": 1
     },
     {
-      "part": "fan",
+      "part": "motor",
       "count": 1
     },
     {
-      "part": "candle",
+      "part": "rope",
       "count": 1
     }
   ],
   "slots": 3,
   "reference_solution": [
     {
-      "part": "candle",
-      "x": 10,
-      "y": 38,
+      "part": "motor",
+      "x": 15,
+      "y": 36,
       "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 15,
+      "y": 36,
+      "rot": 6
     }
   ],
-  "expect": "goal"
+  "expect": "goal",
+  "world": 1,
+  "number": 10,
+  "note": {
+    "title": "Rotation",
+    "law": "Torque",
+    "text": "A spinning arm moves fastest at its tip. That is why bats and tennis rackets hit hard at the end."
+  }
 }

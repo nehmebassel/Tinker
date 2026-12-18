@@ -1,8 +1,25 @@
 {
+  "version": 2,
+  "legacy_ids": "old level number N (save version 1, server rows before v2) is id c%03d of N",
+  "retired": [
+    "c006",
+    "c010",
+    "c017",
+    "c018",
+    "c025",
+    "c029",
+    "c030",
+    "c032",
+    "c034",
+    "c035",
+    "c037",
+    "c039"
+  ],
   "worlds": [
     {
       "number": 1,
-      "name": "Workshop",
+      "name": "Attic workshop",
+      "idea": "Gravity and pushes",
       "levels": [
         {
           "number": 1,
@@ -30,237 +47,409 @@
         },
         {
           "number": 5,
-          "id": "c005",
-          "title": "Long way round",
+          "id": "c101",
+          "title": "Free fall",
           "file": "005.json"
         },
         {
           "number": 6,
-          "id": "c006",
-          "title": "Pop goes the balloon",
+          "id": "c005",
+          "title": "Long way round",
           "file": "006.json"
         },
         {
           "number": 7,
-          "id": "c007",
-          "title": "Wrecking ball",
+          "id": "c102",
+          "title": "Equal and opposite",
           "file": "007.json"
         },
         {
           "number": 8,
-          "id": "c008",
-          "title": "Switched off",
+          "id": "c103",
+          "title": "Heavy is slow",
           "file": "008.json"
         },
         {
           "number": 9,
-          "id": "c009",
-          "title": "Paddle",
+          "id": "c008",
+          "title": "Switched off",
           "file": "009.json"
         },
         {
           "number": 10,
-          "id": "c010",
-          "title": "Cat and mouse",
+          "id": "c009",
+          "title": "Paddle",
           "file": "010.json"
+        },
+        {
+          "number": 11,
+          "id": "c019",
+          "title": "Chain reaction",
+          "file": "011.json",
+          "boss": true
         }
       ]
     },
     {
       "number": 2,
-      "name": "Tight squeeze",
+      "name": "Glow lab",
+      "idea": "Light and electricity",
       "levels": [
         {
-          "number": 11,
-          "id": "c011",
-          "title": "Pick one",
-          "file": "011.json"
-        },
-        {
           "number": 12,
-          "id": "c012",
-          "title": "Two of three",
+          "id": "c104",
+          "title": "Mirror, mirror",
           "file": "012.json"
         },
         {
           "number": 13,
-          "id": "c013",
-          "title": "Headwind",
+          "id": "c105",
+          "title": "Light the wick",
           "file": "013.json"
         },
         {
           "number": 14,
-          "id": "c014",
-          "title": "Bridge",
+          "id": "c106",
+          "title": "Bent beam",
           "file": "014.json"
         },
         {
           "number": 15,
-          "id": "c015",
-          "title": "Two for one",
+          "id": "c107",
+          "title": "Red light only",
           "file": "015.json"
         },
         {
           "number": 16,
-          "id": "c016",
-          "title": "Seesaw",
+          "id": "c108",
+          "title": "Close the loop",
           "file": "016.json"
         },
         {
           "number": 17,
-          "id": "c017",
-          "title": "Guard cat",
+          "id": "c109",
+          "title": "Light switch",
           "file": "017.json"
         },
         {
           "number": 18,
-          "id": "c018",
-          "title": "Pop and drop",
+          "id": "c110",
+          "title": "Periscope",
           "file": "018.json"
         },
         {
           "number": 19,
-          "id": "c019",
-          "title": "Chain reaction",
+          "id": "c111",
+          "title": "Beam on a switch",
           "file": "019.json"
         },
         {
           "number": 20,
-          "id": "c020",
-          "title": "Dinner",
+          "id": "c112",
+          "title": "Burn the rope",
           "file": "020.json"
+        },
+        {
+          "number": 21,
+          "id": "c113",
+          "title": "Blue bends most",
+          "file": "021.json"
+        },
+        {
+          "number": 22,
+          "id": "c114",
+          "title": "Krook's light trap",
+          "file": "022.json",
+          "boss": true
         }
       ]
     },
     {
       "number": 3,
-      "name": "Menagerie",
+      "name": "Gull harbour",
+      "idea": "Water, air and critters",
       "levels": [
         {
-          "number": 21,
-          "id": "c021",
-          "title": "Double ramp",
-          "file": "021.json"
-        },
-        {
-          "number": 22,
-          "id": "c022",
-          "title": "Belt and braces",
-          "file": "022.json"
-        },
-        {
           "number": 23,
-          "id": "c023",
-          "title": "Catapult",
+          "id": "c013",
+          "title": "Headwind",
           "file": "023.json"
         },
         {
           "number": 24,
-          "id": "c024",
-          "title": "High switch",
+          "id": "c116",
+          "title": "Will it float?",
           "file": "024.json"
         },
         {
           "number": 25,
-          "id": "c025",
-          "title": "Wrecking ball II",
+          "id": "c117",
+          "title": "Squeeze",
           "file": "025.json"
         },
         {
           "number": 26,
-          "id": "c026",
-          "title": "Conveyor escape",
+          "id": "c118",
+          "title": "Through the hose",
           "file": "026.json"
         },
         {
           "number": 27,
-          "id": "c027",
-          "title": "Pop the right one",
+          "id": "c119",
+          "title": "Fizz pop",
           "file": "027.json"
         },
         {
           "number": 28,
-          "id": "c028",
-          "title": "Spring board",
-          "file": "028.json"
+          "id": "c120",
+          "title": "Bridge",
+          "file": "028.json",
+          "replaces": "c014"
         },
         {
           "number": 29,
-          "id": "c029",
-          "title": "Ceiling switch",
+          "id": "c023",
+          "title": "Catapult",
           "file": "029.json"
         },
         {
           "number": 30,
-          "id": "c030",
-          "title": "Grand finale",
-          "file": "030.json"
+          "id": "c121",
+          "title": "Dinner from above",
+          "file": "030.json",
+          "replaces": "c036"
+        },
+        {
+          "number": 31,
+          "id": "c143",
+          "title": "Cut the right rope",
+          "file": "031.json",
+          "replaces": "c027"
+        },
+        {
+          "number": 32,
+          "id": "c028",
+          "title": "Spring board",
+          "file": "032.json"
+        },
+        {
+          "number": 33,
+          "id": "c020",
+          "title": "Dinner",
+          "file": "033.json",
+          "boss": true
         }
       ]
     },
     {
       "number": 4,
-      "name": "Rigging",
+      "name": "Sky-high building site",
+      "idea": "Ropes, pulleys and swings",
       "levels": [
         {
-          "number": 31,
-          "id": "c031",
-          "title": "Wrecking line",
-          "file": "031.json"
-        },
-        {
-          "number": 32,
-          "id": "c032",
-          "title": "Mirror swing",
-          "file": "032.json"
-        },
-        {
-          "number": 33,
-          "id": "c033",
-          "title": "Rig it yourself",
-          "file": "033.json"
-        },
-        {
           "number": 34,
-          "id": "c034",
-          "title": "Pop and drop",
+          "id": "c007",
+          "title": "Wrecking ball",
           "file": "034.json"
         },
         {
           "number": 35,
-          "id": "c035",
-          "title": "Pop and drop II",
+          "id": "c031",
+          "title": "Wrecking line",
           "file": "035.json"
         },
         {
           "number": 36,
-          "id": "c036",
-          "title": "Dinner from above",
+          "id": "c033",
+          "title": "Rig it yourself",
           "file": "036.json"
         },
         {
           "number": 37,
-          "id": "c037",
-          "title": "Dinner from above II",
+          "id": "c123",
+          "title": "Swing low",
           "file": "037.json"
         },
         {
           "number": 38,
-          "id": "c038",
-          "title": "Winch it up",
+          "id": "c124",
+          "title": "Double the pull",
           "file": "038.json"
         },
         {
           "number": 39,
-          "id": "c039",
-          "title": "Winch it up II",
+          "id": "c125",
+          "title": "Corner ramp",
           "file": "039.json"
         },
         {
           "number": 40,
+          "id": "c016",
+          "title": "Seesaw",
+          "file": "040.json"
+        },
+        {
+          "number": 41,
+          "id": "c142",
+          "title": "Two for one",
+          "file": "041.json",
+          "replaces": "c015"
+        },
+        {
+          "number": 42,
+          "id": "c024",
+          "title": "High switch",
+          "file": "042.json"
+        },
+        {
+          "number": 43,
+          "id": "c038",
+          "title": "Winch it up",
+          "file": "043.json"
+        },
+        {
+          "number": 44,
           "id": "c040",
           "title": "Master rigger",
-          "file": "040.json"
+          "file": "044.json",
+          "boss": true
+        }
+      ]
+    },
+    {
+      "number": 5,
+      "name": "Clockwork castle",
+      "idea": "Gears and magnets",
+      "levels": [
+        {
+          "number": 45,
+          "id": "c126",
+          "title": "Gear up",
+          "file": "045.json"
+        },
+        {
+          "number": 46,
+          "id": "c127",
+          "title": "Steel follows",
+          "file": "046.json"
+        },
+        {
+          "number": 47,
+          "id": "c128",
+          "title": "Like poles",
+          "file": "047.json"
+        },
+        {
+          "number": 48,
+          "id": "c129",
+          "title": "Make a magnet",
+          "file": "048.json"
+        },
+        {
+          "number": 49,
+          "id": "c130",
+          "title": "Only steel sticks",
+          "file": "049.json"
+        },
+        {
+          "number": 50,
+          "id": "c131",
+          "title": "Motor on",
+          "file": "050.json"
+        },
+        {
+          "number": 51,
+          "id": "c022",
+          "title": "Belt and braces",
+          "file": "051.json"
+        },
+        {
+          "number": 52,
+          "id": "c012",
+          "title": "Two of three",
+          "file": "052.json"
+        },
+        {
+          "number": 53,
+          "id": "c141",
+          "title": "Pick one",
+          "file": "053.json",
+          "replaces": "c011"
+        },
+        {
+          "number": 54,
+          "id": "c026",
+          "title": "Conveyor escape",
+          "file": "054.json"
+        },
+        {
+          "number": 55,
+          "id": "c132",
+          "title": "Krook's clockwork",
+          "file": "055.json",
+          "boss": true
+        }
+      ]
+    },
+    {
+      "number": 6,
+      "name": "Star lab in orbit",
+      "idea": "Flight and sound",
+      "levels": [
+        {
+          "number": 56,
+          "id": "c133",
+          "title": "Fire!",
+          "file": "056.json"
+        },
+        {
+          "number": 57,
+          "id": "c134",
+          "title": "Over the wall",
+          "file": "057.json"
+        },
+        {
+          "number": 58,
+          "id": "c135",
+          "title": "Press to fire",
+          "file": "058.json"
+        },
+        {
+          "number": 59,
+          "id": "c136",
+          "title": "Sing it",
+          "file": "059.json"
+        },
+        {
+          "number": 60,
+          "id": "c137",
+          "title": "Ring the switch",
+          "file": "060.json"
+        },
+        {
+          "number": 61,
+          "id": "c144",
+          "title": "Bounce pad",
+          "file": "061.json"
+        },
+        {
+          "number": 62,
+          "id": "c139",
+          "title": "Starlight",
+          "file": "062.json"
+        },
+        {
+          "number": 63,
+          "id": "c021",
+          "title": "Double ramp",
+          "file": "063.json"
+        },
+        {
+          "number": 64,
+          "id": "c140",
+          "title": "Krook's last stand",
+          "file": "064.json",
+          "boss": true
         }
       ]
     }

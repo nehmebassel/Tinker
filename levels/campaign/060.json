@@ -1,0 +1,79 @@
+{
+  "id": "c137",
+  "title": "Ring the switch",
+  "hint": "The note is right, but nobody pressed play.",
+  "teaches": "sound chain",
+  "goal": {
+    "type": "state",
+    "key": "shattered",
+    "value": true,
+    "index": 4
+  },
+  "fixed": [
+    {
+      "part": "plank",
+      "x": 9,
+      "y": 40,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 19,
+      "y": 40,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 29,
+      "y": 40,
+      "rot": 0
+    },
+    {
+      "part": "tone_box",
+      "x": 10,
+      "y": 30,
+      "rot": 4,
+      "state": {
+        "on": false
+      }
+    },
+    {
+      "part": "wine_glass",
+      "x": 16,
+      "y": 30,
+      "rot": 0,
+      "state": {
+        "pitch": 5
+      }
+    },
+    {
+      "part": "ball",
+      "x": 10,
+      "y": 33,
+      "rot": 0
+    }
+  ],
+  "tray": [
+    {
+      "part": "switch",
+      "count": 1
+    }
+  ],
+  "slots": 1,
+  "reference_solution": [
+    {
+      "part": "switch",
+      "x": 10,
+      "y": 36,
+      "rot": 0
+    }
+  ],
+  "expect": "goal",
+  "world": 6,
+  "number": 60,
+  "note": {
+    "title": "Sound chains",
+    "law": "Sound is vibration",
+    "text": "Sound is air shaking back and forth. Speakers push air with a vibrating cone."
+  }
+}

@@ -1,10 +1,8 @@
 {
-  "id": "c034",
-  "world": 4,
-  "number": 34,
-  "title": "Pop and drop",
-  "hint": "A balloon holds the cheese up. Make it let go.",
-  "teaches": "candle pops balloon",
+  "id": "c007",
+  "title": "Wrecking ball",
+  "hint": "A rope ties two things together. Hang the ball from a pulley and let it swing.",
+  "teaches": "connectors",
   "goal": {
     "type": "basket",
     "count": 1
@@ -12,65 +10,66 @@
   "fixed": [
     {
       "part": "plank",
-      "x": 30,
-      "y": 10,
-      "rot": 0
+      "x": 9,
+      "y": 32,
+      "rot": 1
     },
     {
-      "part": "balloon",
-      "x": 30,
-      "y": 24,
-      "rot": 0
-    },
-    {
-      "part": "cheese",
-      "x": 30,
-      "y": 34,
-      "rot": 0
-    },
-    {
-      "part": "rope",
-      "x": 30,
-      "y": 34,
-      "rot": 18
-    },
-    {
-      "part": "basket",
-      "x": 30,
-      "y": 47,
+      "part": "ball",
+      "x": 12,
+      "y": 30,
       "rot": 0
     },
     {
       "part": "plank",
-      "x": 12,
-      "y": 30,
-      "rot": 2
+      "x": 25,
+      "y": 36,
+      "rot": 0
     },
     {
       "part": "ball",
-      "x": 10,
-      "y": 27,
+      "x": 22,
+      "y": 34,
+      "rot": 0
+    },
+    {
+      "part": "basket",
+      "x": 31,
+      "y": 50,
       "rot": 0
     }
   ],
   "tray": [
     {
-      "part": "candle",
+      "part": "rope",
       "count": 1
     },
     {
-      "part": "fan",
+      "part": "pulley",
       "count": 1
     }
   ],
-  "slots": 1,
+  "slots": 2,
   "reference_solution": [
     {
-      "part": "candle",
-      "x": 30,
-      "y": 14,
-      "rot": 12
+      "part": "pulley",
+      "x": 22,
+      "y": 16,
+      "rot": 0
+    },
+    {
+      "part": "rope",
+      "x": 12,
+      "y": 30,
+      "rot": 20
     }
   ],
-  "expect": "goal"
+  "expect": "goal",
+  "world": 4,
+  "number": 34,
+  "note": {
+    "title": "Pendulums",
+    "law": "Swinging",
+    "text": "A weight on a rope swings down, speeds up, and swings back up. Wrecking balls knock down walls this way."
+  }
 }

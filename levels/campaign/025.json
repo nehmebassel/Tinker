@@ -1,74 +1,47 @@
 {
-  "id": "c025",
-  "world": 3,
-  "number": 25,
-  "title": "Wrecking ball II",
-  "hint": "Same trick, one slot, three parts.",
-  "teaches": "rope with distractors",
+  "id": "c117",
+  "title": "Squeeze",
+  "hint": "Squash the air in the syringe to half its size.",
+  "teaches": "Boyle: pressure and volume",
   "goal": {
-    "type": "basket",
-    "count": 1
+    "type": "at_least",
+    "key": "pressure_pct",
+    "value": 200,
+    "index": 0
   },
   "fixed": [
     {
-      "part": "plank",
-      "x": 9,
-      "y": 32,
-      "rot": 1
-    },
-    {
-      "part": "ball",
-      "x": 12,
-      "y": 30,
-      "rot": 0
-    },
-    {
-      "part": "pulley",
-      "x": 22,
-      "y": 16,
-      "rot": 0
-    },
-    {
-      "part": "plank",
-      "x": 25,
-      "y": 36,
-      "rot": 0
-    },
-    {
-      "part": "ball",
-      "x": 22,
-      "y": 34,
-      "rot": 0
-    },
-    {
-      "part": "basket",
-      "x": 31,
-      "y": 50,
+      "part": "syringe",
+      "x": 20,
+      "y": 40,
       "rot": 0
     }
   ],
   "tray": [
     {
-      "part": "rope",
+      "part": "rubber_ball",
       "count": 1
     },
     {
-      "part": "plank",
-      "count": 1
-    },
-    {
-      "part": "spring",
+      "part": "steel_ball",
       "count": 1
     }
   ],
   "slots": 1,
   "reference_solution": [
     {
-      "part": "rope",
-      "x": 12,
-      "y": 30,
-      "rot": 20
+      "part": "steel_ball",
+      "x": 20,
+      "y": 28,
+      "rot": 0
     }
   ],
-  "expect": "goal"
+  "expect": "goal",
+  "world": 3,
+  "number": 25,
+  "note": {
+    "title": "Squeezing air",
+    "law": "Boyle's law",
+    "text": "Squash air into half the space and it pushes back twice as hard. Bike pumps and car tyres work on this."
+  }
 }

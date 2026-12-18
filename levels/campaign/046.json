@@ -1,0 +1,60 @@
+{
+  "id": "c127",
+  "title": "Steel follows",
+  "hint": "Magnets pull iron and steel.",
+  "teaches": "magnetism",
+  "goal": {
+    "type": "displaced",
+    "min_dx": 150,
+    "index": 3
+  },
+  "fixed": [
+    {
+      "part": "plank",
+      "x": 15,
+      "y": 40,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 25,
+      "y": 40,
+      "rot": 0
+    },
+    {
+      "part": "plank",
+      "x": 35,
+      "y": 40,
+      "rot": 0
+    },
+    {
+      "part": "steel_ball",
+      "x": 14,
+      "y": 38,
+      "rot": 0
+    }
+  ],
+  "tray": [
+    {
+      "part": "magnet",
+      "count": 1
+    }
+  ],
+  "slots": 1,
+  "reference_solution": [
+    {
+      "part": "magnet",
+      "x": 24,
+      "y": 38,
+      "rot": 12
+    }
+  ],
+  "expect": "goal",
+  "world": 5,
+  "number": 46,
+  "note": {
+    "title": "Magnets",
+    "law": "Magnetism",
+    "text": "Magnets pull iron and steel without touching them. Fridge magnets and scrap-yard cranes use this pull."
+  }
+}

@@ -1,64 +1,55 @@
 {
-  "id": "c018",
-  "world": 2,
-  "number": 18,
-  "title": "Pop and drop",
-  "hint": "The cheese hangs from a balloon stuck under the ceiling. Pop it.",
-  "teaches": "rope goes slack",
+  "id": "c110",
+  "title": "Periscope",
+  "hint": "The sensor sits low and far away. Two mirrors can carry the beam down and across.",
+  "teaches": "two reflections",
   "goal": {
-    "type": "basket",
-    "count": 1
+    "type": "state",
+    "key": "ok",
+    "value": true,
+    "index": 1
   },
   "fixed": [
     {
-      "part": "plank",
-      "x": 10,
-      "y": 12,
+      "part": "laser",
+      "x": 6,
+      "y": 20,
       "rot": 0
     },
     {
-      "part": "balloon",
-      "x": 10,
-      "y": 30,
-      "rot": 0
-    },
-    {
-      "part": "cheese",
-      "x": 10,
-      "y": 42,
-      "rot": 0
-    },
-    {
-      "part": "rope",
-      "x": 10,
-      "y": 42,
-      "rot": 18
-    },
-    {
-      "part": "basket",
-      "x": 10,
-      "y": 50,
+      "part": "light_sensor",
+      "x": 32,
+      "y": 36,
       "rot": 0
     }
   ],
   "tray": [
     {
-      "part": "candle",
-      "count": 1
-    },
-    {
-      "part": "fan",
-      "count": 1
+      "part": "mirror",
+      "count": 2
     }
   ],
-  "slots": 1,
+  "slots": 2,
   "reference_solution": [
     {
-      "part": "candle",
-      "x": 10,
+      "part": "mirror",
+      "x": 20,
       "y": 20,
-      "rot": 12
+      "rot": 3
+    },
+    {
+      "part": "mirror",
+      "x": 20,
+      "y": 36,
+      "rot": 3
     }
   ],
-  "expect": "goal"
+  "expect": "goal",
+  "world": 2,
+  "number": 18,
+  "note": {
+    "title": "Periscope",
+    "law": "Law of reflection",
+    "text": "A mirror sends light off at the same angle it came in. Two tilted mirrors in a tube let submarine crews see above the waves."
+  }
 }

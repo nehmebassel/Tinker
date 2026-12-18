@@ -1,61 +1,53 @@
 {
-  "id": "c014",
-  "world": 2,
-  "number": 14,
-  "title": "Bridge",
-  "hint": "The mouse can't jump. Close the gap.",
-  "teaches": "bridging for actors",
+  "id": "c106",
+  "title": "Bent beam",
+  "hint": "Light bends when it enters glass, and can bounce inside it.",
+  "teaches": "refraction",
   "goal": {
-    "type": "cheese"
+    "type": "state",
+    "key": "ok",
+    "value": true,
+    "index": 1
   },
   "fixed": [
     {
-      "part": "plank",
-      "x": 5,
-      "y": 40,
-      "rot": 0
+      "part": "laser",
+      "x": 15,
+      "y": 13,
+      "rot": 3
     },
     {
-      "part": "plank",
-      "x": 25,
-      "y": 40,
-      "rot": 0
-    },
-    {
-      "part": "mouse",
-      "x": 3,
-      "y": 38,
-      "rot": 0
-    },
-    {
-      "part": "cheese",
-      "x": 28,
-      "y": 38,
+      "part": "light_sensor",
+      "x": 15,
+      "y": 27,
       "rot": 0
     }
   ],
   "tray": [
     {
-      "part": "plank",
+      "part": "glass_block",
       "count": 1
     },
     {
-      "part": "conveyor",
-      "count": 1
-    },
-    {
-      "part": "spring",
+      "part": "mirror",
       "count": 1
     }
   ],
   "slots": 1,
   "reference_solution": [
     {
-      "part": "plank",
-      "x": 15,
-      "y": 40,
-      "rot": 0
+      "part": "glass_block",
+      "x": 20,
+      "y": 20,
+      "rot": 6
     }
   ],
-  "expect": "goal"
+  "expect": "goal",
+  "world": 2,
+  "number": 14,
+  "note": {
+    "title": "Refraction",
+    "law": "Snell's law",
+    "text": "Light slows down in glass and bends as it goes in. Inside, it can bounce off the walls, which is how optical fibres carry internet signals."
+  }
 }
