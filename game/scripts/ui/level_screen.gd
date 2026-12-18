@@ -133,6 +133,9 @@ var tray_counts: Dictionary = {}
 var smoke_mode: bool = false
 var _shot_cards_dir: String = ""  # --shot-cards=dir: one PNG per part info card (docs / review)
 var shot_path: String = ""  # --shot=path: render the level, save a PNG, quit (for docs/CI)
+var _shot_number := 0  # --number=N with --shot: open the --level file as campaign level N (boss, world look)
+var _shot_win := false  # --shot-win with --shot: also save <path>_win.png once the run reaches the goal
+var _shot_theme := -1  # --shot-theme=N with --shot: open the --level file as a shared sandbox level with theme N
 
 ## Presentation events for anything that reacts to the run (crowd, hero/villain, music stingers):
 ## start, near_miss, chain, win, lose, idle. Observer-only: nothing listening may touch the simulation.
@@ -159,8 +162,21 @@ func _ready() -> void:
 			shot_path = a.trim_prefix("--shot=")
 		elif a.begins_with("--shot-cards="):
 			_shot_cards_dir = a.trim_prefix("--shot-cards=")
+		elif a.begins_with("--number="):
+			_shot_number = int(a.trim_prefix("--number="))
+		elif a == "--shot-win":
+			_shot_win = true
+		elif a.begins_with("--shot-theme="):
+			_shot_theme = int(a.trim_prefix("--shot-theme="))
 	_build_scene()
 	level_number = App.level_number if has_node("/root/App") else 0
+	if shot_path != "" and _shot_number > 0:
+		level_number = _shot_number
+	if shot_path != "" and _shot_theme >= 0 and has_node("/root/App"):
+		var raw = JSON.parse_string(FileAccess.get_file_as_string(level_path))
+		if raw is Dictionary:
+			raw["theme"] = _shot_theme
+			App.sandbox = {"mode": "shared", "code": "shot", "level": raw}
 	daily = App.daily if has_node("/root/App") else {}
 	var sb: Dictionary = App.sandbox if has_node("/root/App") else {}
 	if has_node("/root/App") and not App.watch.is_empty():
@@ -685,9 +701,21 @@ func _make_tray_item(part: String) -> Control:
 	item.add_theme_stylebox_override("panel", _round_style(Color("3a3758")))
 	item.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	item.set_meta("part", part)
+	# The icon lives in the tile's top band, clipped there: parts that draw past their shape (cart
+	# wheels, the push button's cap) never run into the name and count line below.
+	var icon_box := Control.new()  # PanelContainer stretches direct children; this keeps the band
+	icon_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var icon_clip := Control.new()
+	icon_clip.name = "IconClip"
+	icon_clip.clip_contents = true
+	icon_clip.position = Vector2(0, 0)
+	icon_clip.size = Vector2(220, 156)
+	icon_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	icon_box.add_child(icon_clip)
+	item.add_child(icon_box)
 	var holder := Node2D.new()
-	holder.position = Vector2(110, 78)
-	item.add_child(holder)
+	holder.position = Vector2(110, 80)
+	icon_clip.add_child(holder)
 	var preview := PartFactory.create(Placement.new(part, Vector2i.ZERO, 0), 9000, false)
 	if preview:
 		_disable_collisions(preview)
@@ -695,7 +723,7 @@ func _make_tray_item(part: String) -> Control:
 		var s: Dictionary = def["shape"]
 		var w: float = float(s.get("w", s.get("radius", 40) * 2.0))
 		var h: float = float(s.get("h", s.get("radius", 40) * 2.0))
-		var k: float = minf(170.0 / maxf(w, 1.0), 90.0 / maxf(h, 1.0))
+		var k: float = minf(170.0 / maxf(w, 1.0), 76.0 / maxf(h, 1.0))
 		preview.scale = Vector2(k, k)
 		holder.add_child(preview)
 	# "i" badge: what does this part do? (opens the info card with a live demo)
@@ -743,10 +771,20 @@ func _make_tray_item(part: String) -> Control:
 	count.name = "Count"
 	count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	count.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-	count.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	count.offset_top = -56
 	count.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	item.add_child(count)
+	# Name and count on a fixed band at the tile's foot, under the icon band (PanelContainer would
+	# stretch the label over the whole tile and centre the text on the icon).
+	count.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	count.offset_top = -58
+	count.offset_bottom = -6
+	count.clip_text = true
+	if str(PartRegistry.get_def(part).get("name", part)).length() > 9:
+		count.add_theme_font_size_override("font_size", 24)  # "Magnet cart  ×1" fits the tile
+	var count_box := Control.new()
+	count_box.name = "CountBox"
+	count_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	count_box.add_child(count)
+	item.add_child(count_box)
 	return item
 
 
@@ -755,7 +793,7 @@ func _refresh_tray_counts() -> void:
 		var part: String = item.get_meta("part")
 		var left: int = _tray_left(part)
 		var def := PartRegistry.get_def(part)
-		item.get_node("Count").text = ("%s  ∞" % def.get("name", part)) if mode == "edit" else ("%s  ×%d" % [def.get("name", part), left])
+		item.get_node("CountBox/Count").text = ("%s  ∞" % def.get("name", part)) if mode == "edit" else ("%s  ×%d" % [def.get("name", part), left])
 		item.modulate.a = 1.0 if left > 0 else 0.4
 
 
@@ -1738,7 +1776,7 @@ func _is_boss_level() -> bool:
 
 ## A sandbox level's chosen look (0 = picked by its title, 1..6 = a campaign world's backdrop).
 func _sandbox_theme() -> int:
-	if not _has_app():
+	if not has_node("/root/App"):  # _has_app() is campaign/daily only
 		return 0
 	match mode:
 		"edit", "verify":
@@ -2719,6 +2757,13 @@ func _run_shot() -> void:
 	_start_run()
 	await get_tree().create_timer(1.0).timeout
 	_shot(shot_path.get_basename() + "_run.png")
+	if _shot_win:
+		var waited := 0.0
+		while not run_ended and waited < 30.0:
+			await get_tree().create_timer(0.25).timeout
+			waited += 0.25
+		await get_tree().create_timer(1.3).timeout  # confetti and the cast mid-cheer
+		_shot(shot_path.get_basename() + "_win.png")
 	get_tree().quit(0)
 
 
