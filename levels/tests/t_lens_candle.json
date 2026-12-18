@@ -1,0 +1,36 @@
+{
+  "id": "t_lens_candle",
+  "title": "A lens focuses the sun lamp and lights the candle",
+  "hint": "lamp -> lens -> candle",
+  "test": true,
+  "goal": {
+    "type": "candle"
+  },
+  "fixed": [
+    {
+      "part": "lamp",
+      "x": 4,
+      "y": 20,
+      "rot": 0
+    },
+    {
+      "part": "lens",
+      "x": 12,
+      "y": 20,
+      "rot": 6
+    },
+    {
+      "part": "candle",
+      "x": 18,
+      "y": 22,
+      "rot": 0,
+      "state": {
+        "lit": false
+      }
+    }
+  ],
+  "tray": [],
+  "slots": 0,
+  "reference_solution": [],
+  "expect": "goal"
+}

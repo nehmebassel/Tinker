@@ -1,0 +1,22 @@
+{
+  "id": "mirror",
+  "name": "Mirror",
+  "group": "light",
+  "description": "Bounces light. Turn it to aim the beam.",
+  "science": "Law of reflection: the angle in equals the angle out.",
+  "body": "static",
+  "shape": {
+    "type": "rect",
+    "w": 96,
+    "h": 12
+  },
+  "optic": {
+    "kind": "mirror"
+  },
+  "color": "#d8f3ff",
+  "script": "res://scripts/parts/optic.gd",
+  "interacts_with": [
+    "laser",
+    "lamp"
+  ]
+}

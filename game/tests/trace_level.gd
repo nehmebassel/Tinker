@@ -27,6 +27,9 @@ func _run(path: String, every: int, only: Array) -> void:
 	var done := [false, ""]
 	sim.finished.connect(func(o): done[0] = true; done[1] = "%s ticks=%d" % [o["result"], o["ticks"]])
 	sim.start()
+	if sim.optics != null:
+		for seg in sim.optics.segments:
+			print("ray %s -> %s mask=%d" % [seg["a"].round(), seg["b"].round(), seg["mask"]])
 	var t := 0
 	while not done[0] and t < 2000:
 		await physics_frame

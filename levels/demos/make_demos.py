@@ -47,6 +47,13 @@ DEMOS = {
     "magnet_cart": ("t_magnet_carts_repel", 4),
     "gear_small": ("t_gears_ratio", 5),
     "gear_large": ("t_gears_ratio", 5),
+    "laser": ("t_mirror_bounce", 3),
+    "lamp": ("t_lens_candle", 4),
+    "mirror": ("t_mirror_bounce", 3),
+    "glass_block": ("t_glass_tir", 3),
+    "lens": ("t_lens_candle", 4),
+    "prism": ("t_prism_red", 3),
+    "light_sensor": ("t_prism_red", 3),
 }
 
 for part, (src, secs) in DEMOS.items():

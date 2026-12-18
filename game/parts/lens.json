@@ -1,0 +1,25 @@
+{
+  "id": "lens",
+  "name": "Lens",
+  "group": "light",
+  "description": "Bends a wide beam to one hot point, 6 squares away.",
+  "science": "A converging lens brings parallel rays to its focal point. Focused sunlight can light a candle.",
+  "body": "static",
+  "shape": {
+    "type": "rect",
+    "w": 96,
+    "h": 16
+  },
+  "optic": {
+    "kind": "lens",
+    "focal": 144
+  },
+  "color": "#bfe8ff",
+  "script": "res://scripts/parts/optic.gd",
+  "interacts_with": [
+    "lamp",
+    "candle",
+    "balloon",
+    "rope"
+  ]
+}

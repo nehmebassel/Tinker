@@ -272,6 +272,45 @@ level("t_motor_slow", "Motor speed setting 1 spins at half speed",
       [P("motor", 20, 30, 0, level=1), P("plank", 20, 30)],
       {"type": "rotated", "index": 1, "min_abs_rad": 1.0}, note="motor level 1")
 
+# ---------------------------------------------------------------- optics (17-20)
+level("t_laser_sensor", "A laser beam reaches the light sensor",
+      [P("laser", 6, 20), P("light_sensor", 30, 20)],
+      {"type": "state", "index": 1, "key": "ok", "value": True}, note="laser -> light sensor")
+level("t_sensor_wrong_color", "A green sensor ignores a red laser",
+      [P("laser", 6, 20), P("light_sensor", 30, 20, 0, color="green")],
+      {"type": "state", "index": 1, "key": "ok", "value": True}, expect="stalled", note="colour sensor rejects other colours")
+level("t_mirror_bounce", "A mirror at 45 degrees turns the beam down to the sensor",
+      [P("laser", 6, 20), P("mirror", 20, 20, 3), P("light_sensor", 20, 32)],
+      {"type": "state", "index": 2, "key": "ok", "value": True}, note="laser -> mirror -> sensor")
+level("t_switch_laser", "A ball lands on the switch and the laser turns on",
+      [P("laser", 6, 20, 0, on=False), P("light_sensor", 30, 20), P("switch", 10, 30), P("ball", 10, 24)],
+      {"type": "state", "index": 1, "key": "ok", "value": True}, note="ball -> switch -> laser -> sensor")
+level("t_lens_candle", "A lens focuses the sun lamp and lights the candle",
+      [P("lamp", 4, 20), P("lens", 12, 20, 6), P("candle", 18, 22, 0, lit=False)],
+      {"type": "candle"}, note="lamp -> lens -> candle")
+level("t_lamp_no_lens", "Unfocused light is not hot enough to light a candle",
+      [P("lamp", 4, 20), P("candle", 18, 22, 0, lit=False)],
+      {"type": "candle"}, expect="stalled", note="no lens -> no fire")
+level("t_lens_rope", "Focused light burns through the rope and the plank falls",
+      [P("pulley", 16, 8), P("plank", 20, 16), P("rope", 16, 16, 18), P("lamp", 3, 12), P("lens", 10, 12, 6)],
+      {"type": "displaced", "index": 1, "min_dy": 300}, note="lamp -> lens -> rope burns")
+
+level("t_rope_lamp_no_lens", "Unfocused light does not burn the rope",
+      [P("pulley", 16, 8), P("plank", 20, 16), P("rope", 16, 16, 18), P("lamp", 3, 12)],
+      {"type": "displaced", "index": 1, "min_dy": 300}, expect="timeout", note="no lens -> rope holds (the plank keeps swinging)")
+level("t_glass_tir", "Inside the glass the beam reflects off the side and leaves to the left",
+      [P("laser", 15, 13, 3), P("glass_block", 20, 20, 6), P("light_sensor", 15, 27)],
+      {"type": "state", "index": 2, "key": "ok", "value": True}, note="laser -> glass (refraction + total internal reflection) -> sensor")
+level("t_prism_red", "A prism splits white light; the red sensor catches the red beam",
+      [P("laser", 6, 24, 23, color="white"), P("prism", 20, 20), P("light_sensor", 35, 25, 0, color="red")],
+      {"type": "state", "index": 2, "key": "ok", "value": True}, note="white laser -> prism -> red sensor")
+level("t_prism_blue", "Blue bends the most: the blue sensor sits lower",
+      [P("laser", 6, 24, 23, color="white"), P("prism", 20, 20), P("light_sensor", 31, 27, 0, color="blue")],
+      {"type": "state", "index": 2, "key": "ok", "value": True}, note="white laser -> prism -> blue sensor")
+level("t_prism_wrong_color", "A green sensor in the red beam stays dark",
+      [P("laser", 6, 24, 23, color="white"), P("prism", 20, 20), P("light_sensor", 35, 25, 0, color="green")],
+      {"type": "state", "index": 2, "key": "ok", "value": True}, expect="stalled", note="colour sensor + prism")
+
 for l in levels:
     with open(os.path.join(OUT, l["id"] + ".json"), "w") as f:
         json.dump(l, f, indent=2)

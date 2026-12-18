@@ -205,6 +205,9 @@ func _draw() -> void:
 	if end_a == null or end_b == null:
 		_draw_loose()
 		return
+	if line != null and line.burnt:
+		_draw_burnt()
+		return
 	var slack_line: bool = line != null and line.is_slack()
 	modulate.a = 0.4 if slack_line else 1.0
 	var ga := contact(end_a, off_a, end_b.to_global(off_b))
@@ -253,3 +256,14 @@ func _draw_loose() -> void:
 	for k in [-1.0, 0.0, 1.0]:
 		draw_line(p1, p1 + Vector2(10, k * 7), color.darkened(0.3), 2.0)
 	_clip(p0)
+
+
+## Burnt through by focused light: two short charred stubs hang from the ends.
+func _draw_burnt() -> void:
+	modulate.a = 1.0
+	var n: int = line.chain.size()
+	for i in [0, n - 1]:
+		var p := to_local(line.pt(i))
+		draw_line(p, p + Vector2(0, 22), Art.INK, 7.0)
+		draw_line(p, p + Vector2(0, 22), color.darkened(0.5), 3.0)
+		draw_circle(p + Vector2(0, 24), 3.0, Color("3a2a1a"))

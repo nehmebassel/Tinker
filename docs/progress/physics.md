@@ -13,6 +13,7 @@ Debug helper: `godot --headless --fixed-fps 60 --path game -s res://tests/trace_
 - [x] Simulation: extra parts (`add_extra_part`), circuit solve and gear train step each tick, `is_busy()` keeps a run alive while a part is about to act
 - [x] Circuit solver (`game/scripts/core/circuit.gd`): union-find over terminals, per-tick from discrete switch state
 - [x] Gear train (`game/scripts/core/gear_train.gd`): mesh by centre distance, real ratios
+- [x] Optics (`game/scripts/core/optics.gd`): ray trace per tick, capped segments, heat from focused light
 
 ## Parts
 - [x] 27 Bouncing balls: rubber_ball, steel_ball, wood_ball (restitution / mass / ferrous / density)
@@ -20,7 +21,7 @@ Debug helper: `godot --headless --fixed-fps 60 --path game -s res://tests/trace_
 - [x] 7-11 Speed gate (stopwatch + speed, `min_speed` goal via state `ok`), cart, heavy_cart, push_coil (Newton 3)
 - [x] 21 Circuits: battery, wire, button, timer, bulb, wired switch; motor/fan/cannon as loads
 - [x] 39 Motor speed, gears (small/large), magnets, magnet cart, electromagnet
-- [ ] 17-20 Optics: laser, mirror, glass block, lens, prism, light sensor
+- [x] 17-20 Optics: laser, sun lamp, mirror, glass block (Snell + total internal reflection), lens (focus burns: lights a candle, pops a balloon, cuts a rope), prism (dispersion), colour light sensor
 - [ ] 24 Pendulum
 - [ ] 13 Water tank (Archimedes)
 - [ ] 12 Syringe (Boyle)
@@ -31,3 +32,4 @@ Debug helper: `godot --headless --fixed-fps 60 --path game -s res://tests/trace_
 ## Tests
 - Group A: 9 new test levels, all pass; existing hashes unchanged.
 - Group B: 18 new test levels (circuits, button/timer, magnets, electromagnet, gears, motor speed), all pass; existing hashes unchanged (441 passed with --replays=5).
+- Group C: 12 new optics test levels, all pass; existing hashes unchanged (477 passed with --replays=5).

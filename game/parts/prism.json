@@ -1,0 +1,42 @@
+{
+  "id": "prism",
+  "name": "Prism",
+  "group": "light",
+  "description": "Splits white light into red, green and blue beams.",
+  "science": "Dispersion: each colour bends by a different amount (red least, blue most).",
+  "body": "static",
+  "shape": {
+    "type": "rect",
+    "w": 96,
+    "h": 84
+  },
+  "optic": {
+    "kind": "medium",
+    "n": [
+      1.45,
+      1.52,
+      1.6
+    ],
+    "poly": [
+      [
+        -48,
+        28
+      ],
+      [
+        48,
+        28
+      ],
+      [
+        0,
+        -55
+      ]
+    ]
+  },
+  "color": "#e3f6ff",
+  "script": "res://scripts/parts/optic.gd",
+  "interacts_with": [
+    "laser",
+    "lamp",
+    "light_sensor"
+  ]
+}

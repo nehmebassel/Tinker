@@ -34,6 +34,13 @@
     "magnet",
     "magnet_cart",
     "gear_small",
-    "gear_large"
+    "gear_large",
+    "laser",
+    "lamp",
+    "mirror",
+    "glass_block",
+    "lens",
+    "prism",
+    "light_sensor"
   ]
 }

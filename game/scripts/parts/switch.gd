@@ -3,7 +3,7 @@ extends StaticBody2D
 ## fan, motor, conveyor, cannon, tone box or laser (cell distance; ties go to the lowest part index). Re-arms when the
 ## plate is empty again. The link is drawn as a dashed line while building.
 
-const TOGGLEABLE := ["fan", "motor", "conveyor", "cannon", "tone_box", "laser"]
+const TOGGLEABLE := ["fan", "motor", "conveyor", "cannon", "tone_box", "laser", "lamp"]
 
 var def: Dictionary
 var size: Vector2 = Vector2(96, 24)

@@ -43,6 +43,7 @@ var _links: Node2D  # joints and other helper nodes created by the attach pass
 ## Systems that span several parts, rebuilt by every attach pass (see _attach_pass):
 var circuit: Circuit = null  # batteries, wires, switches, loads
 var gear_train: GearTrain = null  # meshing gears driven by motors
+var optics: Optics = null  # light sources, mirrors, lenses, glass, prisms, sensors
 
 
 func load_level(p_level: LevelData) -> void:
@@ -68,6 +69,7 @@ func rebuild() -> void:
 	rope_lines.clear()
 	circuit = null
 	gear_train = null
+	optics = null
 	for p in parts:
 		remove_child(p)
 		p.free()
@@ -116,6 +118,7 @@ func _attach_pass() -> void:
 	_build_rope_lines()
 	circuit = Circuit.build(self)
 	gear_train = GearTrain.build(self)
+	optics = Optics.build(self)
 
 
 ## Adds a body owned by another part (see _attach_pass). Returns the node, already in the tree.
@@ -173,6 +176,8 @@ func _physics_process(_delta: float) -> void:
 		circuit.solve(ticks)
 	if gear_train != null:
 		gear_train.step()
+	if optics != null:
+		optics.step()
 	for rl in rope_lines:
 		rl.enforce()
 	# Goal check.
@@ -293,6 +298,8 @@ func _anything_moving() -> bool:
 	for rl in rope_lines:
 		if rl.is_winching():
 			return true
+	if optics != null and optics.is_busy():
+		return true
 	# A part that is still about to act (a cannon waiting on its fuse, a fizzing bottle, a tone
 	# ringing a glass) keeps the run alive even when no body moves yet.
 	for p in parts:
@@ -456,6 +463,7 @@ class RopeLine:
 	var length: float
 	var ropes: Array
 	var start_length: float
+	var burnt: bool = false  # cut by focused light (see Optics)
 	var winch: Node2D = null  # motor, if any pulley on the line has one
 	const BETA := 12.0  # position correction per second
 	const MIN_LENGTH := 24.0
@@ -472,6 +480,12 @@ class RopeLine:
 
 	func on_start() -> void:
 		length = start_length
+		burnt = false
+
+	func burn() -> void:
+		burnt = true
+		for r in ropes:
+			r.queue_redraw()
 
 	func is_winching() -> bool:
 		if winch == null or not winch.on or is_slack():
@@ -504,7 +518,7 @@ class RopeLine:
 		return false
 
 	func is_slack() -> bool:
-		return _gone(chain[0]) or _gone(chain[-1])
+		return burnt or _gone(chain[0]) or _gone(chain[-1])
 
 	func enforce() -> void:
 		if is_slack():
