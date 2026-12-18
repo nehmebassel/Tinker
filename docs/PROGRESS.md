@@ -253,7 +253,7 @@ Look, map and modes
 - [x] 31 Sandbox: every player part, a "Look" picker (6 world themes), four new goals; the chosen theme now shows behind the level (it was never applied before `finish-work`)
 - [x] 32 Scoreboard: stars and world totals, country boards (server, see "Online and backend")
 - [x] 33 Polish: anime menu backdrop, cel clouds, squash buttons, bouncing result panel, haptics, Screen shake and Calm motion settings
-- [x] 36 ElevenLabs list written (`docs/SOUND_SLOTS.md`); generating it waits for Bassel's yes (credits, commercial-use plan)
+- [x] 36 ElevenLabs list written (`docs/SOUND_SLOTS.md`) and generated 2026-12-18 on Bassel's go-ahead: 42 effects/crowd/voice slots + 4 music tracks (menu, map, build, run) replace the placeholders and the old Lyria music; record in `docs/SOUND_MANIFEST.tsv`
 
 Online (details under "Online and backend")
 - [x] 34 Online side fixed and sped up · 35 VM stack prepared, nothing moved · 37 tries settings · 38 shop items (inactive until Bassel turns them on) · 43 friends, friends on every board, replay sharing (`/replay/{player}/{level}`, Watch mode, Share button)
@@ -291,7 +291,7 @@ Known and left as is
 
 Build everything (PR #14), each needs his yes or his hands:
 - Deploy the new server to Cloud Run, then run the level id migration on the live project (`node server/scripts/migrate-level-ids.js` dry run first, then `--apply --project=gen-lang-client-0293187856`). Needs his yes
-- ElevenLabs sounds, music and voice lines: list in `docs/SOUND_SLOTS.md`. Uses his credits and needs a plan that allows commercial use. Needs his yes
+- Listen to the new ElevenLabs sounds, music and voices (checked by waveform and timing only here) and name any to redo
 - Ad network SDK plugin is not in the Android build yet: ads stay on house ads until it is added, and Data safety changes when it is (advertising ID)
 - Play declarations: Data safety, content rating, target audience 13+, ads (`docs/play/DATA_SAFETY.md`, `docs/play/LISTING.md`)
 - Facebook sign-in needs a Facebook developer app (switch is off until then)

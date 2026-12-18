@@ -1,12 +1,18 @@
-# Tinker sound slots — the ElevenLabs list (waits for Bassel's yes)
+# Tinker sound slots — the ElevenLabs list (generated 2026-12-18)
 
 Every slot below already plays in the game: `game/scripts/core/synth.gd` makes an original placeholder
 for it in code at startup. To replace a placeholder with a recorded or generated sound, drop a file
 named `<slot>.ogg` (or `.wav`) into `game/assets/audio/`; `Audio` plays the file instead, with no code
 change. Slots ending in `_loop` must loop seamlessly.
 
-**Nothing on this list has been generated.** Generating it spends Bassel's ElevenLabs credits, and the
-files can only ship if his ElevenLabs plan allows commercial use. Both need his yes first.
+**Generated 2026-12-18** with ElevenLabs on Bassel's go-ahead ("nothing should be waiting", Dec 18 19:01 UTC),
+on his Creator plan, which allows commercial use. Every slot below now ships as `game/assets/audio/<slot>.ogg`
+(the synth placeholder stays as the fallback). Models: effects `eleven_text_to_sound_v3`, music
+`eleven_music_v2_5` (instrumental), voices `eleven_v4` (hero: VALF, villain: Alan Ace, both ElevenLabs library
+voices). Processing (`tools/audio/proc.py`): silence trimmed, one-shots peaked at -3 dBFS, loops and music
+levelled and made seamless with an equal-power crossfade of the tail into the head (0.25 s for effects, 2 s for
+music). Voice lines are cut to start at the first spoken word. The full record (slot, prompt, generation id) is
+`docs/SOUND_MANIFEST.tsv`. The world_N and boss music slots were not made: no level plays them yet.
 
 Style for all of it: bright, playful anime-cartoon game, clean and punchy, no copied themes or voices.
 Voices are short wordless or one-word reaction clips for the game's own original hero and villain;
