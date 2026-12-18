@@ -20,6 +20,15 @@ const MUSIC := {"menu": "music_menu.ogg", "map": "music_map.ogg", "build": "musi
 const SFX := ["ui_tap", "pick", "place", "rotate", "play", "rewind", "impact_wood", "impact_metal",
 	"spring", "pop", "switch", "candle", "mouse", "cat", "goal", "fail", "basket", "pulley", "deny"]
 const LOOPS := {"fan": "fan_loop", "motor": "motor_loop"}
+## Slots made in code by Synth (original sounds) until a recorded file with the same name ships in
+## res://assets/audio (<slot>.ogg or <slot>.wav). The list of files to make, and what each should sound
+## like, is docs/SOUND_SLOTS.md. A slot ending in "_loop" is a loop (set_loop with the part before it).
+const SLOTS := ["whoosh", "whoosh_big", "clang", "clang_small", "thud", "bounce", "roll_loop", "splash",
+	"sizzle", "fizz", "zap", "magnet_hum_loop", "cannon", "gear_click", "glass_ring", "glass_shatter",
+	"laser_hum_loop", "pendulum_tick", "pressure_hiss", "cork_pop", "chain_hit", "combo_1", "combo_2",
+	"combo_3", "star_1", "star_2", "star_3", "near_miss", "crowd_cheer", "crowd_boo", "crowd_gasp",
+	"crowd_ooh", "crowd_murmur_loop", "crowd_clap", "hero_cheer", "hero_hmm", "villain_laugh",
+	"villain_grumble", "result_win", "result_lose", "panel_in", "toast"]
 const POOL := 10
 const FADE_S := 0.8
 const MUSIC_DB := -6.0  # music sits under the effects at equal slider positions
@@ -47,6 +56,7 @@ func _ready() -> void:
 		_streams["m_" + k] = s
 	for k in SFX:
 		_streams[k] = load(DIR + k + ".ogg")
+	_load_slots()
 	for k in LOOPS:
 		var s: AudioStream = load(DIR + LOOPS[k] + ".ogg")
 		if s is AudioStreamOggVorbis:
@@ -111,9 +121,100 @@ func _set_bus(bus: String, v: float) -> void:
 	AudioServer.set_bus_volume_db(i, linear_to_db(clampf(v, 0.001, 1.0)))
 
 
+# ------------------------------------------------------------------ slots (recorded file or Synth)
+
+var _slot_thread_task := -1
+var _synth_done: Dictionary = {}  # slot -> AudioStreamWAV, filled by the worker thread
+var _synth_mutex := Mutex.new()
+
+
+## A recorded file wins; every other slot is synthesised on a worker thread (no startup hitch).
+func _load_slots() -> void:
+	var todo: Array[String] = []
+	for k in SLOTS:
+		var f := _recorded(k)
+		if f != null:
+			_add_slot(k, f)
+		else:
+			todo.append(k)
+	if todo.is_empty():
+		return
+	if OS.has_feature("web") and not OS.has_feature("threads"):
+		for k in todo:  # no threads in this web build: make them now (well under a second)
+			_add_slot(k, Synth.make(k))
+		return
+	_slot_thread_task = WorkerThreadPool.add_task(func() -> void:
+		for k in todo:
+			var w := Synth.make(k)
+			_synth_mutex.lock()
+			_synth_done[k] = w
+			_synth_mutex.unlock())
+
+
+static func _recorded(k: String) -> AudioStream:
+	for ext in [".ogg", ".wav"]:
+		if ResourceLoader.exists(DIR + k + ext):
+			var s: AudioStream = load(DIR + k + ext)
+			if s is AudioStreamOggVorbis and k.ends_with("_loop"):
+				s.loop = true
+			return s
+	return null
+
+
+func _add_slot(k: String, s: AudioStream) -> void:
+	if s == null:
+		return
+	if k.ends_with("_loop"):
+		var p := AudioStreamPlayer.new()
+		p.bus = "SFX"
+		p.stream = s
+		p.volume_db = -10.0
+		add_child(p)
+		_loops[k.trim_suffix("_loop")] = p
+	else:
+		_streams[k] = s
+
+
+func _process(_delta: float) -> void:
+	if _synth_done.is_empty():
+		return
+	_synth_mutex.lock()
+	var got := _synth_done.duplicate()
+	_synth_done.clear()
+	_synth_mutex.unlock()
+	for k in got:
+		_add_slot(k, got[k])
+
+
+## Tests: wait until every slot has a stream.
+func slots_ready() -> bool:
+	for k in SLOTS:
+		if not _streams.has(k) and not _loops.has(k.trim_suffix("_loop")):
+			return false
+	return true
+
+
+func _exit_tree() -> void:
+	if _slot_thread_task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_slot_thread_task)
+
+
 # ------------------------------------------------------------------ music
 
+## Optional tracks (docs/SOUND_SLOTS.md): "boss" and "world_N" play when their file ships, else the
+## closest base track does ("boss" -> run, "world_N" -> build).
 func play_music(track: String) -> void:
+	if not _streams.has("m_" + track):
+		var f := "music_%s.ogg" % track
+		if ResourceLoader.exists(DIR + f):
+			var st: AudioStream = load(DIR + f)
+			if st is AudioStreamOggVorbis:
+				st.loop = true
+			_streams["m_" + track] = st
+		elif track == "boss":
+			track = "run"
+		elif track.begins_with("world_"):
+			track = "build"
 	if track == _music_now or not _streams.has("m_" + track):
 		return
 	_music_now = track
@@ -162,10 +263,12 @@ func buzz(ms: int) -> void:
 		Input.vibrate_handheld(ms)
 
 
-func set_loop(loop: String, on: bool) -> void:
+func set_loop(loop: String, on: bool, gain_db: float = NAN) -> void:
 	var p: AudioStreamPlayer = _loops.get(loop)
 	if p == null:
 		return
+	if not is_nan(gain_db):
+		p.volume_db = gain_db
 	if on and not p.playing:
 		p.play()
 	elif not on and p.playing:
