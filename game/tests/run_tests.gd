@@ -400,6 +400,11 @@ func _test_server_work() -> void:
 	s3.set_typed_url("")
 	_check("settings: an empty field goes back to the built-in address", not s3._saved_url and s3.server_url == s3.default_url)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(rp))
+	# Touch: fingers the browser no longer has are forgotten (stuck finger = every touch became a pinch).
+	_check("touch: a lifted finger the screen missed is forgotten", TouchGuard.stale({7: Vector2.ZERO, 9: Vector2.ONE}, 9, [9]) == [7])
+	_check("touch: a real second finger is kept", TouchGuard.stale({7: Vector2.ZERO, 9: Vector2.ONE}, 9, [7, 9]).is_empty())
+	_check("touch: nothing is dropped when the browser list is unknown", TouchGuard.stale({7: Vector2.ZERO}, 9, null).is_empty())
+	_check("touch: nothing is dropped when the browser numbers differ from Godot's", TouchGuard.stale({0: Vector2.ZERO}, 1, [42]).is_empty())
 	# Game date: no console offset = the UTC date.
 	_check("daily: the game date is the UTC date without an offset", DailyStore.today_utc() == Time.get_date_string_from_unix_time(int(Time.get_unix_time_from_system())) or DailyStore.day_offset_s() != 0)
 

@@ -118,6 +118,9 @@ const ROPE_MAGNET_CELLS := 3.0  # a dragged rope end jumps to a snap point this 
 # Touch state
 var touches: Dictionary = {}  # index -> screen position
 var drag: Dictionary = {}  # active single-finger gesture, see _begin_*
+var _touch_log: Label = null  # ?touchlog=1 on the web: last touches on screen (live testing)
+var _touch_log_lines: Array[String] = []
+var _touch_log_drag_ms := 0
 var pinch_start_dist: float = 0.0
 var pinch_start_zoom: float = 1.0
 var pinch_start_cam: Vector2 = Vector2.ZERO
@@ -169,6 +172,18 @@ func _ready() -> void:
 		elif a.begins_with("--shot-theme="):
 			_shot_theme = int(a.trim_prefix("--shot-theme="))
 	_build_scene()
+	TouchGuard.install()
+	if TouchGuard.log_wanted():
+		_touch_log = Label.new()
+		_touch_log.name = "TouchLog"
+		_touch_log.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_touch_log.position = Vector2(8, TOP_BAR_H + 8)
+		_touch_log.add_theme_font_size_override("font_size", 16)
+		_touch_log.add_theme_color_override("font_color", Color.WHITE)
+		_touch_log.add_theme_color_override("font_outline_color", Color.BLACK)
+		_touch_log.add_theme_constant_override("outline_size", 6)
+		_touch_log.text = "touch log on"
+		hud.add_child(_touch_log)
 	level_number = App.level_number if has_node("/root/App") else 0
 	if shot_path != "" and _shot_number > 0:
 		level_number = _shot_number
@@ -909,9 +924,19 @@ func _world_to_screen(p: Vector2) -> Vector2:
 ## events; a touch that starts on a Button is left alone. Mouse events are ignored on purpose:
 ## the project emulates touch from mouse, so desktop testing goes through the same path.
 func _input(event: InputEvent) -> void:
+	if _touch_log != null and (event is InputEventScreenTouch or event is InputEventScreenDrag):
+		_log_touch(event)
 	if (info_card != null and is_instance_valid(info_card)) or hud.has_node("SandboxSetup") \
 			or (has_node("/root/App") and App.modal_open > 0):
-		return  # modal overlays (part card, sandbox setup, shop, ads) get the touches
+		# Modal overlays (part card, sandbox setup, shop, ads) get the touches, but a finger lifted
+		# meanwhile is still forgotten here, or it would stay "down" and turn every later one-finger
+		# touch into a pinch (Bassel 2026-12-19: parts would not move until he had pinched).
+		if event is InputEventScreenTouch and not event.pressed and touches.has(event.index):
+			touches.erase(event.index)
+			if drag.get("index", -1) == event.index:
+				_cancel_drag()
+			pinch_start_dist = 0.0
+		return
 	if _drawing_rope and _rope_draw_input(event):
 		return
 	if event is InputEventScreenTouch:
@@ -920,6 +945,7 @@ func _input(event: InputEvent) -> void:
 			_end_tumble()  # a tap skips the after-the-end tumble
 			return
 		if event.pressed:
+			_forget_lifted_fingers(event.index)
 			if _on_hud_button(event.position):
 				return
 			touches[event.index] = event.position
@@ -953,6 +979,37 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
+## Drops fingers the browser says are no longer down (see TouchGuard). Called on every new touch.
+func _forget_lifted_fingers(just_pressed: int) -> void:
+	if touches.is_empty():
+		return
+	for k in TouchGuard.stale(touches, just_pressed, TouchGuard.browser_ids()):
+		touches.erase(k)
+		if drag.get("index", -1) == k:
+			_cancel_drag()
+		pinch_start_dist = 0.0
+		if _touch_log != null:
+			_touch_log_line("forgot stale finger %s" % str(k))
+
+
+func _log_touch(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		_touch_log_line("%s #%d (%d,%d)%s" % ["down" if event.pressed else ("cancel" if event.canceled else "up"),
+				event.index, int(event.position.x), int(event.position.y), " x2" if event.double_tap else ""])
+	elif Time.get_ticks_msec() - _touch_log_drag_ms > 250:
+		_touch_log_drag_ms = Time.get_ticks_msec()
+		_touch_log_line("move #%d (%d,%d)" % [event.index, int(event.position.x), int(event.position.y)])
+
+
+func _touch_log_line(line: String) -> void:
+	_touch_log_lines.append(line)
+	while _touch_log_lines.size() > 14:
+		_touch_log_lines.pop_front()
+	var ids = TouchGuard.browser_ids()
+	_touch_log.text = "fingers %s  browser %s  drag %s\n%s" % [str(touches.keys()), str(ids),
+			str(drag.get("kind", "-")), "\n".join(_touch_log_lines)]
+
+
 ## Rope drawing (item 25): with the rope's "Draw" toggle on, one finger drags a path from a ring,
 ## over pulleys and under pulley blocks, to another ring. The drawer turns it into ordinary rope
 ## placements (one per segment), so solutions, replays and hashes see nothing new. Two fingers still
@@ -964,6 +1021,8 @@ func _rope_draw_input(event: InputEvent) -> bool:
 	if event is InputEventScreenTouch:
 		if event.pressed and (_on_hud_button(event.position) or _tray_part_at(event.position) != ""):
 			return false
+		if event.pressed:
+			_forget_lifted_fingers(event.index)
 		if event.pressed and touches.size() == 0:
 			rope_drawer.parts = sim.parts
 			rope_drawer.max_cells = int(PartRegistry.get_def("rope").get("max_length_cells", 30))
