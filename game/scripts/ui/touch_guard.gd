@@ -61,4 +61,11 @@ static func stale(touches: Dictionary, just_pressed: int, active: Variant) -> Ar
 static func log_wanted() -> bool:
 	if not OS.has_feature("web"):
 		return false
-	return str(JavaScriptBridge.eval("location.search.indexOf('touchlog=1')>=0", true)) == "true"
+	var v = JavaScriptBridge.eval("(String(window.location.search||'').indexOf('touchlog=1')>=0||localStorage.getItem('tinker_touchlog')==='1')?'yes':'no'", true)
+	return str(v) == "yes"
+
+
+## Mirrors a touch-log line to the browser console (readable in the browser's developer tools).
+static func console(line: String) -> void:
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("console.log(%s)" % JSON.stringify("[touch] " + line), true)

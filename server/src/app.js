@@ -96,14 +96,17 @@ export function createApp({ replayFn = replay, generateFn = generateDaily, fcm =
       let st;
       try { st = statSync(file); } catch { return next(); }
       if (!st.isFile() || st.size <= 30 * 1024 * 1024) return next();
-      res.type(extname(file)).set("Cache-Control", "public, max-age=3600");
+      res.type(extname(file)).set("Cache-Control", "no-cache");
       res.flushHeaders();
       pipeline(createReadStream(file), res).catch(() => {});
     });
     app.use("/play", compression({ threshold: 1024 }), express.static(config.webDir, {
       setHeaders(res, path) {
-        // The engine (wasm/js) is versioned by deploy; the service worker and HTML must revalidate.
-        res.setHeader("Cache-Control", /\.(html|json)$|service\.worker\.js$/.test(path) ? "no-cache" : "public, max-age=3600");
+        // Every file of the browser build keeps its name across deploys (index.pck, index.wasm, ...), so
+        // browsers must ask again each time (a cheap 304 when nothing changed). With an hour of caching,
+        // the offline service worker re-cached the OLD game after a deploy and players kept the old build
+        // (Bassel, Dec 19: touch fixes "not working" were never loaded). Icons may stay cached a while.
+        res.setHeader("Cache-Control", /\.(png|svg|ico)$/.test(path) ? "public, max-age=3600" : "no-cache");
       },
     }));
     app.get("/", (_req, res) => res.redirect(302, "/play/"));
