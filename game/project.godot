@@ -13,6 +13,10 @@ config/features=PackedStringArray("4.5", "GL Compatibility")
 config/icon="res://assets/icons/icon.svg"
 run/low_processor_mode=true
 config/version="0.4.0"
+boot_splash/bg_color=Color(0.176, 0.165, 0.29, 1)
+boot_splash/image="res://assets/icons/splash.png"
+boot_splash/fullsize=false
+boot_splash/use_filter=true
 
 [autoload]
 
