@@ -61,7 +61,8 @@ static func stale(touches: Dictionary, just_pressed: int, active: Variant) -> Ar
 static func log_wanted() -> bool:
 	if not OS.has_feature("web"):
 		return false
-	var v = JavaScriptBridge.eval("(location.search.indexOf('touchlog=1')>=0)?'yes':'no'", true)
+	var v = JavaScriptBridge.eval("(String(window.location.search||'').indexOf('touchlog=1')>=0||localStorage.getItem('tinker_touchlog')==='1')?'yes':'no'", true)
+	console("log_wanted -> %s (%s)" % [str(v), type_string(typeof(v))])
 	return str(v) == "yes"
 
 
