@@ -183,6 +183,7 @@ func _ready() -> void:
 		_touch_log.add_theme_color_override("font_outline_color", Color.BLACK)
 		_touch_log.add_theme_constant_override("outline_size", 6)
 		_touch_log.text = "touch log on"
+		_touch_log.z_index = 100
 		hud.add_child(_touch_log)
 	level_number = App.level_number if has_node("/root/App") else 0
 	if shot_path != "" and _shot_number > 0:
@@ -1002,6 +1003,8 @@ func _log_touch(event: InputEvent) -> void:
 
 
 func _touch_log_line(line: String) -> void:
+	TouchGuard.console("%s | fingers %s drag %s cam %s z %.2f" % [line, str(touches.keys()), str(drag.get("kind", "-")),
+			str(camera.position.round()), camera.zoom.x])
 	_touch_log_lines.append(line)
 	while _touch_log_lines.size() > 14:
 		_touch_log_lines.pop_front()
@@ -1131,6 +1134,8 @@ func _tray_touch(part: String, index: int, pos: Vector2) -> void:
 
 
 func _touch_down(index: int, pos: Vector2, double_tap: bool) -> void:
+	if _touch_log != null:
+		_touch_log_line("touch_down at %s stage %s running %s" % [str(pos.round()), str(_stage_viewport_rect()), str(sim.running or run_ended)])
 	if sim.running or run_ended:
 		return
 	if not _stage_viewport_rect().has_point(pos):
@@ -1153,6 +1158,8 @@ func _touch_down(index: int, pos: Vector2, double_tap: bool) -> void:
 	var fixed_id := _fixed_part_at(wp) if hit < 0 else ""
 	if hit < 0 and fixed_id == "":
 		hit = _part_near(wp)  # finger-sized near miss (thin planks are ~9 pt tall on a phone)
+	if _touch_log != null:
+		_touch_log_line("touch_down hit %d fixed '%s' world %s" % [hit, fixed_id, str(wp.round())])
 	if hit >= 0:
 		_note_first_touch()
 		drag = {"kind": "part", "index": index, "start": pos, "pidx": hit, "moved": false}
@@ -1481,6 +1488,8 @@ func _attaches(part_id: String, cell: Vector2i, other: Node) -> bool:
 # ------------------------------------------------------------------ pinch / pan
 
 func _begin_pinch() -> void:
+	if _touch_log != null:
+		_touch_log_line("pinch begins")
 	var pts := touches.values()
 	pinch_start_dist = pts[0].distance_to(pts[1])
 	pinch_start_zoom = camera.zoom.x
