@@ -86,7 +86,16 @@ func rebuild() -> void:
 	# free list, so re-using a space after frees changes pair ordering and with it the last bits
 	# of the solver's float sums. A fresh World2D makes build N identical to build 1.
 	if is_inside_tree():
-		get_viewport().world_2d = World2D.new()
+		var vp := get_viewport()
+		var view := vp.canvas_transform
+		vp.world_2d = World2D.new()
+		# A new World2D brings a new canvas, and the renderer draws it with NO view transform until the
+		# viewport sends one again. The level screen only sends its view when it changes, so after every
+		# edit the board was drawn unscrolled (shifted, slightly zoomed) while touches still used the
+		# real view: a finger on a part missed it until a pinch re-sent the view (Bassel, Dec 19 photos:
+		# "can move or orient a part one time only"). Send the view to the new canvas right away.
+		vp.canvas_transform = Transform2D.IDENTITY
+		vp.canvas_transform = view
 	if level == null:
 		return
 	var index := 0
