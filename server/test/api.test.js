@@ -372,6 +372,7 @@ test("large web files are streamed chunked to clients that refuse gzip", async (
   const big = Buffer.alloc(31 * 1024 * 1024, 1);
   await writeFile(join(dir, "index.wasm"), big);
   await writeFile(join(dir, "index.html"), "<html>ok</html>");
+  await writeFile(join(dir, "index.pck"), "pck");
   config.webDir = dir;
   const s6 = createApp({ fcm: fakeFcm }).listen(0);
   const b6 = `http://127.0.0.1:${s6.address().port}`;
@@ -389,6 +390,10 @@ test("large web files are streamed chunked to clients that refuse gzip", async (
     const h = await raw("/play/index.html");  // small files still go through express.static
     assert.equal(h.status, 200);
     assert.equal(h.headers["content-length"], "15");
+    // Same file names every deploy: the browser must revalidate, or the offline cache keeps an old game.
+    assert.equal(w.headers["cache-control"], "no-cache");
+    assert.equal(h.headers["cache-control"], "no-cache");
+    assert.equal((await raw("/play/index.pck")).headers["cache-control"], "no-cache");
     assert.equal((await raw("/play/..%2F..%2Fetc%2Fpasswd")).status, 404);
   } finally { s6.close(); config.webDir = prev; await rm(dir, { recursive: true, force: true }); }
 });

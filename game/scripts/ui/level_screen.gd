@@ -173,7 +173,6 @@ func _ready() -> void:
 			_shot_theme = int(a.trim_prefix("--shot-theme="))
 	_build_scene()
 	TouchGuard.install()
-	TouchGuard.console("level screen ready")
 	if TouchGuard.log_wanted():
 		_touch_log = Label.new()
 		_touch_log.name = "TouchLog"
