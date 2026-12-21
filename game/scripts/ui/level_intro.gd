@@ -237,6 +237,7 @@ func on_touch(pressed: bool) -> bool:
 
 func close() -> void:
 	show_tags(TAGS_AFTER_S)
+	visible = false  # at once: the tap that closed it (Back) must reach what is under it this frame
 	queue_free()
 
 
@@ -300,8 +301,18 @@ class TagLayer:
 			_items.append([box, wp])
 		_place()
 
+	## Tags follow the camera, but only re-lay out when it (or the window) moved: an idle level must not
+	## draw every frame (the CI power check; phones heated up before).
+	var _seen_view := Transform2D()
+	var _seen_size := Vector2.ZERO
+
 	func _process(delta: float) -> void:
-		_place()
+		var view := get_viewport().get_canvas_transform()
+		var vs := get_viewport_rect().size
+		if view != _seen_view or vs != _seen_size:
+			_seen_view = view
+			_seen_size = vs
+			_place()
 		if life < 0.0:
 			return
 		life -= delta

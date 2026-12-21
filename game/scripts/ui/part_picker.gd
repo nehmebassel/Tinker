@@ -169,5 +169,11 @@ func _draw() -> void:
 		draw_circle(t[1], 7.0, Color("ffd43b"))
 
 
-func _process(_d: float) -> void:
-	queue_redraw()  # the tiles fly out: keep the lines on them
+var _fly_left := 0.35
+
+
+func _process(d: float) -> void:
+	queue_redraw()  # the tiles fly out: keep the lines on them, then stop drawing every frame
+	_fly_left -= d
+	if _fly_left <= 0.0:
+		set_process(false)

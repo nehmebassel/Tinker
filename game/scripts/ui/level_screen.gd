@@ -1011,6 +1011,14 @@ func _input(event: InputEvent) -> void:
 			pinch_start_dist = 0.0
 		return
 	if intro != null and is_instance_valid(intro):
+		# A tap on the top bar or the tray closes the card and still does what it does (Back, a part's
+		# info, dragging a part out); a tap on the play area only closes the card. Buttons are pressed by
+		# the mouse event Godot makes from a touch, so both kinds go through.
+		if (event is InputEventScreenTouch or event is InputEventMouseButton) and event.pressed \
+				and not _stage_viewport_rect().has_point(event.position):
+			intro.close()
+			intro = null
+			return
 		if event is InputEventScreenTouch:
 			intro.on_touch(event.pressed)
 			if not event.pressed and not is_instance_valid(intro):
