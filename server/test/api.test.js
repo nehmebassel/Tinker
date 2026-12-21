@@ -129,7 +129,7 @@ test("shared levels: author solution must replay; fetch strips it", async () => 
   assert.ok(row && row.title === level1.title && row.goal === level1.goal.type && row.author === undefined);
   const link = await fetch(`${base}/l/${good.body.id}`, { redirect: "manual" });
   assert.equal(link.status, 302);
-  assert.equal(link.headers.get("location"), `/play/?level=${good.body.id}`);
+  assert.equal(link.headers.get("location"), `/?level=${good.body.id}`);
 });
 
 test("shared levels: a level that solves itself with no parts is refused", async () => {
@@ -329,13 +329,24 @@ test("push config and the web push glue are served", async () => {
   assert.equal(c.status, 200);
   assert.equal(c.body.topic, "tinker-daily");
   assert.ok("web" in c.body && "android" in c.body);
-  const js = await fetch(base + "/play/push.js");
+  const js = await fetch(base + "/push.js");
   assert.equal(js.status, 200);
   assert.match(js.headers.get("content-type"), /javascript/);
   assert.match(await js.text(), /window\.tinkerPush/);
-  const sw = await fetch(base + "/play/fcm/sw.js");
+  const sw = await fetch(base + "/fcm/sw.js");
   assert.equal(sw.status, 200);
-  assert.equal(sw.headers.get("service-worker-allowed"), "/play/fcm/");
+  assert.equal(sw.headers.get("service-worker-allowed"), "/fcm/");
+  // Browsers that signed up for push from /play/ keep their worker: served, not redirected.
+  const old = await fetch(base + "/play/fcm/sw.js", { redirect: "manual" });
+  assert.equal(old.status, 200);
+  assert.equal(old.headers.get("service-worker-allowed"), "/play/fcm/");
+  assert.equal((await fetch(base + "/play/push.js", { redirect: "manual" })).status, 200);
+});
+
+test("API replies ask proxies not to compress them (the web game could not read a gzipped /config)", async () => {
+  const r = await fetch(base + "/config");
+  assert.equal(r.status, 200);
+  assert.match(r.headers.get("cache-control") || "", /no-transform/);
 });
 
 test("APK download is streamed chunked (Cloud Run rejects non-streamed responses over 32 MiB)", async () => {
@@ -381,21 +392,68 @@ test("large web files are streamed chunked to clients that refuse gzip", async (
     let n = 0; r.on("data", (d) => (n += d.length)); r.on("end", () => ok({ status: r.statusCode, headers: r.headers, n }));
   }).on("error", bad));
   try {
-    const w = await raw("/play/index.wasm");
+    const w = await raw("/index.wasm");
     assert.equal(w.status, 200);
     assert.equal(w.headers["content-length"], undefined);
     assert.equal(w.headers["transfer-encoding"], "chunked");
     assert.match(w.headers["content-type"], /wasm/);
     assert.equal(w.n, big.length);
-    const h = await raw("/play/index.html");  // small files still go through express.static
+    const h = await raw("/index.html");  // small files still go through express.static
     assert.equal(h.status, 200);
     assert.equal(h.headers["content-length"], "15");
     // Same file names every deploy: the browser must revalidate, or the offline cache keeps an old game.
     assert.equal(w.headers["cache-control"], "no-cache");
     assert.equal(h.headers["cache-control"], "no-cache");
-    assert.equal((await raw("/play/index.pck")).headers["cache-control"], "no-cache");
-    assert.equal((await raw("/play/..%2F..%2Fetc%2Fpasswd")).status, 404);
+    assert.equal((await raw("/index.pck")).headers["cache-control"], "no-cache");
+    assert.equal((await raw("/..%2F..%2Fetc%2Fpasswd")).status, 404);
+    assert.equal((await raw("/index.%2E%2E%2Fsecret")).status, 404);
   } finally { s6.close(); config.webDir = prev; await rm(dir, { recursive: true, force: true }); }
+});
+
+test("the game is served at the root; /play forwards there; pre-compressed files are used", async () => {
+  const { config } = await import("../src/config.js");
+  const { mkdtemp, writeFile, rm } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { brotliCompressSync, gzipSync, brotliDecompressSync } = await import("node:zlib");
+  const dir = await mkdtemp(join(tmpdir(), "tinker-root-"));
+  const prev = config.webDir;
+  const wasm = Buffer.alloc(200000, 3);
+  await writeFile(join(dir, "index.html"), "<html>game</html>");
+  await writeFile(join(dir, "index.wasm"), wasm);
+  await writeFile(join(dir, "index.wasm.br"), brotliCompressSync(wasm));
+  await writeFile(join(dir, "index.wasm.gz"), gzipSync(wasm));
+  config.webDir = dir;
+  const s7 = createApp({ fcm: fakeFcm }).listen(0);
+  const b7 = `http://127.0.0.1:${s7.address().port}`;
+  const http = await import("node:http");
+  const raw = (path, enc) => new Promise((ok, bad) => http.get(b7 + path, { headers: { "accept-encoding": enc } }, (r) => {
+    const parts = []; r.on("data", (d) => parts.push(d)); r.on("end", () => ok({ status: r.statusCode, headers: r.headers, body: Buffer.concat(parts) }));
+  }).on("error", bad));
+  try {
+    const home = await raw("/", "identity");
+    assert.equal(home.status, 200);
+    assert.equal(home.body.toString(), "<html>game</html>");
+    const br = await raw("/index.wasm", "br, gzip");
+    assert.equal(br.headers["content-encoding"], "br");
+    assert.equal(br.headers["content-type"], "application/wasm");
+    assert.equal(br.headers["cache-control"], "no-cache");
+    assert.ok(brotliDecompressSync(br.body).equals(wasm));
+    assert.equal((await raw("/index.wasm", "gzip")).headers["content-encoding"], "gzip");
+    // Old addresses: same path and query at the root, remembered by browsers (301).
+    const p = await raw("/play/?level=abc", "identity");
+    assert.equal(p.status, 301);
+    assert.equal(p.headers.location, "/?level=abc");
+    assert.equal((await raw("/play", "identity")).headers.location, "/");
+    assert.equal((await raw("/play/index.wasm", "identity")).headers.location, "/index.wasm");
+    // The old offline worker is replaced by one that clears its cache and removes itself.
+    const sw = await raw("/play/index.service.worker.js", "identity");
+    assert.equal(sw.status, 200);
+    assert.match(sw.body.toString(), /unregister/);
+    // The API still answers next to the game.
+    assert.equal((await raw("/config", "identity")).status, 200);
+    assert.equal((await raw("/admin/ui", "identity")).status, 200);
+  } finally { s7.close(); config.webDir = prev; await rm(dir, { recursive: true, force: true }); }
 });
 
 test("elapsed time may span the whole submission window, but not more", async () => {
@@ -418,4 +476,31 @@ test("GET /config serves the tries rules", async () => {
   assert.equal(r.status, 200);
   assert.equal(r.body.tries_limit, 3);
   assert.equal(r.body.tries_window_hours, 6);
+});
+
+test("a phone whose Daily topic sign-up fails is still saved and gets the Daily directly", async () => {
+  const calls = [];
+  const failingTopic = {
+    async subscribe() { return { ok: false, error: "messaging/authentication-error" }; },
+    async unsubscribe() { return { ok: true }; },
+    async sendTopic(topic, msg, dry) { calls.push(["topic", dry]); return { ok: true, id: "projects/x/messages/2" }; },
+    async sendEach(msgs, dry) { calls.push(["each", msgs.length, dry]); return msgs.map(() => ({ ok: true })); },
+  };
+  const s8 = createApp({ generateFn: fakeGenerate, fcm: failingTopic }).listen(0);
+  const b8 = `http://127.0.0.1:${s8.address().port}`;
+  const post = (path, body, h = {}) => fetch(b8 + path, { method: "POST", headers: { "content-type": "application/json", ...h }, body: body ? JSON.stringify(body) : undefined }).then(async (r) => ({ status: r.status, body: await r.json().catch(() => null) }));
+  try {
+    const DEV = "device-topic-fail-01";
+    const reg = await post("/push/register", { device_id: DEV, token: "t".repeat(40) + ":APA91b" + "x".repeat(100) });
+    assert.equal(reg.status, 200, JSON.stringify(reg.body));
+    assert.equal(reg.body.topic_error, "messaging/authentication-error");
+    const d = (await db.collection("devices").doc(DEV).get()).data();
+    assert.equal(d.push_enabled, true);
+    assert.equal(d.topic_ok, false);
+    await db.collection("push").doc(today).delete().catch(() => {});
+    const sent = await post("/admin/notify", null, { "x-admin-token": ADMIN });
+    assert.equal(sent.status, 200, JSON.stringify(sent.body));
+    assert.ok(sent.body.direct_sent >= 1, JSON.stringify(sent.body));
+    assert.ok(calls.some((c) => c[0] === "each" && c[2] !== true));
+  } finally { s8.close(); await db.collection("devices").doc("device-topic-fail-01").delete().catch(() => {}); }
 });

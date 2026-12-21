@@ -69,7 +69,7 @@ static func load_or_new(path: String = PATH) -> Settings:
 			s.reduced_motion = bool(d.get("reduced_motion", false))
 			s.show_cast = bool(d.get("show_cast", true))
 			s.after_end_seconds = clampf(float(d.get("after_end_seconds", s.after_end_seconds)), 0.0, AFTER_END_MAX)
-	# In the browser build the game is served by the backend itself (/play/), so the page's own origin
+	# In the browser build the game is served by the backend itself (at the root), so the page's own origin
 	# is the server: zero setup for testers. A value typed in Settings still wins.
 	if OS.has_feature("web") and not s._saved_url:
 		var origin := str(JavaScriptBridge.eval("window.location.origin", true))

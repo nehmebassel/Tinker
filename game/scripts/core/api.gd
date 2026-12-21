@@ -79,6 +79,11 @@ func _send(base: String, method: int, path: String, body: Variant) -> Dictionary
 		return {"ok": false, "status": 0, "body": null, "error": "No server set. Open Settings."}
 	var http := HTTPRequest.new()
 	http.timeout = TIMEOUT_S
+	# In the browser the page's fetch() already undoes any compression (Cloudflare or Caddy gzip the
+	# replies), but the Content-Encoding header stays, so Godot tried to un-gzip the plain text again and
+	# the request failed (stream_peer_gzip error). /config never arrived and the web game started with
+	# every paid feature off: no Shop, no coins, no attempt rules (Bassel, Dec 21 2026).
+	http.accept_gzip = not OS.has_feature("web")
 	add_child(http)
 	var headers := PackedStringArray(["content-type: application/json", "accept: application/json"])
 	var data := JSON.stringify(body) if body != null else ""

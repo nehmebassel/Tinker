@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds the player-facing clients into build/:
-#   build/web/                 browser (PWA) build, served by the backend at /play/
+#   build/web/                 browser (PWA) build, served by the backend at the root (/)
 #   build/download/tinker.apk  Android build with the TinkerPush (FCM) plugin, served at /download/
 # Needs: Godot + export templates, Android SDK (ANDROID_HOME), JDK, and either gcloud access to the
 # Firebase project (PROJECT, ANDROID_APP_ID) or an existing build/firebase/google-services.json.

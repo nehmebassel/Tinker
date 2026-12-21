@@ -27,6 +27,10 @@ COPY levels/ /src/game/levels/
 RUN godot --headless --path /src/game --import >/dev/null 2>&1 || true
 RUN mkdir -p /out/web && godot --headless --path /src/game --export-release Web /out/web/index.html >/tmp/export.log 2>&1 || true; \
     test -s /out/web/index.wasm && test -s /out/web/index.pck || (tail -40 /tmp/export.log; exit 1)
+# Smaller downloads (Bassel, Dec 21 2026: "make loading faster"): the big files are compressed once here,
+# at the strongest settings, instead of on every request. The server sends index.wasm.br (or .gz) to
+# browsers that accept it; the 38 MB engine goes down to about 6.4 MB with brotli.
+RUN node -e 'const z=require("zlib"),fs=require("fs"),C=z.constants; for (const f of ["index.wasm","index.pck","index.js"]) { const p="/out/web/"+f, b=fs.readFileSync(p); fs.writeFileSync(p+".br", z.brotliCompressSync(b,{params:{[C.BROTLI_PARAM_QUALITY]:11,[C.BROTLI_PARAM_LGWIN]:24,[C.BROTLI_PARAM_SIZE_HINT]:b.length}})); fs.writeFileSync(p+".gz", z.gzipSync(b,{level:9})); console.log(f, b.length, fs.statSync(p+".br").size, fs.statSync(p+".gz").size); }'
 
 FROM node:22-bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates libfontconfig1 && rm -rf /var/lib/apt/lists/*

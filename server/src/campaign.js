@@ -214,7 +214,7 @@ export function mountCampaign(app, { rateLimited, durableLimited, publicId, repl
     const { player } = req.params;
     const n = await levelParam(req.params.level);
     if (!PLAYER_RE.test(player) || !Number.isInteger(n) || n < 1 || n > 1000) return res.status(404).end();
-    res.redirect(302, "/play/?replay=" + encodeURIComponent(player + "." + n));
+    res.redirect(302, "/?replay=" + encodeURIComponent(player + "." + n));
   });
 
   // The old totals endpoint (installed apps). Never overwrites verified progress.

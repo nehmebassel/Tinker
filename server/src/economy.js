@@ -823,7 +823,7 @@ export function mountEconomy(app, { rateLimited, playVerify = verifyGooglePlay, 
   app.get("/i/:code", (req, res) => {
     const code = String(req.params.code).toUpperCase();
     if (!CODE_RE.test(code)) return res.status(404).end();
-    res.redirect(302, "/play/?ref=" + code);
+    res.redirect(302, "/?ref=" + code);
   });
 
   // ---------------------------------------------------------------- purchases
@@ -881,7 +881,7 @@ export function mountEconomy(app, { rateLimited, playVerify = verifyGooglePlay, 
       if (!sec.stripe_secret_key) return bad(res, 503, "Stripe is not configured");
       const origin = `${req.protocol}://${req.get("host")}`;
       const body = new URLSearchParams({
-        mode: "payment", success_url: origin + "/play/?paid=1", cancel_url: origin + "/play/?paid=0",
+        mode: "payment", success_url: origin + "/?paid=1", cancel_url: origin + "/?paid=0",
         "line_items[0][quantity]": "1", "line_items[0][price_data][currency]": cfg.payments.currency.toLowerCase(),
         "line_items[0][price_data][unit_amount]": String(Math.round(p.price_usd * 100)),
         "line_items[0][price_data][product_data][name]": "Tinker: " + p.title,

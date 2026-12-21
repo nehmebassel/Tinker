@@ -96,7 +96,7 @@ test("replay and share link take the level id too", async () => {
   assert.equal((await j("GET", `/replay/${pid}/c999`)).status, 400);
   const link = await fetch(`${base}/r/${pid}/c005`, { redirect: "manual" });
   assert.equal(link.status, 302);
-  assert.equal(link.headers.get("location"), `/play/?replay=${encodeURIComponent(pid + ".6")}`);
+  assert.equal(link.headers.get("location"), `/?replay=${encodeURIComponent(pid + ".6")}`);
 });
 
 test("validator: at_least and float goals, sandbox theme 0..6", async () => {

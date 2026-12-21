@@ -110,8 +110,8 @@ func _ready() -> void:
 		_run_daily_flow.call_deferred()
 
 
-## Browser build opened from a share link (/l/CODE -> /play/?level=CODE): go straight to that level.
-## A replay link (/r/PLAYER/N -> /play/?replay=PLAYER.N) opens that level and runs the player's machine.
+## Browser build opened from a share link (/l/CODE -> /?level=CODE): go straight to that level.
+## A replay link (/r/PLAYER/N -> /?replay=PLAYER.N) opens that level and runs the player's machine.
 func _open_link_level() -> void:
 	var rep := str(JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('replay') || ''", true))
 	var bits := rep.split(".")
@@ -194,7 +194,7 @@ func _web_link_extras() -> void:
 
 
 ## A notification was tapped: tell the server (open rate per campaign in the admin console).
-## Web: /play/?push=<recipient id> (set by the service worker). Android: the plugin's launch data.
+## Web: /?push=<recipient id> (set by the service worker). Android: the plugin's launch data.
 func _report_push_open() -> void:
 	var rcpt := ""
 	if OS.has_feature("web"):

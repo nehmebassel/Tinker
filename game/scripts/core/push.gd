@@ -2,7 +2,7 @@ class_name Push
 extends Node
 ## Push — the daily reminder on both platforms, behind one API:
 ##   Android: the TinkerPush plugin (android/tinker_push) — FCM token, POST_NOTIFICATIONS permission.
-##   Web/PWA: window.tinkerPush from /play/push.js — FCM token via the browser's Push API.
+##   Web/PWA: window.tinkerPush from /push.js — FCM token via the browser's Push API.
 ## When a token arrives it is handed to App.sync_push(), which registers it with the server.
 
 signal token_changed(token: String)

@@ -203,7 +203,7 @@ export function mountPush(app, admin, { fcm: sender = fcm, rateLimited, publicId
         notification: { title: fillText(ev.title, vars), body: fillText(ev.body, vars) },
         data,
         android: { priority: "high", notification: { channelId: "daily" } },
-        webpush: { fcmOptions: { link: "/play/" } },
+        webpush: { fcmOptions: { link: "/" } },
       })));
       const batch = db.batch();
       let dead = 0;
@@ -231,6 +231,7 @@ export function mountPush(app, admin, { fcm: sender = fcm, rateLimited, publicId
       if (!tok || x.data().test) continue;
       out.total++;
       const r = await sender.subscribe(tok, config.pushTopic).catch((e) => ({ ok: false, error: String(e?.code || e?.message || e) }));
+      await x.ref.update({ topic_ok: Boolean(r.ok) }).catch(() => {});
       if (r.ok) { out.subscribed++; continue; }
       out.failed++; out.error = String(r.error || "failed").slice(0, 120);
       if (DEAD_TOKEN.test(String(r.error))) await x.ref.update({ fcm_token: FieldValue.delete(), push_enabled: false });

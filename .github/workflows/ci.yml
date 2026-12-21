@@ -125,7 +125,7 @@ jobs:
           docker run -d --name tinker-ci -e ADMIN_TOKEN=ci -e DB_PATH=/tmp/t.db -p 127.0.0.1:8099:8080 tinker-api:aws
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8099/health && break; sleep 2; done
           curl -fsS http://127.0.0.1:8099/health
-          curl -fsS -o /dev/null -w "play %{http_code}\n" http://127.0.0.1:8099/play/
+          curl -fsS -o /dev/null -w "play %{http_code}\n" http://127.0.0.1:8099/
           docker logs tinker-ci | tail -5
       - uses: actions/upload-artifact@v4
         if: always()
