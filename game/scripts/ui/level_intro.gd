@@ -152,16 +152,16 @@ static func goal_parts(level: LevelData) -> Dictionary:
 
 
 func _build() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE  # LevelScreen._input closes it on a tap
 	_opened_ms = Time.get_ticks_msec()
 	var dim := ColorRect.new()
 	dim.color = Color(0.07, 0.06, 0.12, 0.55)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(dim)
 	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(center)
 	var card := PanelContainer.new()
@@ -263,7 +263,7 @@ class TagLayer:
 	var _items: Array = []  # [label panel, world point]
 
 	func _ready() -> void:
-		set_anchors_preset(Control.PRESET_FULL_RECT)
+		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var level: LevelData = screen.level
 		var goal := LevelIntro.goal_parts(level)
@@ -310,11 +310,33 @@ class TagLayer:
 		elif life < 0.6:
 			modulate.a = life / 0.6
 
+	## Each tag sits above its part; a tag that would cover one already placed moves up a row, with a
+	## line down to its part so it is clear which tag belongs to which part.
+	var _lines: Array = []
+
 	func _place() -> void:
 		var vw := get_viewport_rect().size
-		for it in _items:
-			var box: Control = it[0]
-			var p: Vector2 = screen._world_to_screen(it[1])
+		var taken: Array[Rect2] = []
+		_lines.clear()
+		var order := range(_items.size())
+		order.sort_custom(func(a: int, b: int) -> bool: return screen._world_to_screen(_items[a][1]).y > screen._world_to_screen(_items[b][1]).y)
+		for k in order:
+			var box: Control = _items[k][0]
+			var p: Vector2 = screen._world_to_screen(_items[k][1])
 			var sz := box.get_combined_minimum_size()
 			box.size = sz
-			box.position = Vector2(clampf(p.x - sz.x / 2.0, 8.0, vw.x - sz.x - 8.0), clampf(p.y - sz.y, 8.0, vw.y - sz.y - 8.0))
+			var r := Rect2(Vector2(clampf(p.x - sz.x / 2.0, 8.0, vw.x - sz.x - 8.0), clampf(p.y - sz.y, 8.0, vw.y - sz.y - 8.0)), sz)
+			var guard := 0
+			while guard < 8 and taken.any(func(t: Rect2) -> bool: return t.grow(4.0).intersects(r)):
+				r.position.y = maxf(8.0, r.position.y - sz.y - 10.0)
+				guard += 1
+			taken.append(r)
+			box.position = r.position
+			if r.end.y < p.y - 6.0:
+				_lines.append([Vector2(r.get_center().x, r.end.y), p])
+		queue_redraw()
+
+	func _draw() -> void:
+		for l in _lines:
+			draw_line(l[0], l[1], Color("1f1a2e"), 4.0)
+			draw_circle(l[1], 6.0, Color("1f1a2e"))

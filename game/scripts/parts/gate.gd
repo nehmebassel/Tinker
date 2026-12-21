@@ -91,9 +91,9 @@ func _draw() -> void:
 	var f := ThemeDB.fallback_font
 	draw_set_transform(c + Vector2(28, -12).rotated(up), up)
 	if passed:
-		draw_string(f, Vector2.ZERO, "%.2f s" % seconds(), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Art.INK)
-		draw_string(f, Vector2(0, 22), "%d px/s" % pass_speed, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("2f9e44") if ok else Color("c92a2a"))
+		draw_string(f, Vector2(0, 4), "%.2f s" % seconds(), HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Art.INK)
+		draw_string(f, Vector2(0, 32), "%d px/s" % pass_speed, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Color("2f9e44") if ok else Color("c92a2a"))
 	elif min_speed > 0:
-		draw_string(f, Vector2.ZERO, "FAST!", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Art.INK)
-		draw_string(f, Vector2(0, 22), ">= %d px/s" % min_speed, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("5b5478"))
+		draw_string(f, Vector2(0, 4), "FAST!", HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Art.INK)
+		draw_string(f, Vector2(0, 32), ">= %d px/s" % min_speed, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color("5b5478"))
 	draw_set_transform(Vector2.ZERO, 0.0)

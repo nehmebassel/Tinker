@@ -34,7 +34,7 @@ static func open(hud: CanvasLayer, p_at: Vector2, p_entries: Array, shot: Image)
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	if has_node("/root/App"):
 		App.modal_open += 1
@@ -141,23 +141,33 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, get_viewport_rect().size), Color(0.07, 0.06, 0.12, 0.6))
-	# Lines from each tile to its part's spot in the lens.
-	for t in _tiles:
-		var tile: Control = t[0]
-		draw_line(tile.position + tile.size / 2.0, t[1], Color("ffd43b"), 5.0)
-		draw_circle(t[1], 9.0, Color("ffd43b"))
-	# The lens: the pressed spot, magnified, in a ring.
+	var vs := get_viewport_rect().size
+	draw_rect(Rect2(Vector2.ZERO, vs), Color(0.07, 0.06, 0.12, 0.6))
+	# The lens: the pressed spot, magnified, in a ring. The screenshot can be bigger or smaller than
+	# the design-size viewport (stretch), so its pixels are mapped through that ratio.
 	if _lens_tex != null:
-		var src := Rect2(_press_center() - Vector2(LENS_R, LENS_R) / ZOOM, Vector2(LENS_R, LENS_R) * 2.0 / ZOOM)
+		var tsz := Vector2(_lens_tex.get_size())
+		var k := tsz / vs
+		var centre := _press_center() * k
+		var half := Vector2(LENS_R, LENS_R) / ZOOM * k
 		var pts := PackedVector2Array()
 		var uvs := PackedVector2Array()
-		var tsz := Vector2(_lens_tex.get_size())
 		for i in 48:
 			var a := TAU * i / 48.0
 			var d := Vector2(cos(a), sin(a))
 			pts.append(at + d * LENS_R)
-			uvs.append((src.get_center() + d * src.size.x / 2.0) / tsz)
+			uvs.append((centre + d * half) / tsz)
 		draw_colored_polygon(pts, Color.WHITE, uvs, _lens_tex)
 	draw_arc(at, LENS_R, 0.0, TAU, 64, Color("1f1a2e"), 10.0)
 	draw_arc(at, LENS_R, 0.0, TAU, 64, Color("ffd43b"), 5.0)
+	# Lines from each tile to its part's spot in the lens (over the lens, under the tiles).
+	for t in _tiles:
+		var tile: Control = t[0]
+		draw_line(tile.position + tile.size / 2.0, t[1], Color("1f1a2e"), 9.0)
+		draw_line(tile.position + tile.size / 2.0, t[1], Color("ffd43b"), 5.0)
+		draw_circle(t[1], 11.0, Color("1f1a2e"))
+		draw_circle(t[1], 7.0, Color("ffd43b"))
+
+
+func _process(_d: float) -> void:
+	queue_redraw()  # the tiles fly out: keep the lines on them

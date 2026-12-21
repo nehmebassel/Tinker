@@ -222,6 +222,9 @@ func _ready() -> void:
 		_load_level(level_path)
 	get_viewport().size_changed.connect(_on_resized)
 	_fit_camera()
+	if _has_app() and (mode == "campaign" or mode == "daily") and not smoke_mode and shot_path == "" and _shot_cards_dir == "" \
+			and not (level_number == 1 and not App.settings.tutorial_done):
+		_focus_on_action()
 	_music("build")
 	if mode == "watch":
 		_start_watch()
@@ -923,6 +926,36 @@ func _fit_camera() -> void:
 	var vs := get_viewport_rect().size
 	var screen_center := r.get_center()
 	camera.position = Vector2(Grid.STAGE_PX) / 2.0 - (screen_center - vs / 2.0) / zoom
+	_clamp_camera()
+
+
+## Small parts are hard to see when the whole stage fits a phone (Bassel 2026-12-21: the new levels'
+## parts were "too small and unclear what they are"). A level opens zoomed on the parts that matter:
+## every stage part but the plain planks, and where the player's parts go, with a margin; never closer
+## than 2.2x the whole-stage view. Fit (and a double tap) still shows the whole stage.
+func _focus_on_action() -> void:
+	if level == null:
+		return
+	var box := Rect2()
+	var any := false
+	for pl in level.fixed + level.reference_solution:
+		if pl.part == "plank" or pl.part == "rope":
+			continue
+		var sh: Dictionary = PartRegistry.get_def(pl.part).get("shape", {})
+		var ext := Vector2(float(sh.get("w", float(sh.get("radius", 24)) * 2.0)), float(sh.get("h", float(sh.get("radius", 24)) * 2.0)))
+		var r := Rect2(Grid.cell_to_world(pl.cell) - ext / 2.0, ext)
+		box = r if not any else box.merge(r)
+		any = true
+	if not any:
+		return
+	box = box.grow(Grid.TILE * 2.5)
+	var vr := _stage_viewport_rect()
+	var zoom := clampf(minf(vr.size.x / box.size.x, vr.size.y / box.size.y), fit_zoom, fit_zoom * 2.2)
+	if zoom < fit_zoom * 1.15:
+		return
+	camera.zoom = Vector2(zoom, zoom)
+	var vs := get_viewport_rect().size
+	camera.position = box.get_center() - (vr.get_center() - vs / 2.0) / zoom
 	_clamp_camera()
 
 
