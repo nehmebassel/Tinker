@@ -306,13 +306,20 @@ func _build_scene() -> void:
 	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	row1.add_child(title_lbl)
+	# Tries pill: a heart, how many tries are left and a "+". Tap it to buy tries (and a hint) with coins.
 	tries_badge = Control.new()
 	tries_badge.name = "TriesBadge"
-	tries_badge.custom_minimum_size = Vector2(130, 72)
-	tries_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tries_badge.custom_minimum_size = Vector2(150, 72)
+	tries_badge.mouse_filter = Control.MOUSE_FILTER_STOP
+	tries_badge.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	tries_badge.tooltip_text = "Tries: tap to get more"
+	tries_badge.gui_input.connect(func(e: InputEvent) -> void:
+		if (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT) or (e is InputEventScreenTouch and e.pressed):
+			tries_badge.accept_event()
+			open_shop())
 	tries_badge.draw.connect(func() -> void:
 		if _has_app():
-			FailArt.hearts(tries_badge, Vector2(0, 20), App.tries.left(_now()), App.tries.limit, 34.0))
+			_draw_tries_pill(tries_badge, App.tries.left(_now())))
 	row1.add_child(tries_badge)
 	tries_lbl = _label("", 24, Color(C_PANEL_TXT, 0.75))
 	tries_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -2182,6 +2189,49 @@ func _clear_hint() -> void:
 
 ## Tries count in the campaign and the Daily only: the editor, the author's test and shared
 ## (community) levels are free to retry.
+## The tries pill in the top bar: one heart, the number left and a "+" (it opens the shop).
+static func _draw_tries_pill(ci: Control, left: int) -> void:
+	var r := Rect2(Vector2(0, ci.size.y * 0.14), Vector2(ci.size.x, ci.size.y * 0.72))
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color("3b375e")
+	sb.set_corner_radius_all(int(r.size.y / 2))
+	sb.border_color = Color("ff6b6b")
+	sb.set_border_width_all(4)
+	ci.draw_style_box(sb, r)
+	var s := r.size.y * 0.62
+	FailArt.heart(ci, Vector2(r.position.x + r.size.y * 0.55, r.get_center().y), s, left > 0)
+	ci.draw_string(ThemeDB.fallback_font, Vector2(r.position.x + r.size.y * 0.55 + s * 0.75, r.get_center().y + 12), str(left), HORIZONTAL_ALIGNMENT_LEFT, -1, 34, UiKit.PANEL_TXT)
+	var px := r.end.x - 24
+	ci.draw_line(Vector2(px - 9, r.get_center().y), Vector2(px + 9, r.get_center().y), Color("ff6b6b"), 4)
+	ci.draw_line(Vector2(px, r.get_center().y - 9), Vector2(px, r.get_center().y + 9), Color("ff6b6b"), 4)
+
+
+## The shop, with tries (and on a campaign level, this level's hint) for coins. When it closes the
+## screen catches up with what was bought (a player out of tries can run again).
+func open_shop() -> void:
+	if not _has_app():
+		return
+	var hint_cb := Callable()
+	if _hint_available() and _hint_shown < 0:
+		hint_cb = func() -> void:
+			result_panel.visible = false
+			_stop_run()
+			await _buy_hint()
+	var shop := ShopPanel.open(get_tree().current_scene, hint_cb)
+	if not shop.tree_exiting.is_connected(_after_shop):
+		shop.tree_exiting.connect(_after_shop)
+
+
+func _after_shop() -> void:
+	if not is_inside_tree() or not _has_app():
+		return
+	tries_badge.queue_redraw()
+	if _out_of_tries and App.tries.left(_now()) > 0:
+		_tries_granted()
+	elif result_panel.visible:
+		_build_offers()
+
+
 func _has_app() -> bool:
 	return has_node("/root/App") and App.tries != null and mode in ["campaign", "daily"]
 

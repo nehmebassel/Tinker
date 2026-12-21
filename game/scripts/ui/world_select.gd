@@ -158,6 +158,16 @@ func _build_top() -> void:
 	solved.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	h.add_child(solved)
 	h.add_child(CoinChip.make(112))
+	# The shop (tries, hints, coins), as a plain button too: the coin chip alone was not found.
+	var shop := UiKit.button("Shop", Color("ffd43b"), UiKit.INK, 112)
+	shop.add_theme_font_size_override("font_size", 28)
+	shop.name = "ShopButton"
+	shop.pressed.connect(func() -> void: ShopPanel.open(get_tree().current_scene))
+	shop.visible = App.economy.on("coins")
+	App.economy_changed.connect(func() -> void:
+		if is_instance_valid(shop):
+			shop.visible = App.economy.on("coins"))
+	h.add_child(shop)
 	var gear := UiKit.button("Settings", UiKit.MUTED, UiKit.PANEL_TXT, 112)
 	gear.add_theme_font_size_override("font_size", 28)
 	gear.name = "SettingsButton"

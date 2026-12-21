@@ -711,6 +711,9 @@ func _run_economy_flow() -> void:
 	_flow_assert(wallet.bonus_today and wallet.coins == expect, "new wallet %d + daily bonus %d on the map = %d coins (got %d)" % [economy.num("start_coins"), economy.num("daily_bonus"), expect, wallet.coins])
 	var chip: Control = ws.find_child("CoinChip", true, false)
 	_flow_assert(chip != null and chip.visible, "coin chip visible")
+	var shop_btn: Button = ws.find_child("ShopButton", true, false)
+	_flow_assert(shop_btn != null and shop_btn.visible, "map shows a Shop button")
+	await _shot_econ("econ_0_map.png")
 	var drawer: BoardDrawer = ws.find_child("BoardDrawer", true, false)
 	drawer.open("campaign")
 	for i in 600:
@@ -740,6 +743,30 @@ func _run_economy_flow() -> void:
 	var ls := await _wait_scene("LevelScreen", 300)
 	_flow_assert(ls != null, "level 1 open")
 	await get_tree().create_timer(0.5).timeout
+	# Tries can be bought any time: the hearts pill opens the shop, which sells a try and this level's hint.
+	var t_now := int(Time.get_unix_time_from_system())
+	var t0 := tries.left(t_now)
+	ls.open_shop()
+	await get_tree().create_timer(0.8).timeout
+	var lshop: Node = get_tree().root.find_child("ShopPanel", true, false)
+	var shop_try: Button = lshop.find_child("ShopBuyTry", true, false) if lshop else null
+	_flow_assert(shop_try != null and not shop_try.disabled, "tapping the tries pill opens the shop with +1 try")
+	_flow_assert(lshop != null and lshop.find_child("ShopHint", true, false) != null, "the shop opened from a level sells that level's hint")
+	await _shot_econ("econ_2b_shop_tries.png")
+	var cs := wallet.coins
+	if shop_try:
+		shop_try.pressed.emit()
+		for i in 600:
+			if wallet.coins != cs:
+				break
+			await get_tree().process_frame
+		await get_tree().create_timer(0.5).timeout
+	_flow_assert(tries.left(int(Time.get_unix_time_from_system())) == t0 + 1 and wallet.coins == cs - economy.num("extra_try_cost"), "bought a try in the shop with tries left (tries %d -> %d, coins %d -> %d)" % [t0, tries.left(int(Time.get_unix_time_from_system())), cs, wallet.coins])
+	await _shot_econ("econ_2c_shop_bought.png")
+	if lshop:
+		lshop.close()
+	await get_tree().create_timer(0.4).timeout
+	await _shot_econ("econ_2d_level_pill.png")
 	for i in tries.limit:
 		tries.use(int(Time.get_unix_time_from_system()))
 	ls._show_out_of_tries()
