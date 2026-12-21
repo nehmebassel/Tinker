@@ -218,7 +218,7 @@ test("replay: a player's best verified solution by public id, no device id; shar
   assert.equal((await j("GET", `/replay/${pid}/0`)).status, 400);
   const link = await fetch(`${base}/r/${pid}/1`, { redirect: "manual" });
   assert.equal(link.status, 302);
-  assert.equal(link.headers.get("location"), `/play/?replay=${encodeURIComponent(pid + ".1")}`);
+  assert.equal(link.headers.get("location"), `/?replay=${encodeURIComponent(pid + ".1")}`);
   assert.equal((await fetch(`${base}/r/bad/1`, { redirect: "manual" })).status, 404);
 });
 

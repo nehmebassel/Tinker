@@ -1,4 +1,4 @@
-// Tinker web push (FCM). Loaded by the game's HTML shell (/play/push.js).
+// Tinker web push (FCM). Loaded by the game's HTML shell (/push.js).
 // window.tinkerPush is read by the Godot game through JavaScriptBridge:
 //   status: "unsupported" | "default" | "denied" | "granted" | "error"
 //   token:  FCM registration token once known ("" until then)

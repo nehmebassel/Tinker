@@ -39,6 +39,20 @@ export function createApp({ replayFn = replay, generateFn = generateDaily, fcm =
   // rawBody: the Stripe webhook signature is over the exact bytes received.
   app.use(express.json({ limit: config.maxLevelBytes, verify: (req, _res, buf) => { if (req.originalUrl === "/stripe/webhook") req.rawBody = buf; } }));
   app.disable("x-powered-by");
+  // API replies (JSON) go out as they are: "no-transform" asks Cloudflare not to compress them. The web
+  // game could not read a compressed /config (Godot un-gzipped text the browser had already unpacked)
+  // and started with every paid feature off (Dec 21, 2026). The game no longer asks for gzip in the
+  // browser either; this keeps older web builds working too.
+  app.use((_req, res, next) => {
+    const json = res.json.bind(res);
+    res.json = (body) => {
+      const cc = res.get("Cache-Control");
+      if (!cc) res.set("Cache-Control", "no-transform");
+      else if (!/no-transform/.test(cc)) res.set("Cache-Control", cc + ", no-transform");
+      return json(body);
+    };
+    next();
+  });
   // The console settings (cached 15 s) carry the day rule and the rate limits: load them before any
   // route reads the game date. A Firestore hiccup leaves the last known values in place.
   app.use(async (_req, _res, next) => {
@@ -71,23 +85,48 @@ export function createApp({ replayFn = replay, generateFn = generateDaily, fcm =
   });
 
   // ---------------------------------------------------------------- the game itself
-  // /play/   : the browser (PWA) build — same origin as the API, so no CORS and no setup.
+  // /        : the browser (PWA) build — same origin as the API, so no CORS and no setup.
+  //            (Until Dec 21, 2026 it lived at /play/. Bassel: one address only, "I would rather not keep
+  //            slash play". /play/... now forwards to the same path at the root, so old home-screen
+  //            icons and shared links still open the game.)
   // /download/tinker.apk : the Android build for side-loading.
   // Both are optional (WEB_DIR / DOWNLOAD_DIR); the API works without them.
   // Push client config (GET /push/config): push.js, mounted below.
   // The web push glue lives with the server (not the Godot export) so it ships with every deploy.
   const staticDir = new URL("../static/", import.meta.url).pathname;
-  app.get("/play/push.js", (_req, res) => res.set("Cache-Control", "no-cache").type("application/javascript").sendFile(staticDir + "push.js"));
-  app.get("/play/fcm/sw.js", (_req, res) => res.set({ "Cache-Control": "no-cache", "Service-Worker-Allowed": "/play/fcm/" }).type("application/javascript").sendFile(staticDir + "fcm-sw.js"));
+  const pushJs = (_req, res) => res.set("Cache-Control", "no-cache").type("application/javascript").sendFile(staticDir + "push.js");
+  const fcmSw = (scope) => (_req, res) => res.set({ "Cache-Control": "no-cache", "Service-Worker-Allowed": scope }).type("application/javascript").sendFile(staticDir + "fcm-sw.js");
+  app.get("/push.js", pushJs);
+  app.get("/fcm/sw.js", fcmSw("/fcm/"));
+  // Kept at the old addresses, never redirected: a service worker script may not redirect, and browsers
+  // that registered for push from /play/ keep checking /play/fcm/sw.js for updates.
+  app.get("/play/push.js", pushJs);
+  app.get("/play/fcm/sw.js", fcmSw("/play/fcm/"));
+  // The game's own offline service worker from the /play/ days kept serving its cached (old) game to
+  // home-screen icons. When such a browser checks for an update it gets this one instead: it clears the
+  // game caches, removes itself and reloads the page, which the redirect below then takes to the root.
+  app.get("/play/index.service.worker.js", (_req, res) => res.set("Cache-Control", "no-cache").type("application/javascript").send(
+    "self.addEventListener('install',()=>self.skipWaiting());" +
+    "self.addEventListener('activate',(e)=>e.waitUntil((async()=>{" +
+    "for(const k of await caches.keys())if(k.startsWith('Tinker-sw-cache'))await caches.delete(k);" +
+    "await self.registration.unregister();" +
+    "for(const c of await self.clients.matchAll({type:'window'}))try{c.navigate('/')}catch(_){}})()));"));
+  // Old address -> the root, same path and query (301: browsers and home-screen icons remember it).
+  app.get(["/play", "/play/*rest"], (req, res) => {
+    const q = req.originalUrl.indexOf("?");
+    const rest = req.path.slice("/play".length) || "/";
+    res.redirect(301, rest + (q >= 0 ? req.originalUrl.slice(q) : ""));
+  });
 
   if (config.webDir && existsSync(config.webDir)) {
     // Cloud Run 500s non-streamed responses over 32 MiB. Gzip responses are streamed (chunked) by
     // compression(), but a client that refuses gzip would get index.wasm (~36 MB) with a
     // Content-Length -> stream large files chunked for those clients.
     const webRoot = resolve(config.webDir);
-    app.get("/play/*rest", (req, res, next) => {
+    const isGameFile = (p) => /^\/index\.[A-Za-z0-9.]+$/.test(p);
+    app.get(/^\/index\.[A-Za-z0-9.]+$/, (req, res, next) => {
       if (req.acceptsEncodings("gzip")) return next();
-      const file = resolve(webRoot, "." + decodeURIComponent(req.path.slice("/play".length)));
+      const file = resolve(webRoot, "." + decodeURIComponent(req.path));
       if (!file.startsWith(webRoot + sep)) return next();
       let st;
       try { st = statSync(file); } catch { return next(); }
@@ -96,7 +135,20 @@ export function createApp({ replayFn = replay, generateFn = generateDaily, fcm =
       res.flushHeaders();
       pipeline(createReadStream(file), res).catch(() => {});
     });
-    app.use("/play", compression({ threshold: 1024 }), express.static(config.webDir, {
+    // Pre-compressed copies made at image build (index.wasm.br / .gz ...): sent as they are, with the
+    // file's own type, to browsers that accept them. Brotli first (smallest), then gzip.
+    const PRE = { ".wasm": "application/wasm", ".pck": "application/octet-stream", ".js": "application/javascript" };
+    app.get(/^\/index\.(wasm|pck|js)$/, (req, res, next) => {
+      const type = PRE[extname(req.path)];
+      const enc = req.acceptsEncodings("br", "gzip");
+      if (!type || !enc) return next();
+      const file = join(webRoot, req.path.slice(1) + (enc === "br" ? ".br" : ".gz"));
+      if (!existsSync(file)) return next();
+      res.set({ "Content-Type": type, "Content-Encoding": enc, "Vary": "Accept-Encoding", "Cache-Control": "no-cache" });
+      res.sendFile(file, { headers: { "Content-Type": type } }, (err) => { if (err && !res.headersSent) next(); });
+    });
+    const serveGame = express.static(config.webDir, {
+      index: "index.html",
       setHeaders(res, path) {
         // Every file of the browser build keeps its name across deploys (index.pck, index.wasm, ...), so
         // browsers must ask again each time (a cheap 304 when nothing changed). With an hour of caching,
@@ -104,8 +156,10 @@ export function createApp({ replayFn = replay, generateFn = generateDaily, fcm =
         // (Bassel, Dec 19: touch fixes "not working" were never loaded). Icons may stay cached a while.
         res.setHeader("Cache-Control", /\.(png|svg|ico)$/.test(path) ? "public, max-age=3600" : "no-cache");
       },
-    }));
-    app.get("/", (_req, res) => res.redirect(302, "/play/"));
+    });
+    const gz = compression({ threshold: 1024 });
+    // Only the game's own files (/, /index.*) come from the web folder; every other path is the API.
+    app.get(["/", /^\/index\.[A-Za-z0-9.]+$/], (req, res, next) => (req.path === "/" || isGameFile(req.path) ? gz(req, res, () => serveGame(req, res, next)) : next()));
   }
   if (config.downloadDir && existsSync(config.downloadDir)) {
     // Streamed chunked, never with Content-Length: Cloud Run rejects (500) any non-streamed HTTP/1
@@ -296,10 +350,14 @@ export function createApp({ replayFn = replay, generateFn = generateDaily, fcm =
     if (prev.fcm_token && prev.fcm_token !== token && prev.push_enabled) {
       await fcm.unsubscribe(prev.fcm_token, config.pushTopic).catch(() => {});
     }
-    const r = enabled ? await fcm.subscribe(token, config.pushTopic) : await fcm.unsubscribe(token, config.pushTopic);
-    if (!r.ok) return res.status(502).json({ error: "fcm: " + (r.error || "failed") });
-    await ref.set({ fcm_token: token, push_enabled: Boolean(enabled), push_updated_at: new Date().toISOString() }, { merge: true });
-    res.json({ ok: true, topic: config.pushTopic, enabled: Boolean(enabled) });
+    const r = enabled
+      ? await fcm.subscribe(token, config.pushTopic).catch((e) => ({ ok: false, error: String(e?.code || e?.message || e) }))
+      : await fcm.unsubscribe(token, config.pushTopic).catch((e) => ({ ok: false, error: String(e?.code || e?.message || e) }));
+    // The token is kept even when the Daily topic sign-up fails (Dec 21, 2026: every sign-up failed with
+    // messaging/authentication-error while direct sends worked, and the 502 here meant the phone was never
+    // saved, so it got no push at all). topic_ok=false: the Daily goes to this phone directly instead.
+    await ref.set({ fcm_token: token, push_enabled: Boolean(enabled), topic_ok: Boolean(enabled && r.ok), push_updated_at: new Date().toISOString() }, { merge: true });
+    res.json({ ok: true, topic: config.pushTopic, enabled: Boolean(enabled), ...(r.ok ? {} : { topic_error: String(r.error || "failed").slice(0, 120) }) });
   });
 
   // ---------------------------------------------------------------- shared levels (sandbox)
@@ -339,11 +397,11 @@ export function createApp({ replayFn = replay, generateFn = generateDaily, fcm =
     }) });
   });
 
-  // Share link: opens the browser build straight into the level (/play/ reads ?level=).
+  // Share link: opens the browser build straight into the level (the game reads ?level=).
   app.get("/l/:id", (req, res) => {
     const { id } = req.params;
     if (!isShortId(id)) return res.status(404).end();
-    res.redirect(302, "/play/?level=" + encodeURIComponent(id));
+    res.redirect(302, "/?level=" + encodeURIComponent(id));
   });
 
   app.get("/level/:id", async (req, res) => {
@@ -452,15 +510,25 @@ export function createApp({ replayFn = replay, generateFn = generateDaily, fcm =
       if (err?.code === 6) return res.json({ ok: true, skipped: "already sent", date });
       throw err;
     }
+    // The topic reaches every phone that signed up to it. Phones whose sign-up failed (topic_ok false)
+    // get the same message directly: on Dec 21, 2026 every topic sign-up failed with
+    // messaging/authentication-error while sends to a phone's own token worked.
     let r;
+    const msg = dailyMessage(date, dayNumber(date), (await getEconomy()).push);
     try {
-      r = await fcm.sendTopic(config.pushTopic, dailyMessage(date, dayNumber(date), (await getEconomy()).push), false);
+      r = await fcm.sendTopic(config.pushTopic, msg, false);
     } catch (err) {
       await ref.delete().catch(() => {});
       throw err;
     }
-    await ref.update({ status: "sent", id: r.id, sent_at: new Date().toISOString() });
-    res.json({ ok: true, date, dry_run: false, id: r.id });
+    let direct = { sent: 0, failed: 0 };
+    try {
+      const s = await col.devices().where("push_enabled", "==", true).get();
+      const ids = s.docs.filter((x) => x.data().fcm_token && !x.data().test && x.data().topic_ok !== true).map((x) => x.id);
+      if (ids.length) direct = await app.locals.push.sendToDevices(ids, "daily", { date }, { on: true, title: msg.title, body: msg.body });
+    } catch (err) { console.error("daily direct push:", err?.message || err); }
+    await ref.update({ status: "sent", id: r.id, direct_sent: direct.sent || 0, direct_failed: direct.failed || 0, sent_at: new Date().toISOString() });
+    res.json({ ok: true, date, dry_run: false, id: r.id, direct_sent: direct.sent || 0, direct_failed: direct.failed || 0 });
   });
   admin.get("/daily/:date/full", async (req, res) => {
     const snap = await col.daily().doc(req.params.date).get();

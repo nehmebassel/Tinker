@@ -244,7 +244,7 @@ export function mountOps(app, admin, { fcm, rateLimited, publicId }) {
             token: d.fcm_token, notification: { title: campaign.title, body: campaign.body },
             data: { kind: "campaign", campaign: id, rcpt },
             android: { priority: "high", notification: { channelId: "daily" } },
-            webpush: { fcmOptions: { link: "/play/?push=" + rcpt } },
+            webpush: { fcmOptions: { link: "/?push=" + rcpt } },
           })), Boolean(dry_run));
           const batch = db.batch();
           chunk.forEach(({ d, rcpt }, k) => {
