@@ -70,15 +70,19 @@ func set_ghost(on: bool) -> void:
 	modulate.a = 0.45 if on else 1.0
 
 
+## Drawing only (Bassel 2026-12-21): a big, thick coil with end plates and a red latch, so it reads as
+## a loaded spring between the carts. The push itself (reach, impulse) is unchanged.
 func _draw() -> void:
-	var w := 30.0 if not fired else 46.0
+	var w := 34.0 if not fired else 50.0
+	var amp := 20.0
 	var pts := PackedVector2Array()
-	var n := 7
+	var n := 8
 	for i in n + 1:
-		pts.append(Vector2(-w + 2.0 * w * i / n, -10.0 if i % 2 == 0 else 10.0))
-	draw_polyline(pts, Art.INK, 7.0)
-	draw_polyline(pts, fill, 3.0)
-	Art.rect(self, Rect2(-w - 6, -14, 6, 28), Color("4a4670"), false, 3.0)
-	Art.rect(self, Rect2(w, -14, 6, 28), Color("4a4670"), false, 3.0)
+		pts.append(Vector2(-w + 2.0 * w * i / n, 0.0 if i == 0 or i == n else (-amp if i % 2 == 0 else amp)))
+	draw_polyline(pts, Art.INK, 11.0)
+	draw_polyline(pts, fill, 6.0)
+	Art.rect(self, Rect2(-w - 9, -24, 9, 48), Color("4a4670"), false, 3.0)
+	Art.rect(self, Rect2(w, -24, 9, 48), Color("4a4670"), false, 3.0)
 	if not fired:
-		draw_line(Vector2(-w, 0), Vector2(w, 0), Color("ff5d73"), 2.0)  # the latch cord
+		draw_line(Vector2(-w, 0), Vector2(w, 0), Color("ff5d73"), 4.0)  # the latch cord
+		Art.circle(self, Vector2(0, 0), 6.0, Color("ff5d73"), false)

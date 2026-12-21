@@ -45,6 +45,7 @@ func _run_all() -> void:
 	_test_grid()
 	_test_placement()
 	_test_level_note()
+	_test_level_intro()
 	_test_registry()
 	var pids := PartRegistry.player_ids()
 	_check("registry: internal parts are hidden from players", not ("cannonball" in pids or "bob" in pids or "plunger" in pids or "cork" in pids) and "pulley_block" in pids)
@@ -554,6 +555,27 @@ func _test_level_note() -> void:
 	_check("level note: text required", LevelData.validate(d) != "")
 	d["note"] = {"title": "Gravity", "text": "x", "law": 3}
 	_check("level note: law must be text", LevelData.validate(d) != "")
+
+
+## Level start card (Bassel 2026-12-21): every campaign level has a goal sentence and an explanation,
+## the goal's part is marked, and the science levels read as he asked (speed gate, carts).
+func _test_level_intro() -> void:
+	PartRegistry.ensure_loaded()
+	var bad: Array[String] = []
+	for f in DirAccess.get_files_at("res://levels/campaign"):
+		if not f.ends_with(".json") or f == "index.json":
+			continue
+		var l := LevelData.load_from_file("res://levels/campaign/" + f)
+		var g := LevelIntro.goal_sentence(l)
+		if g == "" or g == "Reach the goal." or g.contains("  ") or l.hint == "":
+			bad.append("%s %s" % [f, g])
+	_check("intro: every campaign level has a goal sentence and an explanation %s" % str(bad), bad.is_empty())
+	var free_fall := LevelData.load_from_file("res://levels/campaign/005.json")
+	_check("intro: Free fall asks for a fast ball through the speed gate", LevelIntro.goal_sentence(free_fall).contains("speed gate"))
+	var carts := LevelData.load_from_file("res://levels/campaign/007.json")
+	_check("intro: the carts level says which way and how far", LevelIntro.goal_sentence(carts) == "Move the cart 3 squares to the left.")
+	_check("intro: the goal's part is marked (cart)", LevelIntro.goal_parts(carts).has(5))
+	_check("intro: the tray is listed by name", LevelIntro._part_list(carts) == "You get: 1 push spring.")
 
 
 func _test_placement() -> void:

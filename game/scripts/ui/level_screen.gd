@@ -52,6 +52,7 @@ var sim: Simulation
 var sounds: SoundWatcher
 var info_card: PartInfoCard = null
 var tutorial: Tutorial = null
+var intro: LevelIntro = null  # the level's start card (goal + explanation + part names)
 ## "campaign" | "daily" | "edit" (sandbox: build the layout) | "verify" (sandbox: author solves it to
 ## publish) | "shared" (a published level opened from a code or link). See App.sandbox.
 var mode: String = "campaign"
@@ -228,6 +229,7 @@ func _ready() -> void:
 		tutorial = Tutorial.start(hud, self)
 		tutorial.top_offset = TOP_BAR_H
 		tutorial.bottom_offset = TRAY_H
+	_maybe_intro()
 	if smoke_mode:
 		_run_smoke()
 	elif shot_path != "":
@@ -975,10 +977,21 @@ func _input(event: InputEvent) -> void:
 				_cancel_drag()
 			pinch_start_dist = 0.0
 		return
+	if intro != null and is_instance_valid(intro):
+		if event is InputEventScreenTouch:
+			intro.on_touch(event.pressed)
+			if not event.pressed and not is_instance_valid(intro):
+				intro = null
+		get_viewport().set_input_as_handled()
+		return
 	if _drawing_rope and _rope_draw_input(event):
 		return
 	if event is InputEventScreenTouch:
 		_idle_s = 0.0
+		if event.pressed and touches.is_empty() and _title_tapped(event.position):
+			open_intro()
+			get_viewport().set_input_as_handled()
+			return
 		if event.pressed and _panel_due >= 0.0:
 			_end_tumble()  # a tap skips the after-the-end tumble
 			return
@@ -988,6 +1001,7 @@ func _input(event: InputEvent) -> void:
 				return
 			touches[event.index] = event.position
 			if touches.size() == 2:
+				_lp_token += 1
 				_cancel_drag()  # second finger means pinch/pan
 				_begin_pinch()
 			elif touches.size() == 1:
@@ -1189,8 +1203,18 @@ func _touch_down(index: int, pos: Vector2, double_tap: bool) -> void:
 		if double_tap and absf(d - RING_R) <= RING_GRAB:
 			_rotate_selected(6)
 			return
+	# Parts crowded under the finger: a long press opens the picker (PartPicker).
+	var under := _parts_under(wp)
+	if under.size() >= 2:
+		_arm_long_press(index, pos, under)
+	# The selected part wins a touch near it: picking it in the picker is how a player reaches a part
+	# that lies under or beside another one.
+	var hit := -1
+	if selected >= 0 and selected < placements.size() and _placed_distance(selected, wp) <= TOUCH_R / camera.zoom.x:
+		hit = selected
 	# A placed, movable part exactly under the finger?
-	var hit := _part_at(wp)
+	if hit < 0:
+		hit = _part_at(wp)
 	# A fixed part exactly under the finger: show what it does (beats a near miss on a placed part).
 	var fixed_id := _fixed_part_at(wp) if hit < 0 else ""
 	if hit < 0 and fixed_id == "":
@@ -1202,7 +1226,10 @@ func _touch_down(index: int, pos: Vector2, double_tap: bool) -> void:
 		drag = {"kind": "part", "index": index, "start": pos, "pidx": hit, "moved": false}
 		return
 	if fixed_id != "" and not double_tap:
-		open_info(fixed_id)
+		if under.size() >= 2:
+			drag = {"kind": "fixed_tap", "index": index, "start": pos, "part": fixed_id}  # info on release, unless held
+		else:
+			open_info(fixed_id)
 		return
 	# Empty stage: double tap fits, single tap deselects.
 	if double_tap:
@@ -1250,7 +1277,11 @@ func _update_drag(_index: int, pos: Vector2) -> void:
 
 
 func _end_drag(_index: int, pos: Vector2) -> void:
+	_lp_token += 1  # a lifted finger is not a long press
 	match drag.get("kind", ""):
+		"fixed_tap":
+			if pos.distance_to(drag["start"]) <= TAP_SLOP:
+				open_info(str(drag["part"]))
 		"tray":
 			_drop_floating(pos, drag["part"], null)
 		"part":
@@ -1284,6 +1315,81 @@ func _commit_history_with_previous(start_rot: int) -> void:
 	history.append(prev)
 	future.clear()
 	_refresh_hud()
+
+
+# ------------------------------------------------------------------ long press on crowded parts
+
+const LONG_PRESS_S := 0.45
+var _lp_token := 0
+var picker: PartPicker = null
+
+
+## Every part whose outline is within a finger of wp (placed and level parts), nearest first.
+func _parts_under(wp: Vector2) -> Array:
+	var r := TOUCH_R / camera.zoom.x
+	var out: Array = []
+	for i in placements.size():
+		var d := _placed_distance(i, wp)
+		if d <= r:
+			out.append({"kind": "placed", "index": i, "part": placements[i].part, "d": d, "cell": placements[i].cell})
+	if level != null:
+		for i in level.fixed.size():
+			var pl: Placement = level.fixed[i]
+			var shape: Dictionary = PartRegistry.get_def(pl.part).get("shape", {})
+			if str(shape.get("type", "")) == "none":
+				continue
+			var d := shape_distance(shape, Grid.cell_to_world(pl.cell), Grid.steps_to_radians(pl.rot), wp)
+			if d <= r:
+				out.append({"kind": "fixed", "index": i, "part": pl.part, "d": d, "cell": pl.cell})
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["d"] < b["d"])
+	return out.slice(0, 6)
+
+
+func _placed_distance(i: int, wp: Vector2) -> float:
+	var pl: Placement = placements[i]
+	var shape: Dictionary = PartRegistry.get_def(pl.part).get("shape", {})
+	return shape_distance(shape, Grid.cell_to_world(pl.cell), Grid.steps_to_radians(pl.rot), wp)
+
+
+func _arm_long_press(index: int, pos: Vector2, under: Array) -> void:
+	_lp_token += 1
+	var token := _lp_token
+	get_tree().create_timer(LONG_PRESS_S).timeout.connect(func() -> void:
+		if token != _lp_token or not is_inside_tree() or sim.running or run_ended:
+			return
+		if not touches.has(index) or touches.size() != 1 or touches[index].distance_to(pos) > TAP_SLOP:
+			return
+		if drag.get("moved", false):
+			return
+		_open_picker(pos, under))
+
+
+func _open_picker(pos: Vector2, under: Array) -> void:
+	drag = {}  # nothing was lifted yet: the press just becomes the picker
+	selected = -1
+	var entries: Array = []
+	for u in under:
+		var e: Dictionary = u.duplicate()
+		e["screen"] = _world_to_screen(Grid.cell_to_world(u["cell"]))
+		entries.append(e)
+	var shot: Image = null
+	var tex := get_viewport().get_texture()
+	if tex != null:
+		shot = tex.get_image()
+	picker = PartPicker.open(hud, pos, entries, shot)
+	picker.picked.connect(_on_picked)
+	_snd("pick")
+	_refresh_hud()
+
+
+func _on_picked(e: Dictionary) -> void:
+	picker = null
+	if e["kind"] == "placed" and int(e["index"]) < placements.size():
+		selected = int(e["index"])
+		_snd("rotate", -6.0)
+		_refresh_hud()
+	elif e["kind"] == "fixed":
+		open_info(str(e["part"]))
 
 
 func _part_at(wp: Vector2) -> int:
@@ -2847,6 +2953,35 @@ func _toast(msg: String, warn: bool = false) -> void:
 	t.timeout.connect(func() -> void:
 		if toast_lbl.text == msg:
 			toast_lbl.visible = false)
+
+
+# ------------------------------------------------------------------ level start card
+
+## The first time a level opens (campaign and Daily): what to do, in plain words (LevelIntro).
+func _maybe_intro() -> void:
+	if not _has_app() or level == null or smoke_mode or shot_path != "" or _shot_cards_dir != "":
+		return
+	if mode != "campaign" and mode != "daily":
+		return
+	if tutorial != null:
+		LevelIntro.mark_seen(level.id)  # level 1 teaches with the tutorial instead
+		return
+	if LevelIntro.seen(level.id):
+		return
+	open_intro.call_deferred()
+
+
+## Also opened by tapping the level's title.
+func open_intro() -> void:
+	if level == null or sim.running or run_ended:
+		return
+	intro = LevelIntro.open(self, hud)
+	_snd("toast", -8.0)
+
+
+func _title_tapped(pos: Vector2) -> bool:
+	return title_lbl != null and title_lbl.is_visible_in_tree() and title_lbl.get_global_rect().has_point(pos) \
+			and not sim.running and not run_ended and level != null
 
 
 # ------------------------------------------------------------------ smoke test (CI)

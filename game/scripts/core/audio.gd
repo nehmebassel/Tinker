@@ -71,6 +71,12 @@ func _ready() -> void:
 		var m := AudioStreamPlayer.new()
 		m.bus = "Music"
 		m.volume_db = -80.0
+		# Web: music streams instead of playing as a "sample". A sample is the whole track decoded
+		# into memory (about 40 MB for each two-minute track, ~180 MB for the four), which an iPhone's
+		# browser cannot afford: suspected cause of the game freezing mid-session (Bassel 2026-12-21,
+		# level 8). Short effects stay samples (instant start, tiny).
+		if OS.has_feature("web"):
+			m.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
 		add_child(m)
 		_music.append(m)
 	for i in POOL:
@@ -80,17 +86,47 @@ func _ready() -> void:
 		_pool.append(p)
 	apply_volumes()
 	get_tree().node_added.connect(_on_node_added)
+	_watch_web_visibility()
 
 
 ## Bug (Bassel 2026-11-05): music kept playing with the app closed. The app mutes the Master bus
 ## while it is in the background (Android/iOS app: PAUSED/RESUMED). The web build cannot rely on
 ## this (iOS stops running the page's code when it is hidden), so the page itself suspends Web Audio
 ## on visibilitychange/pagehide (export_presets.cfg head_include, checked by tools/web_audio_check.js).
+##
+## Bug again (Bassel 2026-12-21, iPhone home-screen app): sound stayed on after leaving the app. The page
+## guard now also zeroes a gain in front of the speakers, and the game mutes Master itself when the page
+## says it is hidden (_web_visibility), so either side alone silences it.
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_PAUSED:
 		set_backgrounded(true)
 	elif what == NOTIFICATION_APPLICATION_RESUMED:
 		set_backgrounded(false)
+	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT and OS.has_feature("web"):
+		_web_visibility()
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN and OS.has_feature("web"):
+		_web_visibility()
+
+
+var _vis_cb: JavaScriptObject  # kept alive: the page calls it on every visibility change
+
+
+func _watch_web_visibility() -> void:
+	if not OS.has_feature("web"):
+		return
+	_vis_cb = JavaScriptBridge.create_callback(func(_args: Array) -> void: _web_visibility())
+	var doc := JavaScriptBridge.get_interface("document")
+	var win := JavaScriptBridge.get_interface("window")
+	if doc:
+		doc.addEventListener("visibilitychange", _vis_cb)
+	if win:
+		win.addEventListener("pagehide", _vis_cb)
+		win.addEventListener("pageshow", _vis_cb)
+
+
+func _web_visibility() -> void:
+	var hidden := str(JavaScriptBridge.eval("(document.hidden || document.visibilityState === 'hidden' || window.__tinkerHidden === true) ? '1' : '0'", true)) == "1"
+	set_backgrounded(hidden)
 
 
 func set_backgrounded(on: bool) -> void:

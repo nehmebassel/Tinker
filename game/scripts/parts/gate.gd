@@ -63,23 +63,37 @@ func set_ghost(on: bool) -> void:
 	modulate.a = 0.45 if on else 1.0
 
 
+## Drawing only (Bassel 2026-12-21: "too small and unclear what they are"): two posts and a bar like a
+## real light gate, a dashed beam between the posts, a large stopwatch and a speed badge that turns green
+## when the gate is satisfied. The sensing area (size) is unchanged.
 func _draw() -> void:
 	var h := size.y / 2.0
-	Art.rect(self, Rect2(-8, -h - 10, 16, 14), Color("4a4670"), false, 3.0)
-	Art.rect(self, Rect2(-8, h - 4, 16, 14), Color("4a4670"), false, 3.0)
-	var beam := fill if not passed else Color("ffd166")
-	for i in 6:
-		var y := -h + 6 + i * (size.y - 12) / 5.0
-		draw_line(Vector2(0, y), Vector2(0, y + 8), beam, 3.0)
-	# Stopwatch face, kept upright.
+	var post := Color("4a4670")
+	var lit := passed and ok
+	var beam := Color("7bd389") if lit else (Color("ff6b6b") if passed else Color("ffd166"))
+	# Posts and caps, wider than the sensing strip so the gate reads as a doorway.
+	Art.rect(self, Rect2(-20, -h - 14, 40, 16), post, true, 4.0)
+	Art.rect(self, Rect2(-20, h - 2, 40, 16), post, true, 4.0)
+	Art.rect(self, Rect2(-18, -h, 8, size.y), Color("6d68a0"), false, 3.0)
+	Art.rect(self, Rect2(10, -h, 8, size.y), Color("6d68a0"), false, 3.0)
+	# The beam: dashes from cap to cap.
+	var n := 7
+	for i in n:
+		var y := -h + 4 + i * (size.y - 8) / float(n)
+		draw_line(Vector2(0, y), Vector2(0, y + (size.y - 8) / float(n) * 0.6), beam, 5.0)
+	# Stopwatch, kept upright, beside the gate.
 	var up := -global_rotation
-	var c := Vector2(30, -h + 14).rotated(up)
-	Art.circle(self, c, 14.0, Color("fff7e6"), false)
+	var c := Vector2(44, -h + 10).rotated(up)
+	Art.circle(self, c, 22.0, Color("fff7e6"))
+	draw_rect(Rect2(c + Vector2(-4, -30).rotated(up), Vector2(8, 8)), Art.INK)
 	var frac := 0.0 if not passed else fmod(seconds(), 1.0)
-	draw_line(c, c + Vector2(0, -10).rotated(frac * TAU + up), Art.INK, 2.0)
+	draw_line(c, c + Vector2(0, -16).rotated(frac * TAU + up), Art.INK, 3.0)
+	var f := ThemeDB.fallback_font
+	draw_set_transform(c + Vector2(28, -12).rotated(up), up)
 	if passed:
-		var f := ThemeDB.fallback_font
-		draw_set_transform(c + Vector2(18, -8).rotated(up), up)
-		draw_string(f, Vector2.ZERO, "%.2f s" % seconds(), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Art.INK)
-		draw_string(f, Vector2(0, 16), "%d px/s" % pass_speed, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Art.INK)
-		draw_set_transform(Vector2.ZERO, 0.0)
+		draw_string(f, Vector2.ZERO, "%.2f s" % seconds(), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Art.INK)
+		draw_string(f, Vector2(0, 22), "%d px/s" % pass_speed, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("2f9e44") if ok else Color("c92a2a"))
+	elif min_speed > 0:
+		draw_string(f, Vector2.ZERO, "FAST!", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Art.INK)
+		draw_string(f, Vector2(0, 22), ">= %d px/s" % min_speed, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("5b5478"))
+	draw_set_transform(Vector2.ZERO, 0.0)
