@@ -71,12 +71,6 @@ func _ready() -> void:
 		var m := AudioStreamPlayer.new()
 		m.bus = "Music"
 		m.volume_db = -80.0
-		# Web: music streams instead of playing as a "sample". A sample is the whole track decoded
-		# into memory (about 40 MB for each two-minute track, ~180 MB for the four), which an iPhone's
-		# browser cannot afford: suspected cause of the game freezing mid-session (Bassel 2026-12-21,
-		# level 8). Short effects stay samples (instant start, tiny).
-		if OS.has_feature("web"):
-			m.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
 		add_child(m)
 		_music.append(m)
 	for i in POOL:
