@@ -16,7 +16,9 @@ delete process.env.FIREBASE_SERVICE_ACCOUNT;
 const { createApp, db, publicId } = await import("../src/app.js");
 const { fcm: realFcm, fillText } = await import("../src/push.js");
 const { campaignScore } = await import("../src/campaign.js");
-if (process.env.DB_PATH !== ":memory:") throw new Error("push tests need the in-memory store (the AWS shape: no Google credentials)");
+// These run against the in-memory store (the AWS shape: no Google credentials); the Firestore-emulator
+// run of the suite (tools/ci_daily.sh) skips them, the "test" CI job runs them.
+const AWS_SHAPE = process.env.DB_PATH === ":memory:";
 
 const LEGACY = { "x-admin-token": process.env.ADMIN_TOKEN };
 const level1 = JSON.parse(await readFile(new URL("../../game/levels/campaign/001.json", import.meta.url), "utf8"));
@@ -36,6 +38,7 @@ const sent = (kind) => calls.filter((c) => c[0] === "each" && c[1].data.kind ===
 
 let server, base, app;
 before(async () => {
+  if (!AWS_SHAPE) return;
   for (const c of ["settings", "wallets", "ledger", "referrals", "progress", "progress_levels", "progress_worlds", "devices", "daily", "push", "push_due", "admins", "admin_ops", "admin_audit", "ratelimits"]) {
     const s = await db.collection(c).get();
     await Promise.all(s.docs.map((d) => d.ref.delete()));
@@ -45,7 +48,7 @@ before(async () => {
   server = app.listen(0);
   base = `http://127.0.0.1:${server.address().port}`;
 });
-after(() => server.close());
+after(() => server?.close());
 
 const j = async (method, path, body, headers = {}) => {
   const r = await fetch(base + path, { method, headers: { "content-type": "application/json", ...headers }, body: body ? JSON.stringify(body) : undefined });
@@ -61,7 +64,7 @@ const TOK1 = "tok1-" + "x".repeat(30), TOK2 = "tok2-" + "x".repeat(30) + "dead";
 const SA = JSON.stringify({ type: "service_account", project_id: "gen-lang-client-0293187856", private_key_id: "k1",
   private_key: "-----BEGIN PRIVATE KEY-----\nMIIfakefakefake\n-----END PRIVATE KEY-----\n", client_email: "push@gen-lang-client-0293187856.iam.gserviceaccount.com" });
 
-test("push is off with no credentials: tokens are kept, the Daily is skipped, the console says why", async () => {
+test("push is off with no credentials: tokens are kept, the Daily is skipped, the console says why", { skip: !AWS_SHAPE && "needs the in-memory store" }, async () => {
   const st = (await j("GET", "/admin/push/status", null, LEGACY)).body;
   assert.equal(st.enabled, false);
   assert.match(st.reason, /no Firebase credentials/);
@@ -79,7 +82,7 @@ test("push is off with no credentials: tokens are kept, the Daily is skipped, th
   assert.equal((await j("POST", "/me/delete", { device_id: "push-device-gone" })).status, 200);
 });
 
-test("pasting the service account turns push on (over PUSH_ENABLED=false) and subscribes the saved devices", async () => {
+test("pasting the service account turns push on (over PUSH_ENABLED=false) and subscribes the saved devices", { skip: !AWS_SHAPE && "needs the in-memory store" }, async () => {
   assert.equal((await j("PUT", "/admin/push/secrets", { firebase_service_account: "{not json" }, LEGACY)).status, 400);
   assert.equal((await j("PUT", "/admin/push/secrets", { firebase_service_account: JSON.stringify({ project_id: "x" }) }, LEGACY)).status, 400);
   // Editors may not touch keys.
@@ -115,7 +118,7 @@ test("pasting the service account turns push on (over PUSH_ENABLED=false) and su
   assert.equal((await j("POST", "/admin/notify", null, LEGACY)).body.dry_run, false);
 });
 
-test("console switch: push off and on again subscribes once more; the daily push has its own switch", async () => {
+test("console switch: push off and on again subscribes once more; the daily push has its own switch", { skip: !AWS_SHAPE && "needs the in-memory store" }, async () => {
   assert.equal((await settings((c) => { c.push.enabled = false; })).status, 200);
   const off = (await j("GET", "/admin/push/status", null, LEGACY)).body;
   assert.deepEqual([off.enabled, off.console_enabled], [false, false]);
@@ -131,7 +134,7 @@ test("console switch: push off and on again subscribes once more; the daily push
   await settings((c) => { c.push.events.daily.on = true; });
 });
 
-test("push texts: validated, placeholders filled", async () => {
+test("push texts: validated, placeholders filled", { skip: !AWS_SHAPE && "needs the in-memory store" }, async () => {
   assert.equal(fillText("{name} passed you, now #{rank} {x}", { name: "Rana", rank: 4 }), "Rana passed you, now #4 {x}");
   assert.equal((await settings((c) => { c.push.events.overtaken.title = ""; })).status, 400);
   assert.equal((await settings((c) => { c.push.events.attempts_granted.body = "x".repeat(241); })).status, 400);
@@ -139,7 +142,7 @@ test("push texts: validated, placeholders filled", async () => {
   assert.equal((await settings((c) => { c.push.events.attempts_granted.title = "Gift: {n} attempts"; })).status, 200);
 });
 
-test("test push to one player by public id; unknown players are refused", async () => {
+test("test push to one player by public id; unknown players are refused", { skip: !AWS_SHAPE && "needs the in-memory store" }, async () => {
   const r = await j("POST", "/admin/push/test", { player: publicId(P1) }, LEGACY);
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.deepEqual([r.body.ok, r.body.sent], [true, 1]);
@@ -149,7 +152,7 @@ test("test push to one player by public id; unknown players are refused", async 
   assert.deepEqual([none.body.ok, none.body.reason], [false, "no device with push on"]);
 });
 
-test("grant attempts: to listed players, test users, everyone, the active ones; pending on the wallet, ledger, push", async () => {
+test("grant attempts: to listed players, test users, everyone, the active ones; pending on the wallet, ledger, push", { skip: !AWS_SHAPE && "needs the in-memory store" }, async () => {
   for (const d of [P1, P2, P3, TEST]) await j("POST", "/wallet", { device_id: d });
   const bad = (b) => j("POST", "/admin/grant-attempts", b, LEGACY);
   assert.equal((await bad({ attempts: 0, target: "all" })).status, 400);
@@ -196,7 +199,7 @@ test("grant attempts: to listed players, test users, everyone, the active ones; 
   await settings((c) => { c.push.events.attempts_granted.on = true; });
 });
 
-test("claim attempts: all pending at once, then 0; a retried op answers the same number", async () => {
+test("claim attempts: all pending at once, then 0; a retried op answers the same number", { skip: !AWS_SHAPE && "needs the in-memory store" }, async () => {
   const before = (await j("POST", "/wallet", { device_id: P1 })).body.wallet.granted_attempts;
   assert.ok(before > 0);
   const a = await j("POST", "/wallet/claim-attempts", { device_id: P1, op: "claim-op-0001" });
@@ -211,7 +214,7 @@ test("claim attempts: all pending at once, then 0; a retried op answers the same
   assert.deepEqual(led.map((x) => [x.device_id, x.attempts]), [[P1, before]]);
 });
 
-test("attempts refilled: the game reports the time, the minute job pushes once and forgets it; 0 cancels", async () => {
+test("attempts refilled: the game reports the time, the minute job pushes once and forgets it; 0 cancels", { skip: !AWS_SHAPE && "needs the in-memory store" }, async () => {
   const now = Math.floor(Date.now() / 1000);
   assert.equal((await j("POST", "/push/attempts-refill", { device_id: P1, at: "soon" })).status, 400);
   assert.equal((await j("POST", "/push/attempts-refill", { device_id: P1, at: now + 40 * 86400 })).status, 400);
@@ -232,7 +235,7 @@ test("attempts refilled: the game reports the time, the minute job pushes once a
   assert.equal((await app.locals.push.tick()).due, 0, "sent once");
 });
 
-test("overtaken: players passed by a solve are told who and their rank, at most once an hour", async () => {
+test("overtaken: players passed by a solve are told who and their rank, at most once an hour", { skip: !AWS_SHAPE && "needs the in-memory store" }, async () => {
   const V = "push-victim-0001", W = "push-victim-0002";
   await db.collection("devices").doc(V).set({ fcm_token: "tokV-" + "x".repeat(30), push_enabled: true, name: "Vera" });
   await db.collection("devices").doc(W).set({ fcm_token: "tokW-" + "x".repeat(30), push_enabled: true, name: "Wes" });
