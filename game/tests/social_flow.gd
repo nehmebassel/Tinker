@@ -78,8 +78,8 @@ func _run() -> void:
 	var b_code := str(wb["body"].get("wallet", wb["body"]).get("ref_code", "")) if wb["body"] is Dictionary else ""
 	_check(b_code.length() >= 4, "player B has a friend code (%s)" % b_code)
 	var lv: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Campaign.path_for(1)))
-	var pb := await _http(HTTPClient.METHOD_POST, "/progress/level", {"device_id": b_id, "level": 1, "solution": lv["reference_solution"], "ms": 9000, "name": "Friend Fadi", "country": "LB"})
-	_check(pb["status"] == 200 and int(pb["body"].get("stars", 0)) == Stars.for_level(1, lv["reference_solution"].size()),
+	var pb := await _http(HTTPClient.METHOD_POST, "/progress/level", {"device_id": b_id, "level": 1, "solution": lv["reference_solution"], "ms": 9000, "attempts": 1, "name": "Friend Fadi", "country": "LB"})
+	_check(pb["status"] == 200 and int(pb["body"].get("stars", 0)) == int(Stars.criteria(1, lv["reference_solution"].size(), 9000, 1).get("stars", 0)),
 		"player B's level 1 is verified by replay with the same stars as the game shows (%s)" % str(pb["body"]))
 
 	# Friends panel: my code shows, adding B by code works, B is listed.
@@ -167,7 +167,7 @@ func _run() -> void:
 	for p in lv["reference_solution"]:
 		mine.append({"part": p["part"], "cell": Vector2i(int(p["x"]), int(p["y"])), "rot": int(p.get("rot", 0))})
 	var before: int = app.wallet.coins
-	var e: Dictionary = await app.wallet.earn_campaign(1, mine, 4200)
+	var e: Dictionary = await app.wallet.earn_campaign(1, mine, 4200, 1)
 	_check(e["ok"] and int(e.get("stars", 0)) == 3, "my level 1 solve is verified with 3 stars (%s)" % str(e.get("error", "")))
 	_check(app.wallet.coins == before + int(e.get("coins_added", 0)) and int(e.get("coins_added", 0)) > 0, "first-solve coins in my wallet (%d -> %d)" % [before, app.wallet.coins])
 	var again: Dictionary = await app.wallet.earn_campaign(1, mine, 4200)
