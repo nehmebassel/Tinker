@@ -14,6 +14,7 @@ var _open := false
 var _tween: Tween
 var _swipe_from := Vector2.INF
 var _friends_btn: Button
+var edge_tab := true  # the trophy tab on the edge; off where the board only slides in after a level
 
 
 func _ready() -> void:
@@ -78,6 +79,7 @@ func _ready() -> void:
 	_tab.mouse_filter = Control.MOUSE_FILTER_STOP
 	_tab.draw.connect(_draw_tab)
 	_tab.pressed.connect(func() -> void: close() if _open else open())
+	_tab.visible = edge_tab
 	add_child(_tab)
 	get_viewport().size_changed.connect(_place)
 	_place()

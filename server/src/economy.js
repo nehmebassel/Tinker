@@ -27,6 +27,7 @@ import { bust } from "./boards.js";
 import { readFile } from "node:fs/promises";
 import { AD_NETWORKS, NETWORK_IDS, networkDefaults, placementDefaults, audienceDefaults, validateAds, publicAds, adSecrets, secretKey, secretEnv, ALL_SECRET_KEYS } from "./adnetworks.js";
 import { join } from "node:path";
+import { FIREBASE_SECRETS } from "./push.js";
 
 export const DEFAULTS = {
   features: {
@@ -114,8 +115,20 @@ export const DEFAULTS = {
   // When the game's day turns over (the Daily, the login bonus, the ad cap).
   day: { tz: "UTC", reset_hour: 0 },
   push: {
+    // Push on/off for the whole game. It only sends when credentials exist too (the Firebase service
+    // account pasted in the console, or Google's own credentials on Cloud Run): push.js pushState().
+    enabled: true,
     daily_title: config.pushTitle,
     daily_body: config.pushBody,       // {day} = the Daily's number
+    // Pushes to one player when something happens to them. {placeholders} are filled in by the server.
+    events: {
+      daily: { on: true },             // "today's puzzle is ready" (texts above)
+      attempts_granted: { on: true, title: "Free attempts for you", body: "You got {n} free attempts. Come and use them!" },
+      attempts_refilled: { on: true, title: "Your attempts are back", body: "Your attempts have refilled. Ready for the next level?" },
+      overtaken: { on: true, title: "{name} passed you", body: "{name} just overtook you on the Tinker board. You are now #{rank}." },
+    },
+    overtaken_max: 20,                 // players told "overtaken" after one solve, at most
+    overtaken_gap_minutes: 60,         // at most one "overtaken" push per player in this many minutes
   },
   // Tries per level (item 37): start with `start`, +`bonus_per_pass` for every level passed (up to
   // `max_pool`). At 0: buy (economy.extra_try_cost / refill_cost) or wait `wait_hours` for a refill to
@@ -145,8 +158,9 @@ export const DEFAULTS = {
   },
   campaign: {
     verified_only: false,              // campaign boards count only replay-verified levels (POST /progress/level)
-    two_star_slack: 1,                 // stars without a level's own thresholds: par = reference parts,
-                                       // 3 stars at par or better, 2 within this many parts, else 1
+    two_star_slack: 1,                 // no longer used by the star rule (2026-12-21); kept for older consoles and apps
+    star_time_s: 60,                   // time star: solved within this many seconds (a level's stars.time_s wins)
+    star_attempts: 1,                  // attempts star: solved within this many attempts, winning run included
   },
   admin: {
     legacy_token_enabled: true,        // the shared ADMIN_TOKEN still opens the console (turn off once admins exist)
@@ -170,6 +184,7 @@ export const DEFAULTS = {
   ],
 };
 
+const FIREBASE_SECRET_KEYS = () => Object.keys(FIREBASE_SECRETS);
 const SPEND_ITEMS = { extra_try: "extra_try_cost", refill: "refill_cost", hint: "hint_cost", skip: "skip_cost" };
 const SPEND_FEATURE = { extra_try: "extra_tries", refill: "extra_tries", hint: "hints", skip: "skip" };
 const PRODUCT_ID_RE = /^[a-z0-9_.]{2,64}$/;
@@ -287,7 +302,7 @@ export function publicEconomy(cfg) {
       play_games_signin: cfg.social.play_games_signin && Boolean(cfg.social.play_games_client_id), play_games_client_id: cfg.social.play_games_client_id,
       facebook_signin: cfg.social.facebook_signin && Boolean(cfg.social.facebook_app_id), facebook_app_id: cfg.social.facebook_app_id,
     },
-    campaign: { two_star_slack: cfg.campaign.two_star_slack },
+    campaign: { two_star_slack: cfg.campaign.two_star_slack, star_time_s: cfg.campaign.star_time_s, star_attempts: cfg.campaign.star_attempts },
   };
 }
 
@@ -321,6 +336,15 @@ export function validateConfig(cfg) {
   if (T.wait_hours <= 0) return "tries: the wait must be more than 0 hours";
   if (cfg.admin.session_hours < 1 || cfg.admin.session_hours > 720) return "admin sessions: 1 to 720 hours";
   if (!cfg.push.daily_title.trim() || cfg.push.daily_title.length > 80 || !cfg.push.daily_body.trim() || cfg.push.daily_body.length > 240) return "push text: title 1-80, body 1-240 characters";
+  for (const [k, ev] of Object.entries(cfg.push.events)) {
+    if (ev.title === undefined) continue;
+    if (!ev.title.trim() || ev.title.length > 80 || !ev.body.trim() || ev.body.length > 240) return `push "${k}" text: title 1-80, body 1-240 characters`;
+  }
+  if (!Number.isInteger(cfg.push.overtaken_max) || cfg.push.overtaken_max < 1 || cfg.push.overtaken_max > 100) return "overtaken pushes per solve: 1 to 100";
+  if (!Number.isInteger(cfg.push.overtaken_gap_minutes) || cfg.push.overtaken_gap_minutes < 0 || cfg.push.overtaken_gap_minutes > 10080) return "minutes between overtaken pushes: 0 to 10080";
+  const C = cfg.campaign;
+  if (!Number.isInteger(C.star_time_s) || C.star_time_s < 5 || C.star_time_s > 3600) return "time star: 5 to 3600 seconds";
+  if (!Number.isInteger(C.star_attempts) || C.star_attempts < 1 || C.star_attempts > 50) return "attempts star: 1 to 50 attempts";
   if (cfg.social.share_text.length > 300) return "share text: up to 300 characters";
   if (cfg.social.play_games_client_id && !/^[\w.-]{10,200}$/.test(cfg.social.play_games_client_id)) return "bad Play Games client id";
   if (cfg.social.facebook_app_id && !/^\d{5,30}$/.test(cfg.social.facebook_app_id)) return "the Facebook app id is digits";
@@ -354,6 +378,7 @@ function walletView(w, cfg) {
     bonus_today: w.last_bonus_date === gameToday(),
     ads_left_today: Math.max(0, cfg.economy.ads_per_day_cap - (w.ads_date === gameToday() ? w.ads_count || 0 : 0)),
     free_hints: w.free_hints || 0,
+    granted_attempts: w.granted_attempts || 0,   // attempts an admin gave, waiting for /wallet/claim-attempts
     bought: w.bought || [],
     owned: { skins: w.owned?.skins || [], worlds: w.owned?.worlds || [], entitlements: w.owned?.entitlements || [] },
   };
@@ -400,7 +425,8 @@ async function mutate(deviceId, cfg, fn) {
     const r = await fn(w, tx);
     const coins = (w.coins || 0) + (r.coins || 0);
     if (coins < 0) throw { status: 402, error: "not enough coins" };
-    tx.update(ref, { coins, ...(r.set || {}) });
+    // updated_at: when the wallet last changed (the "active in 7 days" audience of an attempts grant).
+    tx.update(ref, { coins, ...(r.set || {}), updated_at: new Date().toISOString() });
     for (const e of r.ledger || []) await ledger({ device_id: deviceId, ...e }, tx);
     return { ...w, coins, ...(r.set || {}) };
   });
@@ -683,6 +709,27 @@ export function mountEconomy(app, { rateLimited, playVerify = verifyGooglePlay, 
     } catch (e) { fail(res, e); }
   });
 
+  // Attempts an admin granted (POST /admin/grant-attempts) are held on the wallet until the game takes
+  // them: this answers how many and sets the wallet's count to 0, in one transaction. op (like spend):
+  // a retry after a lost answer gets the same number again instead of 0, so no grant is lost.
+  app.post("/wallet/claim-attempts", async (req, res) => {
+    const d = guard(req, res, "claim"); if (!d) return;
+    try {
+      const cfg = await getEconomy();
+      const op = typeof req.body.op === "string" && /^[A-Za-z0-9_-]{8,40}$/.test(req.body.op) ? req.body.op : "";
+      let n = 0, replay = false;
+      const w = await mutate(d, cfg, async (w) => {
+        const ops = w.claim_ops || [];
+        const done = op ? ops.find((x) => x.op === op) : null;
+        if (done) { replay = true; n = done.n; return { coins: 0 }; }
+        n = w.granted_attempts || 0;
+        const set = { granted_attempts: 0, ...(op ? { claim_ops: [...ops, { op, n }].slice(-20) } : {}) };
+        return { coins: 0, set, ledger: n ? [{ kind: "attempts", type: "claim_attempts", attempts: n }] : [] };
+      });
+      res.json({ ok: true, attempts: n, replay, wallet: walletView(w, cfg) });
+    } catch (e) { fail(res, e); }
+  });
+
   // Buy an item (skin, world pack, entitlement) with coins: products with coin_price > 0 (item 38).
   app.post("/wallet/buy-item", async (req, res) => {
     const d = guard(req, res, "spend"); if (!d) return;
@@ -962,6 +1009,8 @@ export function mountEconomy(app, { rateLimited, playVerify = verifyGooglePlay, 
       throw e;
     }
     dropEconomyCache();
+    // Push may have been switched on: the saved devices are subscribed to the Daily topic (push.js).
+    await app.locals.push?.checkTransition().catch((e) => console.error("push check", e?.message || e));
     res.json({ ok: true, config: await getEconomy(true), version: cache.version });
   });
   // Server-only keys of the ad networks (reporting, server-to-server rewards). Same rule as Stripe:
@@ -982,8 +1031,11 @@ export function mountEconomy(app, { rateLimited, playVerify = verifyGooglePlay, 
     await S().doc("secrets").set(upd, { merge: true });
     res.json({ ok: true, ad_secrets: await adSecretsView(await getEconomy(true)) });
   });
+  // Deletes the stored Stripe and ad keys. The Firebase keys (Push tab) stay: they are meant to live here.
   admin.delete("/secrets", ownerOnly, async (_req, res) => {
-    await S().doc("secrets").delete();
+    const cur = (await S().doc("secrets").get()).data() || {};
+    const keep = Object.fromEntries(Object.entries(cur).filter(([k]) => FIREBASE_SECRET_KEYS().includes(k)));
+    if (Object.keys(keep).length) await S().doc("secrets").set(keep); else await S().doc("secrets").delete();
     res.json({ ok: true });
   });
   admin.put("/secrets", ownerOnly, async (req, res) => {
@@ -1053,5 +1105,56 @@ export function mountEconomy(app, { rateLimited, playVerify = verifyGooglePlay, 
       res.json(r);
     } catch (e) { fail(res, e); }
   });
+  // Attempts to many players at once (Bassel, 2026-12-21: "an admin grant of attempts that can be granted
+  // to any user or group of users"). target: all (every real player's wallet) | active_7d (seen or wallet
+  // changed in 7 days) | test (demo players) | players (public ids as the boards show them, or device ids).
+  // Each wallet gets them pending in granted_attempts (capped 999) with one ledger line; the game claims
+  // them with /wallet/claim-attempts. Each player with push on is told (push event "attempts_granted").
+  admin.post("/grant-attempts", async (req, res) => {
+    const { attempts: n, target, players, note, op } = req.body || {};
+    if (!Number.isInteger(n) || n < 1 || n > 100) return bad(res, 400, "attempts: 1 to 100");
+    if (!["all", "active_7d", "test", "players"].includes(target)) return bad(res, 400, "bad target");
+    if (target === "players" && (!Array.isArray(players) || !players.length || players.length > 2000 || !players.every((x) => typeof x === "string"))) return bad(res, 400, "list the players");
+    try {
+      const cfg = await getEconomy();
+      const out = await onceOp(op, async () => {
+        const ids = await grantAudience(target, players);
+        const memo = typeof note === "string" ? note.slice(0, 80) : "";
+        const granted = [];
+        for (const id of ids.found) {
+          await mutate(id, cfg, async (w) => ({ coins: 0, set: { granted_attempts: Math.min(999, (w.granted_attempts || 0) + n) },
+            ledger: [{ kind: "attempts", type: "admin_grant_attempts", attempts: n, note: memo, ref: req.admin?.email || "" }] }));
+          granted.push(id);
+        }
+        const pushed = await app.locals.push?.sendToDevices(granted, "attempts_granted", { n }).catch((e) => { console.error("grant push", e?.message || e); return null; });
+        return { ok: true, granted: granted.length, not_found: ids.missing, pushed: pushed?.sent || 0 };
+      });
+      res.json(out);
+    } catch (e) { fail(res, e); }
+  });
+  // Device ids for a grant audience. Public ids are one-way hashes, so they are matched against every
+  // known wallet and device; an id that is itself a known device id is taken as it is.
+  async function grantAudience(target, players) {
+    if (target === "test") return { found: (await W().where("test", "==", true).get()).docs.map((x) => x.id), missing: [] };
+    if (target === "all") return { found: (await W().get()).docs.filter((x) => !x.data().test).map((x) => x.id), missing: [] };
+    if (target === "active_7d") {
+      const since = new Date(Date.now() - 7 * 86400000).toISOString();
+      const ids = new Set();
+      for (const q of [db.collection("devices").where("last_seen", ">=", since), W().where("updated_at", ">=", since), W().where("created_at", ">=", since)]) {
+        for (const x of (await q.get()).docs) if (!x.data().test && !x.id.startsWith(TEST_PREFIX)) ids.add(x.id);
+      }
+      return { found: [...ids], missing: [] };
+    }
+    const known = new Map();
+    for (const c of ["wallets", "devices"]) for (const x of (await db.collection(c).get()).docs) known.set(publicId(x.id), x.id);
+    const devs = new Set([...known.values()]);
+    const found = new Set(), missing = [];
+    for (const raw of players) {
+      const p = raw.trim();
+      const id = known.get(p) || (devs.has(p) ? p : "");
+      if (id) found.add(id); else if (p) missing.push(p.slice(0, 64));
+    }
+    return { found: [...found], missing: missing.slice(0, 50) };
+  }
   return admin;
 }

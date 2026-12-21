@@ -2,7 +2,7 @@ class_name ShopPanel
 extends Control
 ## ShopPanel — coins, the shop and invites, as a modal over any screen (tap the coin chip).
 ## Sections appear only for what the admin console has switched on:
-##   Tries and hints (Dec 21): +1 try / refill all for coins, any time (not only when out of tries),
+##   Attempts and hints (Dec 21): +1 attempt / refill all for coins, any time (not only when out of tries),
 ##   and, opened from a campaign level, that level's hint.
 ##   Free coins: daily bonus (+ streak), watch an ad.
 ##   Coin packs and no-ads passes (bought through the Store: Google Play / Stripe / TEST mode).
@@ -102,13 +102,13 @@ func _build() -> void:
 		var left: int = App.tries.left(now)
 		var cap: int = maxi(App.tries.max_pool, App.tries.start)
 		var full := left >= cap
-		var mine := "You have %d tr%s (up to %d)." % [left, "y" if left == 1 else "ies", cap]
-		var one := _row_button("+1 try", mine if not full else "Your tries are full (%d)." % cap, "%d coins" % eco.num("extra_try_cost"), not full)
+		var mine := "You have %s (up to %d)." % [Words.count(left, "attempt"), cap]
+		var one := _row_button("+1 attempt", mine if not full else "Your attempts are full (%d)." % cap, "%d coins" % eco.num("extra_try_cost"), not full)
 		one.name = "ShopBuyTry"
 		one.pressed.connect(_spend.bind("extra_try", one))
 		spend.append(one.get_meta("row"))
 		var n := mini(App.tries.limit, cap - left)
-		var all := _row_button("Refill tries", "+%d tr%s right away." % [n, "y" if n == 1 else "ies"] if not full else "Nothing to refill.", "%d coins" % eco.num("refill_cost"), not full)
+		var all := _row_button("Refill attempts", "+%s right away." % Words.count(n, "attempt") if not full else "Nothing to refill.", "%d coins" % eco.num("refill_cost"), not full)
 		all.name = "ShopRefill"
 		all.pressed.connect(_spend.bind("refill", all))
 		spend.append(all.get_meta("row"))
@@ -122,11 +122,11 @@ func _build() -> void:
 				await cb.call())
 			spend.append(h.get_meta("row"))
 		else:
-			var t := UiKit.label("Hints: open a level, then tap the hearts to buy that level's hint.", 24, Color(UiKit.PANEL_TXT, 0.7))
+			var t := UiKit.label("Hints: open a level, then tap the heart at the top to buy that level's hint.", 24, Color(UiKit.PANEL_TXT, 0.7))
 			t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			spend.append(t)
 	if not spend.is_empty():
-		_section("Tries and hints", spend)
+		_section("Attempts and hints", spend)
 
 	# Free coins.
 	var free := []
@@ -277,7 +277,7 @@ func _spend(item: String, b: Button) -> void:
 	if not is_inside_tree():
 		return
 	if r["ok"]:
-		_say("+1 try!" if item == "extra_try" else "Tries refilled!")
+		_say("+1 attempt!" if item == "extra_try" else "Attempts refilled!")
 		App.audio.sfx("goal")
 	elif int(r.get("status", 0)) == 402:
 		_say("Not enough coins: get more below.")

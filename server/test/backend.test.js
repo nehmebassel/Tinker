@@ -203,7 +203,7 @@ test("friends/add names the friend from their campaign progress when the device 
 test("replay: a player's best verified solution by public id, no device id; share link opens /play", async () => {
   const { publicId } = await import("../src/app.js");
   const DR = "dev-replay-sharer-01";
-  assert.equal((await j("POST", "/progress/level", { device_id: DR, level: 1, solution: level1.reference_solution, name: "Maya", country: "LB" })).status, 200);
+  assert.equal((await j("POST", "/progress/level", { device_id: DR, level: 1, solution: level1.reference_solution, ms: 5000, attempts: 1, name: "Maya", country: "LB" })).status, 200);
   const pid = publicId(DR);
   const r = await j("GET", `/replay/${pid}/1`);
   assert.equal(r.status, 200, JSON.stringify(r.body));
@@ -224,13 +224,14 @@ test("replay: a player's best verified solution by public id, no device id; shar
 
 test("campaign: a verified level gives stars, world totals, a reward once, and legacy totals don't overwrite it", async () => {
   replays.length = 0;
-  const r = await j("POST", "/progress/level", { device_id: D1, level: 1, solution: level1.reference_solution, name: "Lina", country: "LB" });
+  const r = await j("POST", "/progress/level", { device_id: D1, level: 1, solution: level1.reference_solution, ms: 5000, attempts: 1, name: "Lina", country: "LB" });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.equal(r.body.stars, 3);
+  assert.deepEqual([r.body.star_parts, r.body.star_time, r.body.star_attempts], [true, true, true]);
   assert.equal(r.body.totals.solved, 1);
   assert.equal(r.body.totals.stars, 3);
   assert.equal(replays.length, 1);
-  const again = await j("POST", "/progress/level", { device_id: D1, level: 1, solution: level1.reference_solution });
+  const again = await j("POST", "/progress/level", { device_id: D1, level: 1, solution: level1.reference_solution, ms: 6000, attempts: 1 });
   assert.equal(again.body.improved, false);
   assert.equal(again.body.coins_added, 0, "first-solve coins once");
   assert.equal(replays.length, 1, "nothing to gain: no replay");

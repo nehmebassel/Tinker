@@ -5,7 +5,7 @@ import { join, resolve, sep, extname } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { randomBytes, createHash } from "node:crypto";
 import { config, gameToday, addDays, dayNumber, dayStartMs, dayShiftSeconds, getDayRule } from "./config.js";
-import { fcm as realFcm, isFcmToken, dailyMessage } from "./push.js";
+import { fcm as realFcm, isFcmToken, dailyMessage, pushState, mountPush } from "./push.js";
 import { col, db } from "./db.js";
 import { replay, generateDaily } from "./godot.js";
 import { mountEconomy, getEconomy, publicEconomy, adminGate } from "./economy.js";
@@ -74,11 +74,7 @@ export function createApp({ replayFn = replay, generateFn = generateDaily, fcm =
   // /play/   : the browser (PWA) build — same origin as the API, so no CORS and no setup.
   // /download/tinker.apk : the Android build for side-loading.
   // Both are optional (WEB_DIR / DOWNLOAD_DIR); the API works without them.
-  // Push client config for the web page and the Android plugin (both fetch it at runtime).
-  app.get("/push/config", (_req, res) => {
-    res.set("Cache-Control", "public, max-age=300");
-    res.json({ enabled: config.pushEnabled, web: config.firebaseWeb, android: config.firebaseAndroid, vapidKey: config.vapidKey || null, topic: config.pushTopic });
-  });
+  // Push client config (GET /push/config): push.js, mounted below.
   // The web push glue lives with the server (not the Godot export) so it ships with every deploy.
   const staticDir = new URL("../static/", import.meta.url).pathname;
   app.get("/play/push.js", (_req, res) => res.set("Cache-Control", "no-cache").type("application/javascript").sendFile(staticDir + "push.js"));
@@ -290,9 +286,9 @@ export function createApp({ replayFn = replay, generateFn = generateDaily, fcm =
     if (!isFcmToken(token)) return res.status(400).json({ error: "bad token" });
     if (rateLimited("push:" + device_id)) return res.status(429).json({ error: "slow down" });
     const ref = col.devices().doc(device_id);
-    if (!config.pushEnabled) {
-      // No push sender on this server (e.g. a VM without Firebase credentials): keep the token so push can be
-      // switched on later, and answer OK so the game does not show an error.
+    if (!(await pushState(fcm)).enabled) {
+      // Push is off (switched off, or no Firebase credentials yet): keep the token so the device is
+      // subscribed when push comes on (push.js checkTransition), and answer OK so the game shows no error.
       await ref.set({ fcm_token: token, push_enabled: Boolean(enabled), push_updated_at: new Date().toISOString() }, { merge: true });
       return res.json({ ok: true, topic: config.pushTopic, enabled: Boolean(enabled), skipped: "push disabled" });
     }
@@ -436,7 +432,9 @@ export function createApp({ replayFn = replay, generateFn = generateDaily, fcm =
   // Send "today's puzzle is ready" to the topic — once per day (idempotent: Cloud Scheduler retries
   // must not double-notify). ?dry_run=1 validates with FCM without delivering.
   admin.post("/notify", async (req, res) => {
-    if (!config.pushEnabled) return res.json({ ok: true, skipped: "push disabled" });
+    const st = await pushState(fcm);
+    if (!st.enabled) return res.json({ ok: true, skipped: "push disabled: " + st.reason });
+    if (!(await getEconomy()).push.events.daily.on) return res.json({ ok: true, skipped: "the daily push is switched off" });
     const date = isDate(req.query.date) ? req.query.date : gameToday();
     const dry = req.query.dry_run === "1";
     const daily = await col.daily().doc(date).get();
@@ -489,6 +487,7 @@ export function createApp({ replayFn = replay, generateFn = generateDaily, fcm =
   const ecoAdmin = mountEconomy(app, { rateLimited, publicId, replayFn, ...(playVerify ? { playVerify } : {}), ...(fetchFn ? { fetchFn } : {}) });
   mountOps(app, ecoAdmin, { fcm, rateLimited, publicId });
   mountCampaign(app, { rateLimited, durableLimited, publicId, replayFn });
+  mountPush(app, admin, { fcm, rateLimited, publicId });
   mountSocial(app, { rateLimited, publicId, ensureWallet: app.locals.ensureWallet, ...(fetchFn ? { fetchFn } : {}) });
   app.use("/admin", admin);
   app.use("/admin", ecoAdmin);

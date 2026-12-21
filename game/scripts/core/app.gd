@@ -139,9 +139,16 @@ func _fetch_rules() -> void:
 	if r.get("ok", false) and r["body"] is Dictionary and r["body"].has("tries_limit"):
 		tries.set_rules(int(r["body"]["tries_limit"]), float(r["body"].get("tries_window_hours", 6.0)))
 		economy.set_config(r["body"].get("economy", {}))
+		# The console's attempt rules (start, wait, bonus...) now, not only on the next count: a changed
+		# wait reaches a waiting player at once (Bassel set 1 hour on Dec 21 and the game kept the old one).
+		var tr: Variant = economy.cfg.get("tries", {})
+		if tr is Dictionary and not tr.is_empty():
+			tries.set_pool_rules(tr)
 		economy_changed.emit()
 		if economy.on("coins"):
 			await wallet.sync()
+		await claim_granted_attempts()
+		report_refill()
 
 
 ## Heartbeat: who is online, on which platform / OS, and who used the app on which days (admin).
@@ -398,11 +405,41 @@ func delete_my_data() -> Dictionary:
 
 
 ## Tries for coins / an ad, fulfilled here (persistent) so leaving the level mid-request can't lose them.
+signal attempts_granted(n: int)
+
+var _refill_reported := -1
+
+
+## Attempts the admin console granted to this player: claimed once, added on top of the pool.
+func claim_granted_attempts() -> void:
+	if wallet.granted_attempts <= 0:
+		return
+	var r: Dictionary = await wallet.claim_attempts()
+	var n := int(r.get("attempts", 0)) if r["ok"] else 0
+	if n > 0:
+		tries.add_granted(n)
+		attempts_granted.emit(n)
+		report_refill()
+
+
+## Tells the server when the attempts refill (0 = not waiting), so it can send the "attempts are back"
+## push at that time. Only when it changed.
+func report_refill() -> void:
+	if settings.base_url() == "" or flow_test or daily_test != "" or sandbox_test != "":
+		return
+	var at := tries.refill_at()
+	if at == _refill_reported:
+		return
+	_refill_reported = at
+	api.post_json("/push/attempts-refill", {"device_id": settings.device_id, "at": at})
+
+
 ## item: extra_try | refill. Returns the server's answer; on success the tries are already added.
 func buy_tries(item: String, ref: String) -> Dictionary:
 	var r: Dictionary = await wallet.spend(item, ref)
 	if r["ok"]:
 		tries.add(tries.limit if item == "refill" else 1, int(Time.get_unix_time_from_system()))
+		report_refill()
 	return r
 
 
@@ -410,6 +447,7 @@ func ad_for_try() -> Dictionary:
 	var r: Dictionary = await wallet.ad_reward("try", ads.last_provider)
 	if r["ok"]:
 		tries.add(int(r.get("tries_added", 1)), int(Time.get_unix_time_from_system()))
+		report_refill()
 	return r
 
 
@@ -800,6 +838,31 @@ func _run_economy_flow() -> void:
 	await get_tree().create_timer(0.6).timeout
 	_flow_assert(ls.find_child("HintGhost", true, false) != null and wallet.coins == c2 - economy.num("hint_cost"), "hint shows a part for coins")
 	await _shot_econ("econ_5_hint.png")
+	# Solving: the three stars fill in, then the board slides in with your rank, moving from the last
+	# rank you saw (seeded here as 20th) with a sound.
+	var fr := FileAccess.open(BoardView.RANKS_PATH, FileAccess.WRITE)
+	fr.store_string(JSON.stringify({"campaign|global|0": 20}))
+	fr = null
+	ls._clear_hint()
+	ls.run_smoke_steps()
+	for i in 1200:
+		if ls.result_panel.visible and ls.last_result == "goal":
+			break
+		await get_tree().process_frame
+	_flow_assert(ls.last_result == "goal", "level 1 solved")
+	await get_tree().create_timer(1.8).timeout
+	_flow_assert(ls.stars_row.visible and ls.stars_row.get_child_count() == 3, "three stars shown at the end of the level")
+	_flow_assert(ls.timer_lbl.visible and ls.timer_lbl.text != "", "level timer shown (%s)" % ls.timer_lbl.text)
+	await _shot_econ("econ_6_stars.png")
+	await get_tree().create_timer(2.0).timeout
+	var bd: Node = ls.get_node_or_null("BoardLayer/BoardDrawer")
+	_flow_assert(bd != null and bd.is_open(), "the board slides in after the level")
+	await _shot_econ("econ_7_board_moving.png")
+	await get_tree().create_timer(1.6).timeout
+	var me_row: Node = bd.find_child("MeRow", true, false) if bd else null
+	_flow_assert(me_row != null, "your row is on the board")
+	_flow_assert(bd != null and bd.find_child("RankChange", true, false) != null, "your rank change is shown")
+	await _shot_econ("econ_8_board_rank.png")
 	# Delete my data: server records gone, local stores fresh, a new device id.
 	sandbox_store.add(SandboxStore.new_draft("to be deleted"))
 	var old_id := settings.device_id

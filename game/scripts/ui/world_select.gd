@@ -55,6 +55,9 @@ var _band_bg := Color.WHITE
 
 func _ready() -> void:
 	App.audio.play_music("map")
+	App.attempts_granted.connect(func(n: int) -> void:
+		if is_inside_tree():
+			_toast("You got %s for free!" % Words.count(n, "attempt")))
 	var bg := ColorRect.new()
 	bg.color = WorldThemes.for_world(1)["sky"][0]
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

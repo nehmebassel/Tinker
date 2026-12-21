@@ -9,12 +9,18 @@ extends VBoxContainer
 ## show one world's total (All / 1 / 2 …); friends are always shown with their rank on the board you
 ## are looking at (or their world rank when they play from another country); the board size comes
 ## from the admin console.
+## 2026-12-21 (Bassel: "very dull graphics and fonts"): bigger names, your name in its own colour on a
+## gold-framed row, podium rows tinted, and when your rank changed since you last looked, your row
+## slides from the old place to the new one with a sound and a "▲ 3" / "▼ 2" chip.
 
 const C_CARD := Color("fffdf7")
 const C_ME := Color("ffe9a8")
 const MEDALS := [Color("f2c94c"), Color("c9d1d9"), Color("d9915a")]
 const C_FRIEND := Color("dff3e4")
 const C_STAR := Color("f2a93b")
+const C_ME_NAME := Color("1d5fd6")  # your own name stands out in blue (Bassel Dec 21)
+const C_ME_BORDER := Color("f2a93b")
+const RANKS_PATH := "user://board_ranks.json"  # your last seen rank per board, for the move animation
 
 var tab := "today"
 var scope := "global"
@@ -23,6 +29,7 @@ var friends_shown := 0
 var loaded := false
 var me_rank := 0
 var _list: VBoxContainer
+var _scroll: ScrollContainer
 var _status: Label
 var _pinned: Control
 var _tabs: Dictionary = {}
@@ -91,6 +98,7 @@ func _ready() -> void:
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_list.add_theme_constant_override("separation", 10)
 	scroll.add_child(_list)
+	_scroll = scroll
 	_pinned = VBoxContainer.new()
 	add_child(_pinned)
 
@@ -175,6 +183,7 @@ func load_tab(t: String, s: String = "global") -> void:
 	me_rank = int(me["rank"]) if me is Dictionary else 0
 	if me is Dictionary and not me_in:
 		_pinned.add_child(_row(me))
+	_rank_moved(me if me is Dictionary else {}, my_gen)
 
 
 static func status_text(n: int, board_size: int) -> String:
@@ -189,15 +198,21 @@ func _row(row: Dictionary, is_friend: bool = false) -> Control:
 	var is_me := bool(row.get("is_me", false))
 	var rank := int(row.get("rank", 0))
 	var p := PanelContainer.new()
+	p.set_meta("rank", rank)
 	if is_friend:
 		p.name = "Friend_" + str(row.get("player", ""))
-	var st := UiKit.style(C_ME if is_me else (C_FRIEND if is_friend else C_CARD), 22)
-	st.content_margin_top = 10
-	st.content_margin_bottom = 10
+	var bg := C_ME if is_me else (C_FRIEND if is_friend else C_CARD)
+	if not is_me and not is_friend and rank >= 1 and rank <= 3:
+		bg = C_CARD.lerp(MEDALS[rank - 1], 0.28)  # podium rows tinted gold / silver / bronze
+	var st := UiKit.style(bg, 22)
+	st.content_margin_top = 12
+	st.content_margin_bottom = 12
 	st.content_margin_left = 14
 	st.content_margin_right = 18
-	if not is_me:
-		st.set_border_width_all(3)
+	st.set_border_width_all(6 if is_me else 3)
+	if is_me:
+		st.border_color = C_ME_BORDER
+		p.name = "MeRow"
 	p.add_theme_stylebox_override("panel", st)
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 14)
@@ -228,7 +243,9 @@ func _row(row: Dictionary, is_friend: bool = false) -> Control:
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.add_theme_constant_override("separation", 0)
 	h.add_child(col)
-	var n := UiKit.label(who, 34)
+	var n := UiKit.label(who, 42)
+	if is_me:
+		n.add_theme_color_override("font_color", C_ME_NAME)
 	n.clip_text = true
 	n.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	col.add_child(n)
@@ -262,3 +279,67 @@ static func _stat_label(t: String, size: int) -> Label:
 static func fmt_ms(ms: int) -> String:
 	var t := ms / 1000
 	return "%d:%02d" % [t / 60, t % 60] if t >= 60 else "%.1f s" % (ms / 1000.0)
+
+
+## Your rank on this board against the last time you saw it: your row slides from the old place to the
+## new one (a copy of the row flies over the list), with a sound and a chip saying how far it moved.
+func _rank_moved(me: Dictionary, my_gen: int) -> void:
+	var key := "%s|%s|%d" % [tab, scope, world]
+	var ranks := {}
+	if FileAccess.file_exists(RANKS_PATH):
+		var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(RANKS_PATH))
+		if d is Dictionary:
+			ranks = d
+	var now_rank := int(me.get("rank", 0))
+	var was := int(ranks.get(key, 0))
+	if now_rank > 0:
+		ranks[key] = now_rank
+		var f := FileAccess.open(RANKS_PATH, FileAccess.WRITE)
+		if f:
+			f.store_string(JSON.stringify(ranks))
+	if now_rank <= 0 or was <= 0 or was == now_rank:
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var mine: Control = find_child("MeRow", true, false)
+		if my_gen == _gen and mine != null and _list.is_ancestor_of(mine):
+			_scroll.ensure_control_visible(mine)
+		return
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if my_gen != _gen or not is_inside_tree():
+		return
+	var row: Control = find_child("MeRow", true, false)
+	if row == null:
+		return
+	if _list.is_ancestor_of(row):
+		_scroll.ensure_control_visible(row)
+		await get_tree().process_frame
+	var up := now_rank < was
+	var places := absi(was - now_rank)
+	# Where the row was: the row now at the old rank, else the top/bottom edge of the list.
+	var from_y := row.global_position.y + (-1.0 if up else 1.0) * minf(places, 6) * (row.size.y + 10.0)
+	for c in _list.get_children():
+		if c is PanelContainer and c != row and int(c.get_meta("rank", 0)) == was:
+			from_y = c.global_position.y
+	var ghost := _row(me)
+	ghost.top_level = true
+	ghost.z_index = 10
+	add_child(ghost)
+	ghost.size = row.size
+	ghost.global_position = Vector2(row.global_position.x, from_y)
+	row.modulate.a = 0.0
+	if has_node("/root/App"):
+		App.audio.sfx("whoosh")
+	FramePacer.busy(1500)
+	var tw := ghost.create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(ghost, "global_position:y", row.global_position.y, 0.9)
+	await tw.finished
+	if is_instance_valid(row):
+		row.modulate.a = 1.0
+		var chip := UiKit.label(("▲ %d" if up else "▼ %d") % places, 30, Color("2f9e44") if up else Color("e03131"))
+		chip.name = "RankChange"
+		row.get_child(0).add_child(chip)
+	if is_instance_valid(ghost):
+		ghost.queue_free()
+	if has_node("/root/App"):
+		App.audio.sfx("crowd_cheer" if up else "crowd_gasp")
