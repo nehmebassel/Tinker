@@ -77,12 +77,16 @@ func save() -> void:
 
 
 ## Rules from an older server (tries_limit, tries_window_hours). Saved for the next offline launch.
+## When the console raises the starting tries, every player is topped up to the new number at once
+## (also a player who has used some, or is waiting for the refill): the admin's change reaches everyone.
+## Lowering it never takes tries away.
 func set_rules(p_limit: int, p_hours: float) -> void:
-	var was_full := pool >= start
+	var old_start := start
 	start = maxi(1, p_limit)
 	window_hours = maxf(0.01, p_hours)
-	if was_full and pool < start:
+	if start > old_start and pool < start:
 		pool = start
+		empty_since = 0
 	save()
 
 
