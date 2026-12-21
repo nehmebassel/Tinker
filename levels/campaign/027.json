@@ -8,6 +8,7 @@
     "index": 2,
     "min_dy": -250
   },
+  "goal_text": "Make the fizz bottle shoot its cork up at least 3 squares.",
   "fixed": [
     {
       "part": "fizz_bottle",

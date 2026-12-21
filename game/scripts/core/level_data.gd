@@ -28,6 +28,9 @@ var expect: String = "goal"
 ## Real-world science note shown on the solved panel (item 16): {"title", "text", "law"?}. Empty = none.
 ## Presentation only: it never reaches the simulation, so it cannot change a hash.
 var note: Dictionary = {}
+## Optional plain sentence for the level's start card ("goal_text"); empty = made from the goal
+## (LevelIntro.goal_sentence). Presentation only, like the note.
+var goal_text: String = ""
 
 
 static func from_dict(d: Dictionary) -> LevelData:
@@ -49,6 +52,7 @@ static func from_dict(d: Dictionary) -> LevelData:
 	for p in d.get("reference_solution", []):
 		l.reference_solution.append(Placement.from_dict(p))
 	l.expect = str(d.get("expect", "goal"))
+	l.goal_text = str(d.get("goal_text", ""))
 	var n: Variant = d.get("note", {})
 	if n is Dictionary and str(n.get("title", "")) != "" and str(n.get("text", "")) != "":
 		l.note = {"title": str(n["title"]), "text": str(n["text"]), "law": str(n.get("law", ""))}

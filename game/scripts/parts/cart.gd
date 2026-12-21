@@ -48,10 +48,24 @@ func set_ghost(on: bool) -> void:
 	modulate.a = 0.45 if on else 1.0
 
 
+## Drawing only (Bassel 2026-12-21: carts were "too small and unclear"): a tub with a rim, big wheels
+## and a push handle; the heavy cart carries its bricks and a "x3" mark. The body (size) is unchanged.
 func _draw() -> void:
 	var h := size.y / 2.0
-	Art.rect(self, Rect2(-size.x / 2.0, -h, size.x, size.y - 10.0), fill)
+	var w := size.x / 2.0
+	var tub := PackedVector2Array([Vector2(-w, -h), Vector2(w, -h), Vector2(w - 6, h - 12), Vector2(-w + 6, h - 12)])
+	Art.shadow_poly(self, tub)
+	draw_colored_polygon(tub, fill)
+	var rim := tub.duplicate()
+	rim.append(tub[0])
+	draw_polyline(rim, Art.INK, 4.0)
+	draw_line(Vector2(-w - 4, -h), Vector2(w + 4, -h), Art.INK, 6.0)  # rim
+	draw_line(Vector2(w - 2, -h + 4), Vector2(w + 14, -h - 14), Art.INK, 5.0)  # handle
+	draw_line(Vector2(w + 8, -h - 18), Vector2(w + 20, -h - 10), Art.INK, 6.0)
 	for i in load_bricks:
 		Art.rect(self, Rect2(-30 + i * 20, -h - 16, 18, 14), Color("d9534f"), false, 3.0)
-	for x in [-22.0, 22.0]:
-		Art.wheel(self, Vector2(x, h - 6.0), 9.0, _roll, Color("fff7e6"), 3)
+	if load_bricks > 0:
+		var f := ThemeDB.fallback_font
+		draw_string(f, Vector2(-w + 8, h - 16), "x%d" % (load_bricks), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color.WHITE)
+	for x in [-w * 0.6, w * 0.6]:
+		Art.wheel(self, Vector2(x, h - 8.0), 12.0, _roll, Color("fff7e6"), 3)
