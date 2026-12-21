@@ -2,6 +2,8 @@ class_name ShopPanel
 extends Control
 ## ShopPanel — coins, the shop and invites, as a modal over any screen (tap the coin chip).
 ## Sections appear only for what the admin console has switched on:
+##   Attempts and hints (Dec 21): +1 attempt / refill all for coins, any time (not only when out of tries),
+##   and, opened from a campaign level, that level's hint.
 ##   Free coins: daily bonus (+ streak), watch an ad.
 ##   Coin packs and no-ads passes (bought through the Store: Google Play / Stripe / TEST mode).
 ##   Invite friends: your code + link, and a field to enter a friend's code.
@@ -13,16 +15,19 @@ var _coins_lbl: Label
 var _status: Label
 var _last_say := ""
 var _body: VBoxContainer
+var hint_cb: Callable
 
 const ITEM_KINDS := {"skin": "Hero looks", "world": "World packs", "entitlement": "Editions"}
 
 
-static func open(parent: Node) -> ShopPanel:
-	var old := parent.get_node_or_null("ShopPanel")
+## hint_cb: given by a level screen whose hint can be bought; the shop closes and calls it.
+static func open(parent: Node, p_hint_cb: Callable = Callable()) -> ShopPanel:
+	var old := parent.get_node_or_null("ShopLayer/ShopPanel")
 	if old:
 		return old
 	var s := ShopPanel.new()
 	s.name = "ShopPanel"
+	s.hint_cb = p_hint_cb
 	var layer := CanvasLayer.new()
 	layer.layer = 50
 	layer.name = "ShopLayer"
@@ -89,6 +94,39 @@ func _build() -> void:
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_body.add_child(_status)
 	var eco := App.economy
+
+	# Tries and hints, for coins.
+	var spend := []
+	if eco.on("extra_tries") and App.tries.enabled:
+		var now := int(Time.get_unix_time_from_system())
+		var left: int = App.tries.left(now)
+		var cap: int = maxi(App.tries.max_pool, App.tries.start)
+		var full := left >= cap
+		var mine := "You have %s (up to %d)." % [Words.count(left, "attempt"), cap]
+		var one := _row_button("+1 attempt", mine if not full else "Your attempts are full (%d)." % cap, "%d coins" % eco.num("extra_try_cost"), not full)
+		one.name = "ShopBuyTry"
+		one.pressed.connect(_spend.bind("extra_try", one))
+		spend.append(one.get_meta("row"))
+		var n := mini(App.tries.limit, cap - left)
+		var all := _row_button("Refill attempts", "+%s right away." % Words.count(n, "attempt") if not full else "Nothing to refill.", "%d coins" % eco.num("refill_cost"), not full)
+		all.name = "ShopRefill"
+		all.pressed.connect(_spend.bind("refill", all))
+		spend.append(all.get_meta("row"))
+	if eco.on("hints"):
+		if hint_cb.is_valid():
+			var h := _row_button("Hint for this level", "Shows where one part goes." if App.wallet.free_hints <= 0 else "You have a free hint.", ("%d coins" % eco.num("hint_cost")) if App.wallet.free_hints <= 0 else "Free", true)
+			h.name = "ShopHint"
+			h.pressed.connect(func() -> void:
+				var cb := hint_cb
+				close()
+				await cb.call())
+			spend.append(h.get_meta("row"))
+		else:
+			var t := UiKit.label("Hints: open a level, then tap the heart at the top to buy that level's hint.", 24, Color(UiKit.PANEL_TXT, 0.7))
+			t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			spend.append(t)
+	if not spend.is_empty():
+		_section("Attempts and hints", spend)
 
 	# Free coins.
 	var free := []
@@ -229,6 +267,23 @@ func _item_row(p: Dictionary, test: bool) -> Control:
 	else:
 		b.pressed.connect(_buy.bind(id, b))
 	return b.get_meta("row")
+
+
+## Tries for coins: item extra_try | refill (App adds the tries once the server takes the coins).
+func _spend(item: String, b: Button) -> void:
+	b.disabled = true
+	_say("Working…")
+	var r: Dictionary = await App.buy_tries(item, "shop")
+	if not is_inside_tree():
+		return
+	if r["ok"]:
+		_say("+1 attempt!" if item == "extra_try" else "Attempts refilled!")
+		App.audio.sfx("goal")
+	elif int(r.get("status", 0)) == 402:
+		_say("Not enough coins: get more below.")
+	else:
+		_say(str(r["error"]))
+	_build()
 
 
 func _buy(id: String, b: Button) -> void:

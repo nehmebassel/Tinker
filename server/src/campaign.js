@@ -11,7 +11,7 @@
 //   order: stars, then levels solved, then fewer parts. Friends are listed with their rank on every board.
 //
 // Collections:
-//   progress_levels/{device}_{level}   best verified solve of one level: parts, stars, ms, world, player
+//   progress_levels/{device}_{level}   best verified solve of one level: parts, stars, ms, attempts, world, player
 //                                      (player = the public id, for shared replays; never the device id)
 //
 // Replays (item 43): GET /replay/{player}/{level} answers a player's best verified solution of a
@@ -57,13 +57,32 @@ async function worldFor(n, lv) {
   return worldOf.get(n) || lv?.world || 1;
 }
 
-// A level may carry its own thresholds {"stars": {"three": parts, "two": parts}}. Otherwise par is the
-// reference solution's part count: 3 stars at par or better, 2 within campaign.two_star_slack, else 1.
-// The game uses the same rule (game/scripts/core/stars.gd).
-export function starsFor(lv, parts, slack) {
+// Three stars, one for each thing done well (Bassel, 2026-12-21):
+//   parts star     parts <= the level's stars.three, else the reference solution's part count (par)
+//   time star      solved within the level's stars.time_s (whole seconds), else campaign.star_time_s
+//   attempts star  solved within campaign.star_attempts attempts (the winning run included)
+// Every solve gets at least one star. campaign.two_star_slack is kept in the config so older consoles
+// and apps still read it, but this rule no longer uses it. The game uses the same rule
+// (game/scripts/core/stars.gd). Pure: the caller passes the console's campaign section.
+export function starsFor(lv, { parts, ms, attempts } = {}, cfgCampaign = {}) {
   const three = Number.isInteger(lv?.stars?.three) ? lv.stars.three : (lv?.reference_solution || []).length;
-  const two = Number.isInteger(lv?.stars?.two) ? lv.stars.two : three + slack;
-  return parts <= three ? 3 : parts <= two ? 2 : 1;
+  const timeS = Number.isInteger(lv?.stars?.time_s) && lv.stars.time_s > 0 ? lv.stars.time_s : cfgCampaign.star_time_s;
+  const parts_star = Number.isInteger(parts) && parts <= three;
+  const time_star = Number.isInteger(ms) && ms > 0 && Number.isFinite(timeS) && ms <= timeS * 1000;
+  const attempts_star = validAttempts(attempts) && attempts <= cfgCampaign.star_attempts;
+  return { stars: Math.max(1, parts_star + time_star + attempts_star), parts_star, time_star, attempts_star };
+}
+// Attempts used on a level, winning run included (sent by the client): a whole number 1..999.
+export const validAttempts = (a) => Number.isInteger(a) && a >= 1 && a <= 999;
+// A missing or zero time sorts after every real time.
+const msKey = (ms) => (Number.isInteger(ms) && ms > 0 ? ms : Infinity);
+// Is a run better than the stored best? More stars, or the same stars with fewer parts, or the same
+// stars and parts in less time.
+export function betterRun(run, prev) {
+  if (!prev) return true;
+  if (run.stars !== prev.stars) return run.stars > prev.stars;
+  if (run.parts !== prev.parts) return run.parts < prev.parts;
+  return msKey(run.ms) < msKey(prev.ms);
 }
 
 // Totals for one device from its progress_levels rows (also used by scripts/migrate-level-ids.js).
@@ -95,7 +114,7 @@ export async function recomputeProgress(d, name, country) {
 export function mountCampaign(app, { rateLimited, durableLimited, publicId, replayFn }) {
   const bad = (res, s, e) => res.status(s).json({ error: e });
   app.post("/progress/level", async (req, res) => {
-    const { device_id: d, level, level_id, solution, ms, name, country } = req.body || {};
+    const { device_id: d, level, level_id, solution, ms, attempts, name, country } = req.body || {};
     if (!isDeviceId(d)) return bad(res, 400, "bad device_id");
     if (rateLimited("plevel:" + d)) return bad(res, 429, "slow down");
     // 0.4.0+ sends level_id; 0.3.x sends its old level number, mapped to the new one (or 410).
@@ -106,24 +125,65 @@ export function mountCampaign(app, { rateLimited, durableLimited, publicId, repl
     if (!lv) return bad(res, 404, "no such level");
     if (!Array.isArray(solution) || validSolution(solution, lv.slots) || !solutionFits(lv, solution)) return bad(res, 400, "a valid solution is required");
     const cfg = await getEconomy();
+    const runMs = Number.isInteger(ms) && ms >= 0 ? ms : 0;
+    const runAttempts = validAttempts(attempts) ? attempts : 0;  // 0 = not sent (older apps): no attempts star
     const ref = PL().doc(`${d}_${n}`);
     const prev = (await ref.get()).data();
-    // Nothing to gain (already 3 stars with no more parts): answer without a replay.
-    if (prev && prev.stars === 3 && prev.parts <= solution.length) return res.json({ ok: true, level: n, level_id: lid.id, improved: false, stars: prev.stars, parts: prev.parts, coins_added: 0 });
+    const view = (st) => ({ star_parts: st.parts_star, star_time: st.time_star, star_attempts: st.attempts_star, run_stars: st.stars });
+    // Nothing to gain: the best is already 3 stars with no more parts, and this run is no faster (or has
+    // no time, so it can't earn the time star). Answered without paying for a replay.
+    if (prev && prev.stars === 3 && prev.parts <= solution.length && (!(runMs > 0) || (prev.ms > 0 && prev.ms <= runMs))) {
+      const st = starsFor(lv, { parts: solution.length, ms: runMs, attempts: runAttempts }, cfg.campaign);
+      return res.json({ ok: true, level: n, level_id: lid.id, improved: false, stars: prev.stars, parts: prev.parts, ...view(st), coins_added: 0 });
+    }
     if (await durableLimited("plevel:" + d)) return bad(res, 429, "slow down");
     const r = await replayFn(lv, solution);
     if (!r.ok) return bad(res, 400, "replay failed: " + r.error);
     if (r.result !== "goal") return bad(res, 422, "solution does not reach the goal");
-    const stars = starsFor(lv, r.parts, cfg.campaign.two_star_slack);
-    const better = !prev || stars > prev.stars || (stars === prev.stars && r.parts < prev.parts);
+    const st = starsFor(lv, { parts: r.parts, ms: runMs, attempts: runAttempts }, cfg.campaign);
+    const better = betterRun({ stars: st.stars, parts: r.parts, ms: runMs }, prev);
+    // The score before this solve, to find the players it overtakes (push "overtaken").
+    const oldScore = better ? (await P().doc(d).get()).data()?.score || 0 : 0;
     if (better) {
-      await ref.set({ device_id: d, player: publicId(d), level: n, level_id: lid.id, world: lid.world || await worldFor(n, lv), parts: r.parts, stars, hash: r.hash,
-        ms: Number.isInteger(ms) && ms >= 0 ? ms : 0, solution, verified_at: new Date().toISOString() });
+      await ref.set({ device_id: d, player: publicId(d), level: n, level_id: lid.id, world: lid.world || await worldFor(n, lv), parts: r.parts, stars: st.stars, hash: r.hash,
+        ms: runMs, attempts: runAttempts, solution, verified_at: new Date().toISOString() });
     }
-    const totals = better ? await recomputeProgress(d, typeof name === "string" ? name.slice(0, 24) : "", country) : null;
+    const nm = typeof name === "string" ? name.slice(0, 24) : "";
+    const totals = better ? await recomputeProgress(d, nm, country) : null;
     const reward = await app.locals.rewardLevel?.(d, lid.id).catch((e) => { console.error("level reward", e); return null; });
-    res.json({ ok: true, level: n, level_id: lid.id, improved: better, stars: better ? stars : prev.stars, parts: better ? r.parts : prev.parts, totals, coins_added: reward?.coins_added || 0 });
+    if (totals) {
+      // In the background: the solver's answer never waits for other players' notifications.
+      const newScore = campaignScore(totals.stars, totals.solved, totals.parts);
+      notifyOvertaken(d, oldScore, newScore, nm).catch((e) => console.error("overtaken push", e?.message || e));
+    }
+    res.json({ ok: true, level: n, level_id: lid.id, improved: better, stars: better ? st.stars : prev.stars, parts: better ? r.parts : prev.parts, ...view(st),
+      totals, coins_added: reward?.coins_added || 0 });
   });
+
+  // "overtaken": players whose campaign score was above the solver's old score and is now below the
+  // new one (at most push.overtaken_max a solve), each told the solver's name and their new rank. At
+  // most one such push per player per push.overtaken_gap_minutes (devices.overtaken_push_at).
+  async function notifyOvertaken(d, oldScore, newScore, name) {
+    if (!(newScore > oldScore) || !app.locals.push) return;
+    const cfg = await getEconomy();
+    const ev = cfg.push.events.overtaken;
+    if (!ev.on) return;
+    const s = await P().where("score", ">", oldScore).where("score", "<", newScore).orderBy("score", "desc").limit(cfg.push.overtaken_max + 5).get();
+    const who = name || (await P().doc(d).get()).data()?.name || "A player";
+    const since = new Date(Date.now() - cfg.push.overtaken_gap_minutes * 60000).toISOString();
+    let n = 0;
+    for (const doc of s.docs) {
+      const e = doc.data();
+      if (e.device_id === d || e.test) continue;
+      if (n++ >= cfg.push.overtaken_max) break;
+      const dev = db.collection("devices").doc(e.device_id);
+      const last = (await dev.get()).data()?.overtaken_push_at || "";
+      if (last > since) continue;
+      const rank = 1 + (await P().where("score", ">", e.score).count().get()).data().count;
+      const r = await app.locals.push.sendToDevice(e.device_id, "overtaken", { name: who, rank });
+      if (r.sent) await dev.set({ overtaken_push_at: new Date().toISOString() }, { merge: true });
+    }
+  }
 
   // A player's best verified solution of one campaign level, by public id. Only what a watcher needs:
   // no device id, no hash, no timestamps beyond the solve time.

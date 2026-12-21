@@ -72,7 +72,9 @@ export function mountOps(app, admin, { fcm, rateLimited, publicId }) {
     // Stop Daily reminders first: deleting the device record alone would leave the token on the FCM topic.
     const dev = await db.collection("devices").doc(d).get();
     const tok = dev.exists ? dev.data().fcm_token : "";
-    if (tok) {
+    // With push off (no Firebase credentials) there is no topic subscription to stop, and the call
+    // would only fail: the deletion goes ahead.
+    if (tok && (await app.locals.push?.state())?.enabled) {
       const u = await fcm.unsubscribe(tok, config.pushTopic).catch((e) => ({ ok: false, error: String(e?.message || e) }));
       if (u && u.ok === false && !/not-registered|invalid-registration/i.test(String(u.error || ""))) {
         return res.status(502).json({ error: "could not stop notifications, try again" });
@@ -82,7 +84,7 @@ export function mountOps(app, admin, { fcm, rateLimited, publicId }) {
     const del = async (q) => { const s = await q.get(); const b = db.batch(); s.docs.forEach((x) => b.delete(x.ref)); if (s.size) await b.commit(); n += s.size; };
     const w = await db.collection("wallets").doc(d).get();
     if (w.exists && w.data().ref_code) await db.collection("referrals").doc(w.data().ref_code).delete().catch(() => {});
-    for (const c of ["wallets", "devices", "progress"]) { const r = db.collection(c).doc(d); if ((await r.get()).exists) { await r.delete(); n++; } }
+    for (const c of ["wallets", "devices", "progress", "push_due"]) { const r = db.collection(c).doc(d); if ((await r.get()).exists) { await r.delete(); n++; } }
     // Friends: off my list and off every friend's list; linked sign-in accounts; verified campaign levels.
     const fr = await db.collection("friends").doc(d).get();
     for (const other of fr.exists ? fr.data().list || [] : []) {
@@ -208,6 +210,8 @@ export function mountOps(app, admin, { fcm, rateLimited, publicId }) {
     const { title, body, target, device_ids, filter, from, to, dry_run, op } = req.body || {};
     if (typeof title !== "string" || !title.trim() || title.length > 80) return res.status(400).json({ error: "title 1-80 chars" });
     if (typeof body !== "string" || !body.trim() || body.length > 240) return res.status(400).json({ error: "body 1-240 chars" });
+    const st = await app.locals.push?.state();
+    if (st && !st.enabled) return res.status(409).json({ error: "push is off: " + st.reason });
     let out;
     try {
       out = await onceOp(op, async () => {

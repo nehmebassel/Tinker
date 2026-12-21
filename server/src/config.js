@@ -23,12 +23,15 @@ export const config = {
   maxLevelBytes: Number(env.MAX_LEVEL_BYTES || 32768),
   emulator: Boolean(env.FIRESTORE_EMULATOR_HOST),
   webDir: env.WEB_DIR || "",
-  // Firebase client configs (public by design: they identify the app, they grant nothing). Set by
-  // deploy.sh from the Firebase API; editable in the Cloud Run console.
-  firebaseWeb: parseJson(env.FIREBASE_WEB_CONFIG),
-  firebaseAndroid: parseJson(env.FIREBASE_ANDROID_CONFIG),
+  // Firebase client configs (public by design: they identify the app, they grant nothing) and the
+  // service account that sends. Since 2026-12-21 all four can be pasted in the admin console (Push tab);
+  // a value here (Cloud Run env, deploy.sh) wins over the console's. Kept as JSON text, only when valid.
+  firebaseWebText: jsonText(env.FIREBASE_WEB_CONFIG),
+  firebaseAndroidText: jsonText(env.FIREBASE_ANDROID_CONFIG),
+  firebaseServiceAccountText: jsonText(env.FIREBASE_SERVICE_ACCOUNT),
   vapidKey: env.FCM_VAPID_KEY || "",
   downloadDir: env.DOWNLOAD_DIR || "",
+  // "false" turns push off unless a service account is saved in the console (push.js pushState).
   pushEnabled: (env.PUSH_ENABLED || "true") === "true",
   pushTopic: env.PUSH_TOPIC || "tinker-daily",
   pushTitle: env.PUSH_TITLE || "Today's Tinker is ready",
@@ -53,6 +56,7 @@ export const config = {
 function parseJson(s) {
   try { return s ? JSON.parse(s) : null; } catch { return null; }
 }
+function jsonText(s) { return parseJson(s) ? s : ""; }
 
 export function todayUtc(now = new Date()) {
   return now.toISOString().slice(0, 10);

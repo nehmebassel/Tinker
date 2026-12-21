@@ -67,7 +67,7 @@ textarea{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:
 <div id="toast"></div>
 <script>
 "use strict";
-const TABS = [["overview","Overview"],["players","Players"],["push","Push"],["ledger","Ledger"],["features","Features"],["economy","Prices & rewards"],["ads","Ads"],["store","Store"],["server","Server & boards"],["tries","Tries"],["social","Friends & sign-in"],["alerts","Alerts"],["admins","Admins"],["tools","Test users"]];
+const TABS = [["overview","Overview"],["players","Players"],["push","Push"],["ledger","Ledger"],["features","Features"],["economy","Prices & rewards"],["ads","Ads"],["store","Store"],["server","Server & boards"],["tries","Attempts"],["social","Friends & sign-in"],["alerts","Alerts"],["admins","Admins"],["tools","Test users"]];
 const FEAT = {coins:"Coins (master switch for the whole economy)",daily_bonus:"Daily login bonus + streak",refill_tries_on_new_level:"Refill tries when a new level is reached",extra_tries:"Buy a try / a full refill with coins",hints:"Hints: show where one part goes (campaign)",skip:"Skip a level with coins (campaign)",rewarded_ads:"Rewarded ads (watch an ad → a try or coins)",interstitial_ads:"Interstitial ads between levels",purchases:"Shop: coin packs and no-ads passes",referrals:"Invite friends (both get coins)"};
 const ECO = {start_coins:"Coins a new player starts with",level_reward:"Coins for a campaign level's first solve",daily_reward:"Coins for solving the Daily",daily_bonus:"Daily login bonus",streak_step:"Extra bonus per consecutive day",streak_max:"Streak cap (days)",extra_try_cost:"Cost: one extra try",refill_cost:"Cost: refill all tries",hint_cost:"Cost: a hint",skip_cost:"Cost: skip a level",referral_inviter:"Coins to the inviter (when the friend solves a level)",referral_invitee:"Coins to the invited friend"};
 // auth: {kind:"bearer"|"token", value}. A bearer session comes from /admin/login; "token" is the shared admin token.
@@ -303,8 +303,8 @@ async function players(){
     <button class="sec" onclick="plAll(true)">Select all</button><button class="sec" onclick="plAll(false)">Clear</button>
     <span id="selc" class="hint" style="align-self:center"></span></div>
   <div class="tablewrap scroll"><table><tr><th></th><th>Name</th><th>Country</th><th>Platform / OS</th><th>Device</th><th class="num">Coins</th><th>Push</th><th>Last seen</th><th>First seen</th></tr>
-  ${r.players.map((x) => `<tr><td><input type="checkbox" class="ps" data-id="${esc(x.device_id)}" ${pl.sel.has(x.device_id)?"checked":""}></td><td><i class="dot ${x.online?"on":""}"></i>${esc(x.name || "Player " + x.player.slice(0,4))}</td><td>${esc(x.country)}</td><td>${esc(x.os_family)}<br><small style="color:var(--muted)">${esc(x.os)}</small></td><td>${esc(x.model)}</td><td class="num">${x.coins ?? "–"}</td><td>${x.push?"yes":"–"}</td><td>${ago(x.last_seen)}</td><td>${esc((x.first_seen||"").slice(0,10))}</td></tr>`).join("") || `<tr><td colspan="9">Nobody here</td></tr>`}</table></div>
-  <div class="cards">${r.players.map((x) => `<label class="player"><input type="checkbox" class="ps" data-id="${esc(x.device_id)}" ${pl.sel.has(x.device_id)?"checked":""}><div style="flex:1"><b><i class="dot ${x.online?"on":""}"></i>${esc(x.name || "Player " + x.player.slice(0,4))}</b> <span class="pill">${esc(x.country)}</span><br><small>${esc(x.os_family)} · ${esc(x.model || x.os)} · ${x.coins ?? "–"} coins · push ${x.push?"yes":"no"} · ${ago(x.last_seen)}</small></div></label>`).join("") || "Nobody here"}</div>
+  ${r.players.map((x) => `<tr><td><input type="checkbox" class="ps" data-id="${esc(x.device_id)}" ${pl.sel.has(x.device_id)?"checked":""}></td><td><i class="dot ${x.online?"on":""}"></i>${esc(x.name || "Player " + x.player.slice(0,4))}<br><small style="color:var(--muted)" title="Player id (for grants and test pushes)">${esc(x.player)}</small></td><td>${esc(x.country)}</td><td>${esc(x.os_family)}<br><small style="color:var(--muted)">${esc(x.os)}</small></td><td>${esc(x.model)}</td><td class="num">${x.coins ?? "–"}</td><td>${x.push?"yes":"–"}</td><td>${ago(x.last_seen)}</td><td>${esc((x.first_seen||"").slice(0,10))}</td></tr>`).join("") || `<tr><td colspan="9">Nobody here</td></tr>`}</table></div>
+  <div class="cards">${r.players.map((x) => `<label class="player"><input type="checkbox" class="ps" data-id="${esc(x.device_id)}" ${pl.sel.has(x.device_id)?"checked":""}><div style="flex:1"><b><i class="dot ${x.online?"on":""}"></i>${esc(x.name || "Player " + x.player.slice(0,4))}</b> <span class="pill">${esc(x.country)}</span><br><small>id ${esc(x.player)} · ${esc(x.os_family)} · ${esc(x.model || x.os)} · ${x.coins ?? "–"} coins · push ${x.push?"yes":"no"} · ${ago(x.last_seen)}</small></div></label>`).join("") || "Nobody here"}</div>
   </div>
   <div class="card"><h2>Act on the selected players</h2>
   <label class="row"><span>Give coins<small>negative to take back; logged in the ledger</small></span><span><input type="number" id="gc" value="100" style="width:110px"> <button class="sec" onclick="plGrant()">Give</button></span></label>
@@ -322,9 +322,35 @@ async function plGrant(){ if (!pl.sel.size) return toast("Select players first")
 async function push(){
   const useSel = sessionStorage.getItem("pushsel") === "1" && pl.sel.size > 0;
   sessionStorage.removeItem("pushsel");
-  const list = await api("GET","/campaigns");
+  const [list, ps] = await Promise.all([api("GET","/campaigns"), api("GET","/push/status")]);
   const pct = (a,b) => b ? Math.round(100*a/b) + "%" : "–";
-  $("#view").innerHTML = `<div class="card"><h2>New notification</h2>
+  const P = data.config.push, EV = P.events, K = ps.secrets;
+  const src = (x) => x.source === "env" ? "server environment (wins)" : x.source === "console" ? "saved here" : "not set";
+  const key = (k, label, hint, area) => `<label class="row"><span>${label}<small>${esc(hint)} · ${src(K[k])}${K[k].masked ? " " + esc(K[k].masked) : ""}</small></span>${area ? `<textarea id="fk_${k}" rows="2" placeholder="Paste to replace"></textarea>` : `<input class="wide" type="password" id="fk_${k}" placeholder="Paste to replace">`}</label>`;
+  const evRow = (k, label, ph) => `<div style="padding:8px 0;border-bottom:1px dashed var(--line)"><label class="row" style="border:0"><span>${label}<small>${ph}</small></span>${sw("push.events." + k + ".on", EV[k].on)}</label>
+    <input class="wide" type="text" maxlength="80" data-p="push.events.${k}.title" value="${esc(EV[k].title)}" style="width:100%;margin-bottom:6px"><input class="wide" type="text" maxlength="240" data-p="push.events.${k}.body" value="${esc(EV[k].body)}" style="width:100%"></div>`;
+  $("#view").innerHTML = `<div class="card"><h2>Push status: ${ps.enabled ? '<span class="tag t-real">on</span>' : '<span class="tag t-test">off</span>'}</h2>
+  <p class="hint">${esc(ps.reason)}. ${ps.devices_with_push} device(s) have push on. Topic <code>${esc(ps.topic)}</code>.</p>
+  <p class="hint">Push is on when the switch below is on and Firebase credentials exist: the service account pasted below, or Google Cloud's own on Cloud Run. A service account saved here also wins over <code>PUSH_ENABLED=false</code> in the server environment.</p>
+  ${row("Push notifications", "off: nothing is sent, tokens are still kept", sw("push.enabled", P.enabled))}
+  <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:8px"><button class="sec" onclick="resubscribe()">Subscribe saved devices</button><button class="main" onclick="save().then(push)">Save</button></div>
+  <label class="row"><span>Send a test push<small>player id from the Players tab or a board</small></span><span><input type="text" id="ptp" placeholder="player id"> <button class="sec" onclick="testPush()">Send test</button></span></label>
+  <p class="hint" id="pstat"></p></div>
+  ${isOwner() ? `<div class="card"><h2>Firebase keys</h2><p class="hint">Firebase project <code>${esc(K.firebase_service_account.project_id || "gen-lang-client-0293187856")}</code> (Google Cloud "Beanstalk"). Service account: Firebase console → Project settings → Service accounts → Generate new private key, then paste the whole file. ${K.firebase_service_account.client_email ? "In use: " + esc(K.firebase_service_account.client_email) + "." : ""} A value in the server environment (<code>FIREBASE_SERVICE_ACCOUNT</code> …) always wins.</p>
+  ${key("firebase_service_account", "Service account (JSON)", "sends the pushes; secret", true)}
+  ${key("firebase_web_config", "Web app config (JSON)", "Project settings → Your apps → Tinker (PWA) → config object", true)}
+  ${key("firebase_android_config", "Android app config (JSON)", "for the Android plugin", true)}
+  ${key("fcm_vapid_key", "Web push key (VAPID)", "Cloud Messaging → Web Push certificates", false)}
+  <div style="text-align:right"><button class="main" onclick="savePushKeys()">Save keys</button></div></div>` : ""}
+  <div class="card"><h2>Automatic pushes</h2><p class="hint">Sent to one player when something happens to them. {placeholders} are filled in. The Daily texts are in Server &amp; boards.</p>
+  ${row("Daily puzzle is ready", "to everyone with push on, every morning", sw("push.events.daily.on", EV.daily.on))}
+  ${evRow("attempts_granted", "An admin gave attempts", "{n} = attempts given")}
+  ${evRow("attempts_refilled", "Attempts refilled", "when the wait is over")}
+  ${evRow("overtaken", "Passed on the board", "{name} = who passed them, {rank} = their new rank")}
+  ${row("Players told \"passed\" per solve, at most", "", num("push.overtaken_max", P.overtaken_max, 1))}
+  ${row("One \"passed\" push per player every (minutes)", "", num("push.overtaken_gap_minutes", P.overtaken_gap_minutes))}
+  <div style="text-align:right"><button class="main" onclick="save()">Save texts</button></div></div>
+  <div class="card"><h2>New notification</h2>
   <label class="row"><span>Title</span><input class="wide" type="text" id="pt" maxlength="80" placeholder="New levels are here!"></label>
   <div style="padding:8px 0"><textarea id="pb" rows="3" maxlength="240" placeholder="World 4 has ropes, pulleys and winches. Come build!"></textarea></div>
   <label class="row"><span>Send to</span><select id="ptg" class="wide" style="width:340px;max-width:100%">
@@ -339,6 +365,14 @@ async function push(){
   <p class="hint">Received: web reports it when the phone gets it; Android only when the notification is opened. Sent and opened are exact.</p></div><div id="cdet"></div>`;
   $("#ptg").onchange = (e) => $("#prow").style.display = e.target.value === "filter:range" ? "flex" : "none";
 }
+async function savePushKeys(){
+  const b = {};
+  for (const k of ["firebase_service_account","firebase_web_config","firebase_android_config","fcm_vapid_key"]) { const v = $("#fk_" + k).value.trim(); if (v) b[k] = v; }
+  if (!Object.keys(b).length) return toast("Paste a key first");
+  try { const r = await api("PUT","/push/secrets",b); toast(r.enabled ? "Saved. Push is on." + (r.resubscribed ? ` ${r.resubscribed.subscribed} device(s) subscribed.` : "") : "Saved. Push is still off: " + r.reason); push(); } catch(e){ toast(e.message); }
+}
+async function resubscribe(){ try { const r = await api("POST","/push/resubscribe"); $("#pstat").textContent = `${r.subscribed} of ${r.total} device(s) subscribed` + (r.failed ? `, ${r.failed} failed (${r.error})` : "") + "."; } catch(e){ toast(e.message); } }
+async function testPush(){ const p = $("#ptp").value.trim(); if (!p) return toast("Enter a player id"); try { const r = await api("POST","/push/test",{player:p}); $("#pstat").textContent = r.ok ? "Test push sent." : "Not sent: " + (r.reason || "unknown"); } catch(e){ toast(e.message); } }
 async function sendPush(dry){
   const t = $("#ptg").value, b = { title: $("#pt").value, body: $("#pb").value, dry_run: dry };
   if (!dry) b.op = sendPush.op = sendPush.op || opId();
@@ -370,7 +404,10 @@ function server(){
   ${row("Cache boards for (seconds)", "0 = off; a new score clears it at once", num("server.board_cache_seconds", S.board_cache_seconds))}
   ${row("Hide test users", "demo players stay off boards and ranks", sw("server.hide_test_users", S.hide_test_users))}
   ${row("Count only verified campaign progress", "progress proven by replay; older apps send unverified totals", sw("campaign.verified_only", C.verified_only))}
-  ${row("Two stars within (parts over par)", "three stars = par or fewer parts", num("campaign.two_star_slack", C.two_star_slack))}</div>
+  ${row("Two stars within (parts over par)", "no longer used: stars are now one each for parts, time and attempts (below); kept for older apps", num("campaign.two_star_slack", C.two_star_slack))}</div>
+  <div class="card"><h2>Campaign stars</h2><p class="hint">One star each: parts (par or fewer, the level's own count or its reference solution), time and attempts. Every solve gets at least one star. A level's own <code>stars.time_s</code> wins over the time here.</p>
+  ${row("Time star: solved within (seconds)", "5 to 3600", num("campaign.star_time_s", C.star_time_s, 5))}
+  ${row("Attempts star: solved within (attempts)", "the winning run counts; 1 = first try", num("campaign.star_attempts", C.star_attempts, 1))}</div>
   <div class="card"><h2>Score checks</h2><p class="hint">A Daily time faster than this is refused: minimum + per part + the machine's own run time × factor.</p>
   ${row("Minimum (ms)", "", num("server.elapsed_min_ms", S.elapsed_min_ms))}
   ${row("Per part placed (ms)", "", num("server.elapsed_ms_per_part", S.elapsed_ms_per_part))}
@@ -391,7 +428,7 @@ function server(){
 }
 function tries(){
   const T = data.config.tries;
-  $("#view").innerHTML = `<div class="card"><h2>Tries per level</h2><p class="hint">A player starts with a pool of tries. Passing a level adds more. When the pool is empty they buy tries with coins or wait.</p>
+  $("#view").innerHTML = `<div class="card"><h2>Attempts per level</h2><p class="hint">Players see these as "Attempts" (called tries in older versions). A player starts with a pool of attempts. Passing a level adds more. When the pool is empty they buy attempts with coins or wait.</p>
   ${row("Limit tries", "off = unlimited", sw("tries.enabled", T.enabled))}
   ${row("Tries to start with", "", num("tries.start", T.start, 1))}
   ${row("Added for each level passed", "", num("tries.bonus_per_pass", T.bonus_per_pass))}
@@ -399,7 +436,31 @@ function tries(){
   ${row("Wait for a refill (hours)", "the pool refills to the start amount after this", num("tries.wait_hours", T.wait_hours, 0.25, 0.25))}
   ${row("Free test runs", "runs that don't use a try (off by default)", sw("tries.free_test_runs", T.free_test_runs))}
   ${row("Free test runs per level", "", num("tries.free_test_runs_per_level", T.free_test_runs_per_level))}
-  <p class="hint">Prices for one try and a full refill are in Prices &amp; rewards.</p></div>${saveBar}`;
+  <p class="hint">Prices for one try and a full refill are in Prices &amp; rewards.</p></div>${saveBar}
+  <div class="card"><h2>Grant attempts</h2><p class="hint">Free attempts to one player, a list or a group. They wait on the player's wallet and are added the next time the game opens; players with push on are told.</p>
+  <label class="row"><span>Give to</span><select id="gat" class="wide" style="width:340px;max-width:100%">
+    <option value="players">The players listed below</option><option value="active_7d">Everyone active in the last 7 days</option>
+    <option value="all">Every player</option><option value="test">Test users only</option></select></label>
+  <div id="gapw" style="padding:8px 0"><textarea id="gap" rows="3" placeholder="Player ids as the boards and the Players tab show them (or device ids), one per line or comma-separated">${esc([...pl.sel].join("\n"))}</textarea>
+  <small class="hint">${pl.sel.size ? pl.sel.size + " player(s) selected in Players are filled in." : "Tip: select players in the Players tab first."}</small></div>
+  <label class="row"><span>Attempts each<small>1 to 100; a player holds at most 999 waiting</small></span><input type="number" id="gan" min="1" max="100" value="5"></label>
+  <label class="row"><span>Note<small>kept in the ledger</small></span><input class="wide" type="text" id="gano" maxlength="80" placeholder="e.g. sorry for the outage"></label>
+  <div style="text-align:right"><button class="main" onclick="grantAttempts()">Grant attempts</button></div>
+  <p class="hint" id="gares"></p></div>`;
+  $("#gat").onchange = (e) => $("#gapw").style.display = e.target.value === "players" ? "block" : "none";
+}
+async function grantAttempts(){
+  const target = $("#gat").value, attempts = Number($("#gan").value), note = $("#gano").value.trim();
+  const players = $("#gap").value.split(/[\s,]+/).map((x) => x.trim()).filter(Boolean);
+  if (target === "players" && !players.length) return toast("List the players first");
+  const el = $("#gares");
+  if (target !== "players" && el.dataset.ok !== target) { el.dataset.ok = target; el.innerHTML = `<b>Press Grant again to give ${attempts} attempts to ${esc($("#gat").selectedOptions[0].text.toLowerCase())}.</b>`; return; }
+  el.dataset.ok = "";
+  try {
+    const r = await api("POST","/grant-attempts",{attempts, target, players, note, op: (grantAttempts.op = grantAttempts.op || opId())});
+    grantAttempts.op = null;
+    el.textContent = `Gave ${attempts} attempts to ${r.granted} player(s); ${r.pushed} told by push.` + (r.not_found?.length ? ` Not found: ${r.not_found.join(", ")}` : "");
+  } catch(e){ toast(e.message); }
 }
 function social(){
   const X = data.config.social, E = data.env || {};

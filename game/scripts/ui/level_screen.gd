@@ -104,7 +104,11 @@ var note_text: Label
 var science_btn: Button
 var result_face: Control  # sad face, failure only
 var again_btn: Button
-var tries_badge: Control  # hearts in the top bar
+var tries_badge: Control  # attempts pill in the top bar
+var timer_lbl: Label  # time on this level, from the first touch (Bassel Dec 21: "resets to 0 every level")
+var stars_row: HBoxContainer  # the three stars on the result panel (parts, time, attempts)
+var _stars_due: Array = []  # stars to fill once the result panel is on screen
+var _board_due := false  # the board slides in after the stars
 var tries_lbl: Label  # refill countdown next to the hearts
 var _out_of_tries := false
 var hint_btn: Button
@@ -156,6 +160,11 @@ var _watch: Dictionary = {}  # watch mode: the replay being shown (see App.open_
 
 
 func _ready() -> void:
+	if has_node("/root/App"):
+		App.attempts_granted.connect(func(n: int) -> void:
+			if is_inside_tree():
+				_toast("You got %s for free!" % Words.count(n, "attempt"))
+				tries_badge.queue_redraw())
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--level="):
 			level_path = a.trim_prefix("--level=")
@@ -306,13 +315,20 @@ func _build_scene() -> void:
 	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	row1.add_child(title_lbl)
+	# Tries pill: a heart, how many tries are left and a "+". Tap it to buy tries (and a hint) with coins.
 	tries_badge = Control.new()
 	tries_badge.name = "TriesBadge"
-	tries_badge.custom_minimum_size = Vector2(130, 72)
-	tries_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tries_badge.custom_minimum_size = Vector2(150, 72)
+	tries_badge.mouse_filter = Control.MOUSE_FILTER_STOP
+	tries_badge.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	tries_badge.tooltip_text = "Attempts: tap to get more"
+	tries_badge.gui_input.connect(func(e: InputEvent) -> void:
+		if (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT) or (e is InputEventScreenTouch and e.pressed):
+			tries_badge.accept_event()
+			open_shop())
 	tries_badge.draw.connect(func() -> void:
 		if _has_app():
-			FailArt.hearts(tries_badge, Vector2(0, 20), App.tries.left(_now()), App.tries.limit, 34.0))
+			_draw_tries_pill(tries_badge, App.tries.left(_now())))
 	row1.add_child(tries_badge)
 	tries_lbl = _label("", 24, Color(C_PANEL_TXT, 0.75))
 	tries_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -328,6 +344,12 @@ func _build_scene() -> void:
 	row2.add_theme_constant_override("separation", 16)
 	row2.alignment = BoxContainer.ALIGNMENT_END
 	top_v.add_child(row2)
+	timer_lbl = _label("0:00", 34, C_PANEL_TXT)
+	timer_lbl.name = "LevelTimer"
+	timer_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	timer_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	timer_lbl.visible = false
+	row2.add_child(timer_lbl)
 	undo_btn = _button("Undo", BTN)
 	undo_btn.pressed.connect(_undo)
 	row2.add_child(undo_btn)
@@ -456,6 +478,12 @@ func _build_scene() -> void:
 	result_face.draw.connect(func() -> void: FailArt.sad_face(result_face, result_face.size / 2.0, 66.0))
 	result_face.visible = false
 	rv2.add_child(result_face)
+	stars_row = HBoxContainer.new()
+	stars_row.name = "StarsRow"
+	stars_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	stars_row.add_theme_constant_override("separation", 18)
+	stars_row.visible = false
+	rv2.add_child(stars_row)
 	result_lbl = _label("", 44, C_PANEL_TXT)
 	result_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	rv2.add_child(result_lbl)
@@ -679,8 +707,17 @@ func _load_level_data(l: LevelData) -> void:
 	future = []
 	selected = -1
 	first_touch_msec = -1
+	solved_msec = -1
 	run_ended = false
 	sim.load_level(level)
+	if timer_lbl:
+		timer_lbl.visible = _has_app()
+		timer_lbl.text = "0:00"
+	if _has_app() and mode != "watch":
+		# Every level starts with full attempts the first time it is opened (console switch).
+		if App.tries.enter_level(_attempt_key(), App.economy.on("refill_tries_on_new_level")):
+			tries_badge.queue_redraw()
+			App.report_refill()
 	if not daily.is_empty():
 		title_lbl.text = "Daily · Day %d" % int(daily.get("day", 0))
 	else:
@@ -1639,6 +1676,8 @@ func _start_run() -> void:
 		# Free test runs (admin switch, off by default): use_free_test answers false when off.
 		if not App.tries.use_free_test(try_key):
 			App.tries.use(_now())
+		App.tries.count_run(_attempt_key())
+		App.report_refill()
 		tries_badge.queue_redraw()
 	selected = -1
 	run_ended = false
@@ -1695,6 +1734,9 @@ func _on_run_finished(outcome: Dictionary) -> void:
 		_tumble(true)
 		_refresh_hud()
 		return
+	stars_row.visible = false
+	_stars_due = []
+	_board_due = false
 	match outcome["result"]:
 		"goal":
 			offers.visible = false
@@ -1707,10 +1749,11 @@ func _on_run_finished(outcome: Dictionary) -> void:
 			again_btn.disabled = false
 			_out_of_tries = false
 			result_lbl.text = "Solved!\n%d part%s · %.1f s" % [outcome["parts_used"], "" if outcome["parts_used"] == 1 else "s", secs]
-			if mode == "campaign" and level_number > 0:
-				var stars := Stars.for_level(level_number, placements.size())  # same rule as the server
-				if stars > 0:
-					result_lbl.text = "★".repeat(stars) + "☆".repeat(3 - stars) + "\n" + result_lbl.text
+			if mode == "campaign" and level_number > 0 and _has_app():
+				# One star each for few parts, a quick solve and few attempts (same rule as the server).
+				var crit := Stars.criteria(level_number, placements.size(), _solve_ms, App.tries.runs_on(_attempt_key()))
+				if not crit.is_empty():
+					_show_stars(crit)
 			if level_number > 0:
 				var new_best := App.save.record_solve(level_number, int(outcome["parts_used"]), int(secs * 1000.0), placements)
 				if new_best:
@@ -1766,6 +1809,11 @@ func _end_tumble() -> void:
 ## The result panel arrives with a little bounce and a sound (item 33).
 func _show_result_panel() -> void:
 	result_panel.visible = true
+	if not _stars_due.is_empty():
+		_fill_stars()
+	if _board_due:
+		_board_due = false
+		_open_board_soon()
 	result_panel.pivot_offset = result_panel.size / 2.0
 	_snd("panel_in", -4.0)
 	FramePacer.busy(600)
@@ -1915,7 +1963,7 @@ func _show_failure(why: String) -> void:
 		again_btn.queue_redraw()
 		return
 	if left > 0:
-		result_lbl.text = "%s\nThe goal wasn't reached.\n%d tr%s left" % [head, left, "y" if left == 1 else "ies"]
+		result_lbl.text = "%s\nThe goal wasn't reached.\n%s left" % [head, Words.count(left, "attempt")]
 		_out_of_tries = false
 		again_btn.disabled = false
 	else:
@@ -1935,7 +1983,7 @@ func _show_out_of_tries() -> void:
 	levels_btn.visible = level_number > 0
 	_out_of_tries = true
 	again_btn.disabled = false
-	_update_out_of_tries_text("Out of tries.")
+	_update_out_of_tries_text("Out of attempts.")
 	_build_offers()
 	result_panel.visible = true
 
@@ -1943,7 +1991,7 @@ func _show_out_of_tries() -> void:
 func _update_out_of_tries_text(head: String) -> void:
 	var wait := App.tries.seconds_to_refill(_now()) if _has_app() else 0
 	result_lbl.set_meta("head", head)
-	result_lbl.text = "%s\nNew tries in %s\nYou can keep building meanwhile." % [head, Tries.fmt_wait(wait)]
+	result_lbl.text = "%s\nNew attempts in %s\nYou can keep building meanwhile." % [head, Tries.fmt_wait(wait)]
 
 
 # ------------------------------------------------------------------ economy (coins, ads, hints, skip)
@@ -1974,9 +2022,14 @@ func _reward_solve() -> void:
 
 
 func _send_solve() -> void:
-	var r: Dictionary = await App.wallet.earn_campaign(level_number, placements.duplicate(), _solve_ms)
+	var key := _attempt_key()
+	var attempts := App.tries.runs_on(key)
+	var r: Dictionary = await App.wallet.earn_campaign(level_number, placements.duplicate(), _solve_ms, attempts)
+	App.tries.forget_runs(key)
 	if not r["ok"] or not is_inside_tree():
 		return
+	# The level ends on the board with your rank (Bassel Dec 21), once the stars have played.
+	_show_board_after_solve()
 	share_btn.visible = last_result == "goal"  # the server has the solution now: the link will play it
 	var bits: Array[String] = []
 	if int(r.get("stars", 0)) > 0:
@@ -2000,10 +2053,10 @@ func _build_offers() -> void:
 	if _out_of_tries:
 		if eco.on("rewarded_ads") and _ads_left():
 			var n := eco.num("ad_reward_tries", 1)
-			rows.append(_offer("OfferAd", "Watch an ad: +%d tr%s" % [n, "y" if n == 1 else "ies"], -1, _offer_ad))
+			rows.append(_offer("OfferAd", "Watch an ad: +%s" % Words.count(n, "attempt"), -1, _offer_ad))
 		if eco.on("extra_tries"):
-			rows.append(_offer("OfferTry", "+1 try", eco.num("extra_try_cost"), _offer_spend.bind("extra_try")))
-			rows.append(_offer("OfferRefill", "Refill all tries", eco.num("refill_cost"), _offer_spend.bind("refill")))
+			rows.append(_offer("OfferTry", "+1 attempt", eco.num("extra_try_cost"), _offer_spend.bind("extra_try")))
+			rows.append(_offer("OfferRefill", "Refill all attempts", eco.num("refill_cost"), _offer_spend.bind("refill")))
 	if mode == "campaign" and level_number > 0:
 		if _hint_available() and _hint_shown < 0:
 			if App.wallet.free_hints > 0:
@@ -2182,6 +2235,162 @@ func _clear_hint() -> void:
 
 ## Tries count in the campaign and the Daily only: the editor, the author's test and shared
 ## (community) levels are free to retry.
+## The key the attempts use for this level: one per campaign level, one per Daily.
+func _attempt_key() -> String:
+	if mode == "campaign":
+		return "c%d" % level_number
+	if not daily.is_empty():
+		return "d" + str(daily.get("date", ""))
+	return mode
+
+
+## The level timer: 0:00 until the first touch, then the time on this level; it stops when solved.
+func _update_timer() -> void:
+	if timer_lbl == null or not timer_lbl.visible:
+		return
+	var ms := 0
+	if first_touch_msec >= 0:
+		ms = (solved_msec if solved_msec >= 0 else Time.get_ticks_msec()) - first_touch_msec
+	var t := maxi(0, ms / 1000)
+	timer_lbl.text = "%d:%02d" % [t / 60, t % 60]
+
+
+## The three stars, filled one after the other with a pop and a sound: parts, time, attempts.
+func _show_stars(crit: Dictionary) -> void:
+	for c in stars_row.get_children():
+		stars_row.remove_child(c)
+		c.queue_free()
+	stars_row.visible = true
+	var items := [
+		[bool(crit["parts_star"]), "%s or fewer" % Words.count(int(crit["three"]), "part")],
+		[bool(crit["time_star"]), "under %s" % BoardView.fmt_ms(int(crit["time_s"]) * 1000)],
+		[bool(crit["attempts_star"]), "first attempt" if int(crit["max_attempts"]) == 1 else "in %s" % Words.count(int(crit["max_attempts"]), "attempt")],
+	]
+	var cells: Array[Control] = []
+	for it in items:
+		var v := VBoxContainer.new()
+		v.add_theme_constant_override("separation", 4)
+		var star := Control.new()
+		star.custom_minimum_size = Vector2(120, 110)
+		star.set_meta("on", false)
+		star.draw.connect(func() -> void:
+			_draw_star_shape(star, star.size / 2.0, 50.0, Color("ffd43b") if star.get_meta("on") else Color(1, 1, 1, 0.18)))
+		v.add_child(star)
+		var cap := _label(str(it[1]), 22, Color(C_PANEL_TXT, 0.85 if it[0] else 0.5))
+		cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		cap.custom_minimum_size.x = 150
+		cap.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		v.add_child(cap)
+		stars_row.add_child(v)
+		cells.append(star)
+	_stars_due = []
+	for i in items.size():
+		if items[i][0]:
+			_stars_due.append(cells[i])
+	if result_panel.visible:
+		_fill_stars()
+
+
+## Fills the earned stars one after the other (called when the result panel is on screen).
+func _fill_stars() -> void:
+	var due := _stars_due
+	_stars_due = []
+	var earned := 0
+	for i in due.size():
+		earned += 1
+		var st: Control = due[i]
+		var n := earned
+		get_tree().create_timer(0.45 + 0.4 * i).timeout.connect(func() -> void:
+			if not is_instance_valid(st):
+				return
+			st.set_meta("on", true)
+			st.pivot_offset = st.size / 2.0
+			st.scale = Vector2(0.3, 0.3)
+			var tw := st.create_tween()
+			tw.tween_property(st, "scale", Vector2(1.25, 1.25), 0.16)
+			tw.tween_property(st, "scale", Vector2.ONE, 0.14)
+			st.queue_redraw()
+			FramePacer.busy(600)
+			_snd("star_%d" % clampi(n, 1, 3)))
+
+
+static func _draw_star_shape(ci: CanvasItem, c: Vector2, r: float, fill: Color) -> void:
+	var pts := PackedVector2Array()
+	for i in 10:
+		var a := -PI / 2.0 + i * PI / 5.0
+		pts.append(c + Vector2(cos(a), sin(a)) * (r if i % 2 == 0 else r * 0.45))
+	ci.draw_colored_polygon(pts, fill)
+	pts.append(pts[0])
+	ci.draw_polyline(pts, UiKit.INK, 5.0, true)
+
+
+## After a campaign solve the board slides in on the Campaign tab, with your rank (and how it moved).
+func _show_board_after_solve() -> void:
+	if result_panel.visible:
+		_open_board_soon()
+	else:
+		_board_due = true  # opened by _show_result_panel once the pieces stopped tumbling
+
+
+func _open_board_soon() -> void:
+	await get_tree().create_timer(2.4).timeout
+	if not is_inside_tree() or mode != "campaign" or not result_panel.visible:
+		return
+	var d: BoardDrawer = get_node_or_null("BoardLayer/BoardDrawer")
+	if d == null:
+		var layer := CanvasLayer.new()
+		layer.name = "BoardLayer"
+		layer.layer = 40  # over the result panel
+		add_child(layer)
+		d = BoardDrawer.new()
+		d.edge_tab = false
+		layer.add_child(d)
+	d.open("campaign")
+
+
+## The tries pill in the top bar: one heart, the number left and a "+" (it opens the shop).
+static func _draw_tries_pill(ci: Control, left: int) -> void:
+	var r := Rect2(Vector2(0, ci.size.y * 0.14), Vector2(ci.size.x, ci.size.y * 0.72))
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color("3b375e")
+	sb.set_corner_radius_all(int(r.size.y / 2))
+	sb.border_color = Color("ff6b6b")
+	sb.set_border_width_all(4)
+	ci.draw_style_box(sb, r)
+	var s := r.size.y * 0.62
+	FailArt.heart(ci, Vector2(r.position.x + r.size.y * 0.55, r.get_center().y), s, left > 0)
+	ci.draw_string(ThemeDB.fallback_font, Vector2(r.position.x + r.size.y * 0.55 + s * 0.75, r.get_center().y + 12), str(left), HORIZONTAL_ALIGNMENT_LEFT, -1, 34, UiKit.PANEL_TXT)
+	var px := r.end.x - 24
+	ci.draw_line(Vector2(px - 9, r.get_center().y), Vector2(px + 9, r.get_center().y), Color("ff6b6b"), 4)
+	ci.draw_line(Vector2(px, r.get_center().y - 9), Vector2(px, r.get_center().y + 9), Color("ff6b6b"), 4)
+
+
+## The shop, with tries (and on a campaign level, this level's hint) for coins. When it closes the
+## screen catches up with what was bought (a player out of tries can run again).
+func open_shop() -> void:
+	if not _has_app():
+		return
+	var hint_cb := Callable()
+	if _hint_available() and _hint_shown < 0:
+		hint_cb = func() -> void:
+			result_panel.visible = false
+			_stop_run()
+			await _buy_hint()
+	var shop := ShopPanel.open(get_tree().current_scene, hint_cb)
+	if not shop.tree_exiting.is_connected(_after_shop):
+		shop.tree_exiting.connect(_after_shop)
+
+
+func _after_shop() -> void:
+	if not is_inside_tree() or not _has_app():
+		return
+	tries_badge.queue_redraw()
+	if _out_of_tries and App.tries.left(_now()) > 0:
+		_tries_granted()
+	elif result_panel.visible:
+		_build_offers()
+
+
 func _has_app() -> bool:
 	return has_node("/root/App") and App.tries != null and mode in ["campaign", "daily"]
 
@@ -2267,6 +2476,7 @@ func _process(delta: float) -> void:
 		return
 	_tick_acc = 0.0
 	var now := _now()
+	_update_timer()
 	var wait := App.tries.seconds_to_refill(now)
 	tries_lbl.text = Tries.fmt_wait(wait) if wait > 0 else ""
 	tries_badge.queue_redraw()
@@ -2274,10 +2484,10 @@ func _process(delta: float) -> void:
 		if App.tries.left(now) > 0:
 			_out_of_tries = false
 			again_btn.disabled = false
-			result_lbl.text = "Tries refilled!"
+			result_lbl.text = "Attempts refilled!"
 			again_btn.queue_redraw()
 		else:
-			_update_out_of_tries_text(str(result_lbl.get_meta("head", "Out of tries.")))
+			_update_out_of_tries_text(str(result_lbl.get_meta("head", "Out of attempts.")))
 
 
 func _draw_overlay() -> void:

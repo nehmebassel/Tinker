@@ -20,7 +20,7 @@ Firestore (`tinker`) and Secret Manager in project gen-lang-client-0293187856 st
 - HTTPS: Caddy from deploy/aws/stack/ in `/opt/stack` (container `stack-caddy-1`, network `stack_default`). DNS
   `tinker.otono.my` A → 13.63.169.71, proxied by Cloudflare (zone otono.my, SSL mode Full, so Caddy's own certificate is fine).
   deploy/aws/Caddyfile.snippet is for a machine that already runs a stack Caddy.
-- Daily jobs: inside the server (`SCHEDULE_JOBS=1`): generate 22:10 UTC, notify 07:05 UTC, database copy 03:30 UTC.
+- Daily jobs: inside the server (`SCHEDULE_JOBS=1`): generate 22:10 UTC, notify 07:05 UTC, database copy 03:30 UTC; every minute: due push notifications.
 
 ## Fresh machine
 ```bash
@@ -43,10 +43,28 @@ sudo docker compose -f deploy/aws/docker-compose.yml exec tinker-api node script
 ```
 Then in the console: Server & boards → API address and public address = `https://tinker.otono.my`.
 
-## Turning push on later
-Push needs a Firebase service-account key. Put it at `/etc/tinker/firebase.json` (mode 600), mount it read-only into the
-container, set `GOOGLE_APPLICATION_CREDENTIALS=/etc/tinker/firebase.json` and `PUSH_ENABLED=true`, run install.sh again.
-Tokens registered meanwhile are kept, so devices do not have to register again.
+## Push notifications (from the admin console, since 21 Dec 2026)
+Push is turned on in the console; no file, env change or reinstall is needed.
+1. Firebase console, project **gen-lang-client-0293187856** (the Google Cloud project "Beanstalk", the same Firebase
+   project the apps' push config already names) → Project settings → Service accounts → Generate new private key.
+2. Admin console → Push → Firebase keys (owners only): paste the whole JSON file into "Service account", and, if the web
+   page needs them, the web app config (Project settings → Your apps → Tinker (PWA)), the Android config and the web push
+   (VAPID) key. Save keys.
+3. The Push status line turns **on**. Every device that registered while push was off is subscribed to the Daily topic
+   at that moment (the "Subscribe saved devices" button does it again by hand). "Send a test push" checks one player.
+
+Why it was off: firebase-admin only used Google's Application Default Credentials, which exist on Cloud Run but not on
+this machine, and deploy/aws/docker-compose.yml and deploy/vm/Dockerfile set `PUSH_ENABLED=false`. The rule now
+(server/src/push.js `pushState`): push is on when the console switch Push → Push notifications is on AND credentials
+exist (a service account in the server environment `FIREBASE_SERVICE_ACCOUNT`, the one saved in the console, or Google's
+own on Cloud Run) AND `PUSH_ENABLED` is not `false`, except that a service account saved in the console wins over
+`PUSH_ENABLED=false`. Values in the server environment (`FIREBASE_SERVICE_ACCOUNT`, `FIREBASE_WEB_CONFIG`,
+`FIREBASE_ANDROID_CONFIG`, `FCM_VAPID_KEY`) still win over the console's, as for every other secret.
+
+Automatic pushes (texts and on/off in Push → Automatic pushes): the Daily, "an admin gave you attempts", "your attempts
+are back" (the game reports the refill time; the server's minute job sends it), "{name} passed you" (after a campaign
+solve; at most one an hour per player). The minute job runs in the server here (`SCHEDULE_JOBS=1`). On Cloud Run it
+needs a Cloud Scheduler job calling `POST /admin/push/due` every minute with the admin token.
 
 ## Restore a copy
 ```bash

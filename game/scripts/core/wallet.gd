@@ -14,6 +14,7 @@ var ref_code: String = ""
 var streak: int = 0
 var bonus_today: bool = false
 var ads_left_today: int = 0
+var granted_attempts: int = 0  # attempts the admin console granted, waiting to be claimed (App claims them)
 var free_hints: int = 0  # hints earned from rewarded ads (economy.ad_reward_hints); the server spends them before coins
 var bought: Array = []
 var owned: Dictionary = {"skins": [], "worlds": [], "entitlements": []}  # item 38: hero skins, world packs, schools edition
@@ -36,6 +37,7 @@ func _apply(w: Dictionary) -> void:
 	bonus_today = bool(w.get("bonus_today", bonus_today))
 	ads_left_today = int(w.get("ads_left_today", ads_left_today))
 	free_hints = int(w.get("free_hints", free_hints))
+	granted_attempts = int(w.get("granted_attempts", 0))
 	bought = w.get("bought", bought)
 	var o: Variant = w.get("owned", owned)
 	if o is Dictionary:
@@ -79,12 +81,18 @@ func claim_bonus() -> Dictionary:
 ## gives the stars (answer: stars, improved, totals) and pays the first-solve coins once
 ## (coins_added), so the campaign boards rank verified progress. A server without /progress/level
 ## (older deploy) answers 404 for the route: then only the coins are claimed, the old way.
-func earn_campaign(level: int, placements: Array, ms: int = 0) -> Dictionary:
+## Attempts the admin granted: the server hands them over once (the op id makes a retry safe).
+func claim_attempts() -> Dictionary:
+	return await _call("/wallet/claim-attempts", {"op": "a%08x%08x" % [randi(), randi()]})
+
+
+## attempts: runs on this level until it was solved, the winning run included (the attempts star).
+func earn_campaign(level: int, placements: Array, ms: int = 0, attempts: int = 0) -> Dictionary:
 	var sol := []
 	for p in placements:
 		sol.append({"part": p.part, "x": p.cell.x, "y": p.cell.y, "rot": p.rot})
 	# level_id (stable, "c031") since 0.4.0: the server maps it to the level; old numbers are 0.3.x.
-	var body := {"level": level, "level_id": Campaign.id_of(level), "solution": sol, "ms": maxi(ms, 0), "name": App.settings.name, "country": Settings.country()}
+	var body := {"level": level, "level_id": Campaign.id_of(level), "solution": sol, "ms": maxi(ms, 0), "attempts": attempts, "name": App.settings.name, "country": Settings.country()}
 	var r: Dictionary = await _call("/progress/level", body)
 	if r["ok"]:
 		if int(r.get("coins_added", 0)) > 0:

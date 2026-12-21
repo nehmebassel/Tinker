@@ -1,6 +1,6 @@
 class_name Tries
 extends RefCounted
-## Tries — a pool of runs (item 37, 2026-12-18). A player starts with `start` tries; pressing RUN
+## Tries ("Attempts" on screen since Dec 21, 2026) — a pool of runs (item 37, 2026-12-18). A player starts with `start` tries; pressing RUN
 ## costs one; passing a level adds `bonus_per_pass` (up to `max_pool`). When the pool is empty the
 ## player buys tries with coins / an ad, or waits `window_hours` from the moment it ran out, after
 ## which it refills to `start`. Optional free test runs (off by default) don't touch the pool.
@@ -25,6 +25,8 @@ var free_test_runs_per_level: int = 3
 var pool: int = 3
 var empty_since: int = 0  # unix seconds when the pool ran out, 0 = not empty
 var free_used: Dictionary = {}  # level key -> free test runs used
+var levels_started: Array = []  # level keys that already got their full attempts on first open
+var runs: Dictionary = {}  # level key -> runs (RUN presses) on that level until it is solved (attempts star)
 var _path := PATH
 var _remote_seen: Dictionary = {}
 var follow_app := true  # tests turn this off so the running App's rules don't leak in
@@ -61,6 +63,10 @@ func _load(d: Dictionary) -> void:
 		empty_since = int(d.get("empty_since", 0))
 		var f: Variant = d.get("free_used", {})
 		free_used = f if f is Dictionary else {}
+		var ls: Variant = d.get("levels_started", [])
+		levels_started = ls if ls is Array else []
+		var rn: Variant = d.get("runs", {})
+		runs = rn if rn is Dictionary else {}
 	else:
 		# Save from the window model (0.3.x): limit - used tries left; an empty window keeps its timer.
 		start = int(d.get("limit", start))
@@ -73,16 +79,20 @@ func save() -> void:
 	if f:
 		f.store_string(JSON.stringify({"enabled": enabled, "start": start, "bonus_per_pass": bonus_per_pass, "max_pool": max_pool,
 			"window_hours": window_hours, "free_test_runs": free_test_runs, "free_test_runs_per_level": free_test_runs_per_level,
-			"pool": pool, "empty_since": empty_since, "free_used": free_used}))
+			"pool": pool, "empty_since": empty_since, "free_used": free_used, "levels_started": levels_started, "runs": runs}))
 
 
 ## Rules from an older server (tries_limit, tries_window_hours). Saved for the next offline launch.
+## When the console raises the starting tries, every player is topped up to the new number at once
+## (also a player who has used some, or is waiting for the refill): the admin's change reaches everyone.
+## Lowering it never takes tries away.
 func set_rules(p_limit: int, p_hours: float) -> void:
-	var was_full := pool >= start
+	var old_start := start
 	start = maxi(1, p_limit)
 	window_hours = maxf(0.01, p_hours)
-	if was_full and pool < start:
+	if start > old_start and pool < start:
 		pool = start
+		empty_since = 0
 	save()
 
 
@@ -177,11 +187,63 @@ func refill() -> void:
 	save()
 
 
+## A level is opened. The first time a level is opened the attempts are filled up to the starting
+## number (console switch refill_tries_on_new_level), even while waiting for the refill: every new
+## level starts with full attempts (Bassel, Dec 21). Reopening a level you ran out on gives nothing.
+## Returns true when attempts were added.
+func enter_level(key: String, refill_on: bool) -> bool:
+	_sync()
+	if key == "" or key in levels_started:
+		return false
+	levels_started.append(key)
+	if levels_started.size() > 2000:
+		levels_started = levels_started.slice(-2000)
+	var added := false
+	if refill_on and enabled and pool < start:
+		pool = start
+		empty_since = 0
+		added = true
+	save()
+	return added
+
+
+## Attempts granted by the admin console: added on top, past the usual cap (up to 999).
+func add_granted(n: int) -> void:
+	pool = mini(999, pool + maxi(0, n))
+	if pool > 0:
+		empty_since = 0
+	save()
+
+
+## One RUN on a level (the attempts star counts them, the winning run included).
+func count_run(key: String) -> int:
+	runs[key] = int(runs.get(key, 0)) + 1
+	save()
+	return int(runs[key])
+
+
+## Runs on a level so far; forget() clears them once it is solved.
+func runs_on(key: String) -> int:
+	return int(runs.get(key, 0))
+
+
+func forget_runs(key: String) -> void:
+	if runs.erase(key):
+		save()
+
+
+## When the pool refills (unix seconds), 0 when it isn't empty: the server sends a push then.
+func refill_at() -> int:
+	return empty_since + int(window_hours * 3600.0) if enabled and pool <= 0 and empty_since > 0 else 0
+
+
 ## Back to the starting pool (new install, tests).
 func reset() -> void:
 	pool = start
 	empty_since = 0
 	free_used = {}
+	levels_started = []
+	runs = {}
 	save()
 
 
